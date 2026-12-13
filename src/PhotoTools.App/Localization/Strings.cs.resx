@@ -465,4 +465,26 @@
   <data name="RatingTextHint" xml:space="preserve"><value>Vyprázdněné pole text odstraní.</value></data>
   <data name="ClipText" xml:space="preserve"><value>Titulek a popis</value></data>
   <data name="ClipTipText" xml:space="preserve"><value>Nahradí titulek a popis výběru (výchozí vypnuto: bývají u každé fotky jiné)</value></data>
+  <data name="ToolChecks" xml:space="preserve"><value>Kontrola</value></data>
+  <data name="ChkRunning" xml:space="preserve"><value>Kontroluji časy pořízení…</value></data>
+  <data name="ChkLog" xml:space="preserve"><value>Kontrola {0}: fotek {1}, nálezů {2}</value></data>
+  <data name="ChkNotRun" xml:space="preserve"><value>Stiskněte Zkontrolovat a prohlédnu fotky v této složce.</value></data>
+  <data name="ChkNone" xml:space="preserve"><value>Vše sedí: každá fotka má datum i časové pásmo a časy jdou podle čísel souborů.</value></data>
+  <data name="ChkSummary" xml:space="preserve"><value>Bez data: {0}, bez časového pásma: {1}, jiný posun: {2}, čas mimo sérii: {3}.</value></data>
+  <data name="ChkKindNoDate" xml:space="preserve"><value>Chybí datum pořízení</value></data>
+  <data name="ChkKindNoOffset" xml:space="preserve"><value>Chybí časové pásmo</value></data>
+  <data name="ChkKindOtherOffset" xml:space="preserve"><value>Jiné časové pásmo</value></data>
+  <data name="ChkKindTimeOutOfSeries" xml:space="preserve"><value>Čas mimo sérii</value></data>
+  <data name="ChkDetailOffset" xml:space="preserve"><value>Posun {0}, většina fotek ve složce má {1}</value></data>
+  <data name="ChkDetailTime" xml:space="preserve"><value>o {0} mimo sousední snímky ze stejného fotoaparátu</value></data>
+  <data name="ChkDetailNoOffset" xml:space="preserve"><value>Nastavte ho v nástroji Časové pásmo</value></data>
+  <data name="ChkDetailNoDate" xml:space="preserve"><value>Chybí DateTimeOriginal i CreateDate</value></data>
+  <data name="ChkColumnProblem" xml:space="preserve"><value>Problém</value></data>
+  <data name="ChkColumnDetail" xml:space="preserve"><value>Podrobnosti</value></data>
+  <data name="ChkHeader" xml:space="preserve"><value>Kontrola časů</value></data>
+  <data name="ChkIntro" xml:space="preserve"><value>Najde fotky bez data pořízení nebo časového pásma, s jiným posunem než zbytek složky a s časem, který nesedí mezi sousední snímky stejného fotoaparátu (podle čísla souboru). Nic se nemění.</value></data>
+  <data name="ChkTolerance" xml:space="preserve"><value>Tolerance (minuty)</value></data>
+  <data name="ChkButtonRun" xml:space="preserve"><value>Zkontrolovat</value></data>
+  <data name="ChkButtonSelectAll" xml:space="preserve"><value>Vybrat všechny nalezené</value></data>
+  <data name="ChkFixHint" xml:space="preserve"><value>Kliknutím na řádek vyberete fotku ve filmovém pásu; opravte ji pak v nástroji Časové pásmo nebo Posun času.</value></data>
 </root>

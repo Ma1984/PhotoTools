@@ -465,4 +465,26 @@
   <data name="RatingTextHint" xml:space="preserve"><value>An emptied box removes the text.</value></data>
   <data name="ClipText" xml:space="preserve"><value>Title and caption</value></data>
   <data name="ClipTipText" xml:space="preserve"><value>Replaces the title and caption of the selection (off by default: they are usually different per photo)</value></data>
+  <data name="ToolChecks" xml:space="preserve"><value>Check</value></data>
+  <data name="ChkRunning" xml:space="preserve"><value>Checking capture times…</value></data>
+  <data name="ChkLog" xml:space="preserve"><value>Check of {0}: {1} photo(s), {2} finding(s)</value></data>
+  <data name="ChkNotRun" xml:space="preserve"><value>Press Check to look at the photos of this folder.</value></data>
+  <data name="ChkNone" xml:space="preserve"><value>Everything fits: every photo has a date and a time zone, and the times follow the file numbers.</value></data>
+  <data name="ChkSummary" xml:space="preserve"><value>Without date: {0}, without time zone: {1}, other offset: {2}, time out of series: {3}.</value></data>
+  <data name="ChkKindNoDate" xml:space="preserve"><value>No capture date</value></data>
+  <data name="ChkKindNoOffset" xml:space="preserve"><value>No time zone</value></data>
+  <data name="ChkKindOtherOffset" xml:space="preserve"><value>Other time zone</value></data>
+  <data name="ChkKindTimeOutOfSeries" xml:space="preserve"><value>Time out of series</value></data>
+  <data name="ChkDetailOffset" xml:space="preserve"><value>Offset {0}, most photos of the folder have {1}</value></data>
+  <data name="ChkDetailTime" xml:space="preserve"><value>{0} away from the neighbouring shots of the same camera</value></data>
+  <data name="ChkDetailNoOffset" xml:space="preserve"><value>Set it in the Time zone tool</value></data>
+  <data name="ChkDetailNoDate" xml:space="preserve"><value>Neither DateTimeOriginal nor CreateDate</value></data>
+  <data name="ChkColumnProblem" xml:space="preserve"><value>Problem</value></data>
+  <data name="ChkColumnDetail" xml:space="preserve"><value>Detail</value></data>
+  <data name="ChkHeader" xml:space="preserve"><value>Check times</value></data>
+  <data name="ChkIntro" xml:space="preserve"><value>Finds photos without capture date or time zone, with another offset than the rest of the folder, and with a time that does not fit between the neighbouring shots of the same camera (by file number). Nothing is changed.</value></data>
+  <data name="ChkTolerance" xml:space="preserve"><value>Tolerance (minutes)</value></data>
+  <data name="ChkButtonRun" xml:space="preserve"><value>Check</value></data>
+  <data name="ChkButtonSelectAll" xml:space="preserve"><value>Select all listed</value></data>
+  <data name="ChkFixHint" xml:space="preserve"><value>Click a row to select the photo in the filmstrip, then fix it in the Time zone or Time shift tool.</value></data>
 </root>
