@@ -474,7 +474,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var skipCloud = SkipCloudOnly;
         ProgressText = "Listing files…";
         var enumeration = await Task.Run(() => FileEnumerator.Enumerate(checkedFolders, filter, skipCloud, ct), ct);
-        Log($"Found {enumeration.Files.Count} file(s) to scan" + (enumeration.CloudOnly.Count > 0 ? $", {enumeration.CloudOnly.Count} online-only skipped" : ""));
+        var cloudNote = enumeration.CloudOnly.Count > 0 ? $", {enumeration.CloudOnly.Count} online-only skipped" : string.Empty;
+        Log($"Found {enumeration.Files.Count} file(s) to scan{cloudNote}");
         foreach (var bad in enumeration.Unsupported)
         {
             Log($"Skipped (line break in file name): {bad}");

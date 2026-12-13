@@ -72,8 +72,8 @@ public sealed class ExifToolRunner
     {
         try
         {
-            var result = await RunAsync(new ExifToolCommand("Version", [new ExifToolArgument("-ver", "Print the version.")], []), null, false, cancellationToken)
-                .ConfigureAwait(false);
+            var command = new ExifToolCommand("Version", [new ExifToolArgument("-ver", "Print the version.")], []);
+            var result = await RunAsync(command, null, false, cancellationToken).ConfigureAwait(false);
             return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
         }
         catch (ExifToolNotFoundException) { return null; }

@@ -120,12 +120,12 @@
             <DataGrid ItemsSource="{Binding VisibleRows}" IsReadOnly="True" CanUserSortColumns="True" CanUserResizeColumns="True"
                       GridLinesVisibility="Horizontal" HeadersVisibility="Column">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="File" Binding="{Binding File}" x:DataType="vm:FileRowViewModel" Width="*" MinWidth="200" />
-                <DataGridTextColumn Header="Taken" Binding="{Binding Taken}" x:DataType="vm:FileRowViewModel" Width="150" />
-                <DataGridTextColumn Header="Existing" Binding="{Binding ExistingOffset}" x:DataType="vm:FileRowViewModel" Width="85" />
-                <DataGridTextColumn Header="Zone (source)" Binding="{Binding Zone}" x:DataType="vm:FileRowViewModel" Width="190" />
-                <DataGridTextColumn Header="New" Binding="{Binding NewOffset}" x:DataType="vm:FileRowViewModel" Width="75" />
-                <DataGridTextColumn Header="Status" Binding="{Binding Status}" x:DataType="vm:FileRowViewModel" Width="300" />
+                <DataGridTextColumn Header="File" Binding="{Binding File}" x:DataType="vm:FileRowViewModel" Width="*" MinWidth="120" />
+                <DataGridTextColumn Header="Taken" Binding="{Binding Taken}" x:DataType="vm:FileRowViewModel" Width="135" />
+                <DataGridTextColumn Header="Existing" Binding="{Binding ExistingOffset}" x:DataType="vm:FileRowViewModel" Width="80" />
+                <DataGridTextColumn Header="Zone (source)" Binding="{Binding Zone}" x:DataType="vm:FileRowViewModel" Width="170" />
+                <DataGridTextColumn Header="New" Binding="{Binding NewOffset}" x:DataType="vm:FileRowViewModel" Width="65" />
+                <DataGridTextColumn Header="Status" Binding="{Binding Status}" x:DataType="vm:FileRowViewModel" Width="180" />
               </DataGrid.Columns>
             </DataGrid>
           </DockPanel>
@@ -134,8 +134,10 @@
         <TabItem Header="ExifTool command">
           <ScrollViewer>
             <StackPanel Spacing="10" Margin="0,0,12,0">
-              <TextBlock TextWrapping="Wrap" Classes="muted"
-                         Text="These are the exact commands that run. Each argument is one line of a temporary UTF-8 argfile passed with -@; the argfile is deleted afterwards." />
+              <TextBlock TextWrapping="Wrap" Classes="muted">
+                <Run Text="These are the exact commands that run. Each argument is one line of a temporary UTF-8 argfile passed with -@;" />
+                <Run Text="the argfile is deleted afterwards." />
+              </TextBlock>
               <TextBlock Classes="header" Text="Write commands (one per distinct offset)" />
               <TextBlock Classes="muted" Text="Nothing to write yet – run a scan." IsVisible="{Binding !WritePreviews.Count}" />
               <ItemsControl ItemsSource="{Binding WritePreviews}">

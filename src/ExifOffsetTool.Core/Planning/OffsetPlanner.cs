@@ -39,13 +39,13 @@ public sealed class OffsetPlanner
         foreach (var path in cloudOnly ?? [])
         {
             files.Add(new PlannedFile(path, PathUtil.Relative(rootFolder, path), null, null, _zoneResolver.ResolveForFile(path), null,
-                PlanStatus.CloudOnly, "Skipped: OneDrive online-only file (reading it would download it)"));
+                PlanStatus.CloudOnly, "Skip: OneDrive online-only"));
         }
 
         foreach (var (path, reason) in missing ?? [])
         {
             files.Add(new PlannedFile(path, PathUtil.Relative(rootFolder, path), null, null, _zoneResolver.ResolveForFile(path), null,
-                PlanStatus.ReadError, $"Skipped: {reason}"));
+                PlanStatus.ReadError, $"Skip: {reason}"));
         }
 
         files.Sort((a, b) => string.Compare(a.RelativePath, b.RelativePath, StringComparison.Ordinal));
@@ -62,33 +62,33 @@ public sealed class OffsetPlanner
 
         if (record.Error is not null)
         {
-            return Row(PlanStatus.ReadError, $"Skipped: exiftool error: {record.Error}");
+            return Row(PlanStatus.ReadError, $"Skip: exiftool error: {record.Error}");
         }
 
         // Rule 1: a file that already has ANY offset tag is never modified.
         if (record.HasAnyOffset)
         {
-            return Row(PlanStatus.HasOffset, $"Skipped: already has offset {record.ExistingOffset}");
+            return Row(PlanStatus.HasOffset, $"Skip: has offset {record.ExistingOffset}");
         }
 
         if (capture is not { } local)
         {
-            return Row(PlanStatus.NoDate, "Skipped: no DateTimeOriginal or CreateDate");
+            return Row(PlanStatus.NoDate, "Skip: no date");
         }
 
         var tz = GetZone(zone.ZoneId);
         if (tz is null)
         {
-            return Row(PlanStatus.UnknownZone, $"Skipped: unknown time zone '{zone.ZoneId}'");
+            return Row(PlanStatus.UnknownZone, $"Skip: unknown zone {zone.ZoneId}");
         }
 
         var result = OffsetCalculator.Compute(tz, local, _ambiguousPolicy);
         return result.Status switch
         {
-            PlanStatus.WillWrite => Row(PlanStatus.WillWrite, $"Will write {OffsetFormatter.Format(result.Offset!.Value)}", result.Offset),
-            PlanStatus.Ambiguous => Row(PlanStatus.Ambiguous, "Skipped: ambiguous local time (DST end, time occurs twice)"),
-            PlanStatus.Nonexistent => Row(PlanStatus.Nonexistent, "Skipped: nonexistent local time (DST start gap)"),
-            _ => Row(result.Status, $"Skipped: {result.Status}"),
+            PlanStatus.WillWrite => Row(PlanStatus.WillWrite, $"Write {OffsetFormatter.Format(result.Offset!.Value)}", result.Offset),
+            PlanStatus.Ambiguous => Row(PlanStatus.Ambiguous, "Skip: ambiguous (DST end)"),
+            PlanStatus.Nonexistent => Row(PlanStatus.Nonexistent, "Skip: nonexistent (DST gap)"),
+            _ => Row(result.Status, $"Skip: {result.Status}"),
         };
 
         PlannedFile Row(PlanStatus status, string text, Offset? offset = null)
