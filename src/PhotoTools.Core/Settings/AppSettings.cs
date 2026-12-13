@@ -70,6 +70,17 @@ public sealed class AppSettings
     /// <summary>The keyword library: hierarchical paths "Places|Europe|Norway" (ancestors implied).</summary>
     public List<string> Keywords { get; set; } = [];
 
+    // ---- Updates -----------------------------------------------------------------------------------
+
+    /// <summary>Ask GitHub at start (at most once a day) whether a newer release exists.</summary>
+    public bool CheckForUpdates { get; set; } = true;
+
+    /// <summary>When GitHub was last asked.</summary>
+    public DateTime? LastUpdateCheckUtc { get; set; }
+
+    /// <summary>A version the user chose to skip ("0.3.0"); it is not offered again.</summary>
+    public string SkippedUpdateVersion { get; set; } = string.Empty;
+
     // ---- Import tool -------------------------------------------------------------------------------
 
     /// <summary>Last card folder imported from.</summary>
