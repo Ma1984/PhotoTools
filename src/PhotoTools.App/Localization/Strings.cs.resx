@@ -565,4 +565,45 @@
   <data name="TplDeleted" xml:space="preserve"><value>Šablona {0} smazána.</value></data>
   <data name="TplNoValueCreator" xml:space="preserve"><value>bez autora</value></data>
   <data name="TplNoValueRights" xml:space="preserve"><value>bez autorských práv</value></data>
+  <data name="TourTip" xml:space="preserve"><value>Průvodce aplikací (F1)</value></data>
+  <data name="TourClose" xml:space="preserve"><value>Zavřít průvodce (F1 nebo ? ho spustí znovu)</value></data>
+  <data name="TourBack" xml:space="preserve"><value>Zpět</value></data>
+  <data name="TourNext" xml:space="preserve"><value>Další</value></data>
+  <data name="TourDone" xml:space="preserve"><value>Hotovo</value></data>
+  <data name="TourWelcomeTitle" xml:space="preserve"><value>Vítejte v PhotoTools</value></data>
+  <data name="TourWelcomeText" xml:space="preserve"><value>PhotoTools spravuje metadata fotek a videí: datum a časové pásmo, GPS, klíčová slova, hodnocení, popisky, adresy. Pixely nikdy nemění. Tahle krátká prohlídka ukáže, kde co je; kdykoli ji znovu spustíte klávesou F1 nebo tlačítkem ? vpravo nahoře.</value></data>
+  <data name="TourToolsTitle" xml:space="preserve"><value>Nástroje</value></data>
+  <data name="TourToolsText" xml:space="preserve"><value>Každá záložka je jeden nástroj. Všechny pracují se stejnou složkou a stejným výběrem ve filmovém pásu. Tečka u záložky znamená neuložené změny v tom nástroji.</value></data>
+  <data name="TourFoldersTitle" xml:space="preserve"><value>Složky</value></data>
+  <data name="TourFoldersText" xml:space="preserve"><value>Tady vyberete složku. ★ připne aktuální složku mezi oblíbené nahoře, ⟳ (F5) ji načte znovu. Vedle názvu složky je vidět nastavené časové pásmo.</value></data>
+  <data name="TourFilmstripTitle" xml:space="preserve"><value>Filmový pás</value></data>
+  <data name="TourFilmstripText" xml:space="preserve"><value>Fotky a videa ze složky. Klik, Ctrl+klik nebo Shift+klik vybírá; nástroje pracují s výběrem. RAW a jeho JPEG jsou jedna položka. Dvojklik otevře soubor v systémovém prohlížeči. Přetažením oddělovače nad pásem zvětšíte náhledy.</value></data>
+  <data name="TourFilterTitle" xml:space="preserve"><value>Filtr</value></data>
+  <data name="TourFilterText" xml:space="preserve"><value>Zobrazí jen některé fotky: podle hodnocení, barevného štítku, klíčového slova, s polohou nebo bez, podle fotoaparátu či objektivu. Aktivní filtr ukazuje vedle tlačítka souhrn s ✕.</value></data>
+  <data name="TourInfoTitle" xml:space="preserve"><value>Info</value></data>
+  <data name="TourInfoText" xml:space="preserve"><value>Fotoaparát, objektiv, expozice, datum, hodnocení a klíčová slova vybrané fotky. Všechna metadata… vypíšou všechny údaje i s hledáním. Klikem na záhlaví panel sbalíte.</value></data>
+  <data name="TourImportTitle" xml:space="preserve"><value>Import</value></data>
+  <data name="TourImportText" xml:space="preserve"><value>Zkopíruje fotky z paměťové karty do složek podle data (vzor jako yyyy/yyyy-MM-dd) a rovnou může zapsat časové pásmo cesty. Už importované soubory pozná a přeskočí.</value></data>
+  <data name="TourGpsTitle" xml:space="preserve"><value>GPS</value></data>
+  <data name="TourGpsText" xml:space="preserve"><value>Umístění fotek na mapu: přetáhněte je z filmového pásu (nebo ze správce souborů) na mapu, vyhledejte místo, nebo vložte souřadnice. Mapa složky ukáže všechny fotky s polohou a vybere ty bez ní.</value></data>
+  <data name="TourTimeZoneTitle" xml:space="preserve"><value>Časové pásmo</value></data>
+  <data name="TourTimeZoneText" xml:space="preserve"><value>Doplní fotkám chybějící posun časového pásma (OffsetTimeOriginal …) podle pásma zvoleného pro složku. Samotné časy zůstanou, jak jsou.</value></data>
+  <data name="TourTimeShiftTitle" xml:space="preserve"><value>Posun času</value></data>
+  <data name="TourTimeShiftText" xml:space="preserve"><value>Opraví špatně nastavené hodiny fotoaparátu: o pevný posun, nebo podle jedné referenční fotky, u které znáte správný čas.</value></data>
+  <data name="TourKeywordsTitle" xml:space="preserve"><value>Klíčová slova</value></data>
+  <data name="TourKeywordsText" xml:space="preserve"><value>Hierarchická klíčová slova jako v Lightroomu (Místa &gt; Česko &gt; Praha) z vlastní knihovny; import a export textového souboru klíčových slov z Lightroomu.</value></data>
+  <data name="TourRatingTitle" xml:space="preserve"><value>Hodnocení a popis</value></data>
+  <data name="TourRatingText" xml:space="preserve"><value>Hvězdičky a barevné štítky (klávesy 0–5 a 6–9 jako v Lightroomu), titulek a popis a šablony autora a autorských práv jedním klikem.</value></data>
+  <data name="TourAddressTitle" xml:space="preserve"><value>Adresa</value></data>
+  <data name="TourAddressText" xml:space="preserve"><value>Doplní město, kraj, zemi a místo podle GPS polohy (OpenStreetMap Nominatim), abyste fotky našli podle místa.</value></data>
+  <data name="TourChecksTitle" xml:space="preserve"><value>Kontrola</value></data>
+  <data name="TourChecksText" xml:space="preserve"><value>Najde, co nesedí: fotky bez data nebo časového pásma, s jiným posunem než zbytek, nebo s časem daleko mimo řadu.</value></data>
+  <data name="TourDuplicatesTitle" xml:space="preserve"><value>Duplicity</value></data>
+  <data name="TourDuplicatesText" xml:space="preserve"><value>Najde stejné soubory nebo snímky pořízené ve stejný okamžik a přebytečné kopie přesune do koše, nikdy celou skupinu.</value></data>
+  <data name="TourBackupsTitle" xml:space="preserve"><value>Zálohy</value></data>
+  <data name="TourBackupsText" xml:space="preserve"><value>ExifTool při zápisu nechává originál jako NÁZEV_original. Tady originály obnovíte nebo zálohy uklidíte, až budete spokojení.</value></data>
+  <data name="TourSaveTitle" xml:space="preserve"><value>Nic se nezapíše, dokud neuložíte</value></data>
+  <data name="TourSaveText" xml:space="preserve"><value>Změny čekají (vyznačené u náhledů) až do Uložit (Ctrl+S) a potvrzení, které ukáže i přesné příkazy ExifToolu. Ctrl+Shift+C / Ctrl+Shift+V zkopírují polohu, hodnocení, klíčová slova a texty z jedné fotky na další.</value></data>
+  <data name="TourSettingsTitle" xml:space="preserve"><value>Nastavení a log</value></data>
+  <data name="TourSettingsText" xml:space="preserve"><value>Nastavení: jazyk, vzhled, ExifTool, typy videí, mapa, kontrola aktualizací. Log (Ctrl+L) ukazuje každé volání ExifToolu a jeho výstup. ? spustí tohoto průvodce znovu.</value></data>
 </root>

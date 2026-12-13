@@ -80,6 +80,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             new ToolEntry(Backups),
         ];
         SelectedTool = Tools.FirstOrDefault(t => t.Tool.Id == _settings.SelectedToolId) ?? Tools[0];
+        Tour = new TourViewModel(_settings, SaveSettings, SelectToolById, () => SelectedTool?.Tool.Id);
         _initialized = true;
         Log.Add(Loc.Format("LogSettingsFile", _store.FilePath));
     }
@@ -89,6 +90,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public SettingsViewModel Settings { get; }
 
     public BrowserViewModel Browser { get; }
+
+    /// <summary>The guided tour (F1, "?" button, once at the first start).</summary>
+    public TourViewModel Tour { get; }
+
+    /// <summary>Switches to a tool by id; false when unknown.</summary>
+    public bool SelectToolById(string id)
+    {
+        var entry = Tools.FirstOrDefault(t => t.Tool.Id == id);
+        if (entry is null)
+        {
+            return false;
+        }
+
+        SelectedTool = entry;
+        return SelectedTool == entry;
+    }
 
     /// <summary>The info panel under the folder tree.</summary>
     public InfoPanelViewModel Info { get; }

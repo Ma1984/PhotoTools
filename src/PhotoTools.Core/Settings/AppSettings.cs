@@ -75,6 +75,9 @@ public sealed class AppSettings
 
     // ---- Updates -----------------------------------------------------------------------------------
 
+    /// <summary>The guided tour was shown (finished or closed) once; it no longer starts by itself.</summary>
+    public bool TourShown { get; set; }
+
     /// <summary>The info panel under the folder tree is open.</summary>
     public bool InfoPanelExpanded { get; set; } = true;
 

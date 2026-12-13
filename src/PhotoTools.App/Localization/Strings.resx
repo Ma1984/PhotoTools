@@ -565,4 +565,45 @@
   <data name="TplDeleted" xml:space="preserve"><value>Template {0} deleted.</value></data>
   <data name="TplNoValueCreator" xml:space="preserve"><value>no author</value></data>
   <data name="TplNoValueRights" xml:space="preserve"><value>no copyright</value></data>
+  <data name="TourTip" xml:space="preserve"><value>Guided tour of the app (F1)</value></data>
+  <data name="TourClose" xml:space="preserve"><value>Close the tour (F1 or ? starts it again)</value></data>
+  <data name="TourBack" xml:space="preserve"><value>Back</value></data>
+  <data name="TourNext" xml:space="preserve"><value>Next</value></data>
+  <data name="TourDone" xml:space="preserve"><value>Done</value></data>
+  <data name="TourWelcomeTitle" xml:space="preserve"><value>Welcome to PhotoTools</value></data>
+  <data name="TourWelcomeText" xml:space="preserve"><value>PhotoTools manages the metadata of your photos and videos: dates and time zones, GPS, keywords, ratings, captions, addresses. It never changes the pixels. This short tour shows where everything is; F1 or the ? button at the top right starts it again any time.</value></data>
+  <data name="TourToolsTitle" xml:space="preserve"><value>Tools</value></data>
+  <data name="TourToolsText" xml:space="preserve"><value>Each tab is one tool. All tools work on the same folder and the same selection in the filmstrip. A dot next to a tab means unsaved changes in that tool.</value></data>
+  <data name="TourFoldersTitle" xml:space="preserve"><value>Folders</value></data>
+  <data name="TourFoldersText" xml:space="preserve"><value>Pick a folder here. ★ pins the current folder to the favorites at the top, ⟳ (F5) reloads it. The time zone set for a folder is shown next to its name.</value></data>
+  <data name="TourFilmstripTitle" xml:space="preserve"><value>Filmstrip</value></data>
+  <data name="TourFilmstripText" xml:space="preserve"><value>The photos and videos of the folder. Click, Ctrl+click or Shift+click to select; the tools act on the selection. A RAW and its JPEG are one item. Double-click opens the file in the system viewer. Drag the splitter above to make the thumbnails bigger.</value></data>
+  <data name="TourFilterTitle" xml:space="preserve"><value>Filter</value></data>
+  <data name="TourFilterText" xml:space="preserve"><value>Show only some photos: by rating, color label, keyword, with or without position, camera or lens. An active filter shows its summary with ✕ next to the button.</value></data>
+  <data name="TourInfoTitle" xml:space="preserve"><value>Info</value></data>
+  <data name="TourInfoText" xml:space="preserve"><value>Camera, lens, exposure, date, rating and keywords of the selected photo. All metadata… lists every tag, with a search box. Click the header to fold the panel away.</value></data>
+  <data name="TourImportTitle" xml:space="preserve"><value>Import</value></data>
+  <data name="TourImportText" xml:space="preserve"><value>Copies photos from a memory card into folders by date (pattern like yyyy/yyyy-MM-dd) and can write the time zone of the trip right away. Files already imported are recognized and skipped.</value></data>
+  <data name="TourGpsTitle" xml:space="preserve"><value>GPS</value></data>
+  <data name="TourGpsText" xml:space="preserve"><value>Places photos on the map: drag them from the filmstrip (or from the file manager) onto the map, search a place, or paste coordinates. The folder map shows all photos with a position and selects those without one.</value></data>
+  <data name="TourTimeZoneTitle" xml:space="preserve"><value>Time zone</value></data>
+  <data name="TourTimeZoneText" xml:space="preserve"><value>Adds the missing time zone offset (OffsetTimeOriginal …) to photos, from a zone chosen for the folder. The times themselves stay as they are.</value></data>
+  <data name="TourTimeShiftTitle" xml:space="preserve"><value>Time shift</value></data>
+  <data name="TourTimeShiftText" xml:space="preserve"><value>Corrects a camera clock that was wrong: by a fixed amount, or from one reference photo whose right time you know.</value></data>
+  <data name="TourKeywordsTitle" xml:space="preserve"><value>Keywords</value></data>
+  <data name="TourKeywordsText" xml:space="preserve"><value>Hierarchical keywords as in Lightroom (Places &gt; Czechia &gt; Prague) from your own library; import and export Lightroom's keyword text file.</value></data>
+  <data name="TourRatingTitle" xml:space="preserve"><value>Rating &amp; caption</value></data>
+  <data name="TourRatingText" xml:space="preserve"><value>Stars and color labels (keys 0–5 and 6–9 as in Lightroom), title and caption, and author/copyright templates applied in one click.</value></data>
+  <data name="TourAddressTitle" xml:space="preserve"><value>Address</value></data>
+  <data name="TourAddressText" xml:space="preserve"><value>Fills in city, region, country and place from the GPS position (OpenStreetMap Nominatim), so you can search photos by place.</value></data>
+  <data name="TourChecksTitle" xml:space="preserve"><value>Check</value></data>
+  <data name="TourChecksText" xml:space="preserve"><value>Finds what does not fit: photos without a date or time zone, with a different offset than the rest, or with a time far out of the series.</value></data>
+  <data name="TourDuplicatesTitle" xml:space="preserve"><value>Duplicates</value></data>
+  <data name="TourDuplicatesText" xml:space="preserve"><value>Finds identical files or shots taken at the same moment and moves the extra copies to the trash, never all of a group.</value></data>
+  <data name="TourBackupsTitle" xml:space="preserve"><value>Backups</value></data>
+  <data name="TourBackupsText" xml:space="preserve"><value>ExifTool keeps the original as NAME_original when writing. Here you restore originals or clean the backups up once you are happy.</value></data>
+  <data name="TourSaveTitle" xml:space="preserve"><value>Nothing is written until you save</value></data>
+  <data name="TourSaveText" xml:space="preserve"><value>Changes are pending (marked on the thumbnails) until Save (Ctrl+S) and its confirmation, which also shows the exact ExifTool commands. Ctrl+Shift+C / Ctrl+Shift+V copy position, rating, keywords and texts from one photo to others.</value></data>
+  <data name="TourSettingsTitle" xml:space="preserve"><value>Settings and log</value></data>
+  <data name="TourSettingsText" xml:space="preserve"><value>Settings: language, theme, ExifTool, video types, map, update check. Log (Ctrl+L) shows every ExifTool call and its output. ? starts this tour again.</value></data>
 </root>

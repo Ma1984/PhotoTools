@@ -63,15 +63,18 @@
     <KeyBinding Gesture="Ctrl+L" Command="{Binding ToggleLogCommand}" />
     <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding OpenSettingsCommand}" />
     <KeyBinding Gesture="F5" Command="{Binding Browser.RefreshCommand}" />
+    <KeyBinding Gesture="F1" Command="{Binding Tour.StartCommand}" />
     <KeyBinding Gesture="Ctrl+Shift+C" Command="{Binding Clipboard.CopyCommand}" />
     <KeyBinding Gesture="Ctrl+Shift+V" Command="{Binding Clipboard.PasteCommand}" />
   </Window.KeyBindings>
 
+  <Panel>
   <DockPanel Margin="6">
 
     <!-- Top: tool switch, log and settings -->
     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
-      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+      <StackPanel x:Name="TopButtons" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Button x:Name="TourButton" Classes="flat" Content="?" FontWeight="SemiBold" Command="{Binding Tour.StartCommand}" ToolTip.Tip="{l:Tr TourTip}" />
         <Button Classes="flat" Content="{l:Tr ButtonLog}" Command="{Binding ToggleLogCommand}" ToolTip.Tip="{l:Tr TipLog}" />
         <Button Classes="flat" Content="{l:Tr ButtonSettings}" Command="{Binding OpenSettingsCommand}" ToolTip.Tip="{l:Tr TipSettings}" />
       </StackPanel>
@@ -345,4 +348,33 @@
       </Border>
     </Grid>
   </DockPanel>
+
+  <!-- Guided tour: an outline around the part being explained and a small card; the rest of the window stays usable. -->
+  <Canvas x:Name="TourLayer" IsVisible="{Binding Tour.IsActive}">
+    <Border x:Name="TourHighlight" BorderBrush="{DynamicResource SystemAccentColor}" BorderThickness="3" CornerRadius="6" IsHitTestVisible="False" />
+    <Border x:Name="TourCard" Width="390" Padding="16,12" CornerRadius="8" BorderThickness="1"
+            Background="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" BorderBrush="{DynamicResource SystemAccentColor}"
+            BoxShadow="0 4 16 0 #50000000">
+      <StackPanel Spacing="8">
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Classes="flat" Content="✕" Padding="6,0" Command="{Binding Tour.CloseCommand}" ToolTip.Tip="{l:Tr TourClose}" />
+          <TextBlock x:Name="TourTitle" Text="{Binding Tour.Title}" FontWeight="SemiBold" FontSize="16" TextWrapping="Wrap" />
+        </DockPanel>
+        <TextBlock x:Name="TourText" Text="{Binding Tour.Text}" TextWrapping="Wrap" LineHeight="20" />
+        <DockPanel Margin="0,4,0,0">
+          <TextBlock Text="{Binding Tour.Progress}" Classes="muted" VerticalAlignment="Center" />
+          <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Right">
+            <Button Content="{l:Tr TourBack}" Command="{Binding Tour.BackCommand}" />
+            <Button x:Name="TourNext" Classes="accent" Command="{Binding Tour.NextCommand}">
+              <Panel>
+                <TextBlock Text="{l:Tr TourNext}" IsVisible="{Binding !Tour.IsLast}" />
+                <TextBlock Text="{l:Tr TourDone}" IsVisible="{Binding Tour.IsLast}" />
+              </Panel>
+            </Button>
+          </StackPanel>
+        </DockPanel>
+      </StackPanel>
+    </Border>
+  </Canvas>
+  </Panel>
 </Window>
