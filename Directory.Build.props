@@ -7,6 +7,9 @@
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <Deterministic>true</Deterministic>
+    <!-- Needed so IDE0005 (unused usings) is enforced on build; missing XML docs are not an error. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <Authors>ExifOffsetTool contributors</Authors>
     <Product>ExifOffsetTool</Product>
     <Copyright>Copyright (c) ExifOffsetTool contributors</Copyright>

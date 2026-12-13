@@ -2,8 +2,6 @@
 
   <PropertyGroup>
     <RootNamespace>ExifOffsetTool.Core</RootNamespace>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
