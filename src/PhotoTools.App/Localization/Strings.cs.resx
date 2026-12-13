@@ -165,7 +165,7 @@
   <data name="GpsNotVerified" xml:space="preserve"><value>Souborů neprošlo ověřením a zůstávají neuložené: {0} – viz protokol.</value></data>
   <data name="GpsLogNotVerified" xml:space="preserve"><value>GPS NEOVĚŘENO: {0}</value></data>
   <data name="GpsFolderFiles" xml:space="preserve"><value>Souborů ve složce {1}: {0}</value></data>
-  <data name="GpsFolderPositions" xml:space="preserve"><value>Souborů: {0}, s polohou: {1}</value></data>
+  <data name="GpsFolderPositions" xml:space="preserve"><value>Souborů: {0}, s polohou: {1}, bez polohy: {2}</value></data>
   <data name="GpsFolderUnreadable" xml:space="preserve"><value>, nečitelných: {0}</value></data>
   <data name="GpsExifToolNotFound" xml:space="preserve"><value>ExifTool nenalezen ({0}). Nastavte cestu k němu v Nastavení.</value></data>
   <data name="GpsReadFailed" xml:space="preserve"><value>Polohy nelze načíst: {0}</value></data>
@@ -352,4 +352,11 @@
   <data name="BakColumnSize" xml:space="preserve"><value>Velikost</value></data>
   <data name="BakColumnDate" xml:space="preserve"><value>Datum zálohy</value></data>
   <data name="BakColumnOriginal" xml:space="preserve"><value>Upravený soubor</value></data>
+  <data name="GpsFolderNoPositions" xml:space="preserve"><value>Žádný soubor v této složce zatím nemá polohu.</value></data>
+  <data name="GpsAllHavePositions" xml:space="preserve"><value>Všechny soubory v této složce mají polohu.</value></data>
+  <data name="GpsSelectedWithout" xml:space="preserve"><value>Vybráno souborů bez polohy: {0}. Přetáhněte je na mapu.</value></data>
+  <data name="GpsButtonShowFolder" xml:space="preserve"><value>Ukázat vše na mapě</value></data>
+  <data name="GpsButtonSelectWithout" xml:space="preserve"><value>Vybrat soubory bez GPS</value></data>
+  <data name="GpsTipSelectWithout" xml:space="preserve"><value>Vybere všechny soubory ve složce, které ještě nemají polohu</value></data>
+  <data name="GpsPinHint" xml:space="preserve"><value>Mapa ukazuje všechny soubory ve složce, které mají polohu. Kliknutím na špendlík vyberete jeho soubory.</value></data>
 </root>

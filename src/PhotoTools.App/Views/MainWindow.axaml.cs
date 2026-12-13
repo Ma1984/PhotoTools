@@ -24,6 +24,7 @@ public sealed partial class MainWindow : Window, IUiServices
     private ListBoxItem? _keepSelectionItem;
     private bool _dragging;
     private bool _closeConfirmed;
+    private bool _syncingSelection;
     private MainWindowViewModel? _subscribed;
     private LogWindow? _logWindow;
     private SettingsWindow? _settingsWindow;
@@ -37,7 +38,13 @@ public sealed partial class MainWindow : Window, IUiServices
         Filmstrip.AddHandler(PointerMovedEvent, OnFilmstripPointerMoved, RoutingStrategies.Tunnel);
         Filmstrip.AddHandler(PointerReleasedEvent, OnFilmstripPointerReleased, RoutingStrategies.Tunnel);
         Filmstrip.DoubleTapped += OnFilmstripDoubleTapped;
-        Filmstrip.SelectionChanged += (_, _) => ViewModel?.Browser.SetSelection(Filmstrip.SelectedItems?.OfType<MediaItemViewModel>().ToList() ?? []);
+        Filmstrip.SelectionChanged += (_, _) =>
+        {
+            if (!_syncingSelection)
+            {
+                ViewModel?.Browser.SetSelection(Filmstrip.SelectedItems?.OfType<MediaItemViewModel>().ToList() ?? []);
+            }
+        };
         FilmstripPane.PropertyChanged += (_, e) =>
         {
             if (e.Property == BoundsProperty && ViewModel is { } vm)
@@ -49,6 +56,33 @@ public sealed partial class MainWindow : Window, IUiServices
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
 
+    private void OnSelectionRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel is not { } vm || Filmstrip.SelectedItems is not { } selected)
+        {
+            return;
+        }
+
+        _syncingSelection = true;
+        try
+        {
+            selected.Clear();
+            foreach (var item in vm.Browser.Selection)
+            {
+                selected.Add(item);
+            }
+        }
+        finally
+        {
+            _syncingSelection = false;
+        }
+
+        if (vm.Browser.Selection.Count > 0)
+        {
+            Filmstrip.ScrollIntoView(vm.Browser.Selection[0]);
+        }
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
@@ -57,6 +91,7 @@ public sealed partial class MainWindow : Window, IUiServices
             _subscribed.PropertyChanged -= OnViewModelPropertyChanged;
             _subscribed.SettingsRequested -= OnSettingsRequested;
             _subscribed.LogRequested -= OnLogRequested;
+            _subscribed.Browser.SelectionRequested -= OnSelectionRequested;
         }
 
         _subscribed = ViewModel;
@@ -66,6 +101,7 @@ public sealed partial class MainWindow : Window, IUiServices
             vm.PropertyChanged += OnViewModelPropertyChanged;
             vm.SettingsRequested += OnSettingsRequested;
             vm.LogRequested += OnLogRequested;
+            vm.Browser.SelectionRequested += OnSelectionRequested;
             ShellGrid.RowDefinitions[2].Height = new GridLength(vm.FilmstripHeight);
             ApplyBrowserVisibility();
         }

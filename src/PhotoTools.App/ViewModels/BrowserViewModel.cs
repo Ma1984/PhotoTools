@@ -70,6 +70,9 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     /// <summary>Raised when the filmstrip selection changed.</summary>
     public event EventHandler? SelectionChanged;
 
+    /// <summary>Raised when a tool asks the filmstrip to select other items (the view follows).</summary>
+    public event EventHandler? SelectionRequested;
+
     public ObservableCollection<FolderNodeViewModel> Roots { get; } = [];
 
     [ObservableProperty]
@@ -126,6 +129,14 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         ArgumentNullException.ThrowIfNull(selection);
         Selection = selection;
         SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Selects items on behalf of a tool: updates <see cref="Selection"/> and asks the view to follow.</summary>
+    public void RequestSelection(IReadOnlyList<MediaItemViewModel> selection)
+    {
+        ArgumentNullException.ThrowIfNull(selection);
+        SetSelection([.. selection.Where(Items.Contains)]);
+        SelectionRequested?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>Shows a folder: expands the tree to it (under the deepest matching root) and lists its media.</summary>

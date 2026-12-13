@@ -165,7 +165,7 @@
   <data name="GpsNotVerified" xml:space="preserve"><value>{0} file(s) did not verify and stay unsaved – see the log.</value></data>
   <data name="GpsLogNotVerified" xml:space="preserve"><value>GPS NOT VERIFIED: {0}</value></data>
   <data name="GpsFolderFiles" xml:space="preserve"><value>{0} file(s) in {1}</value></data>
-  <data name="GpsFolderPositions" xml:space="preserve"><value>{0} file(s), {1} with a position</value></data>
+  <data name="GpsFolderPositions" xml:space="preserve"><value>{0} file(s), {1} with a position, {2} without</value></data>
   <data name="GpsFolderUnreadable" xml:space="preserve"><value>, {0} unreadable</value></data>
   <data name="GpsExifToolNotFound" xml:space="preserve"><value>ExifTool not found ({0}). Set its path in Settings.</value></data>
   <data name="GpsReadFailed" xml:space="preserve"><value>Could not read positions: {0}</value></data>
@@ -352,4 +352,11 @@
   <data name="BakColumnSize" xml:space="preserve"><value>Size</value></data>
   <data name="BakColumnDate" xml:space="preserve"><value>Backup date</value></data>
   <data name="BakColumnOriginal" xml:space="preserve"><value>Edited file</value></data>
+  <data name="GpsFolderNoPositions" xml:space="preserve"><value>No file in this folder has a position yet.</value></data>
+  <data name="GpsAllHavePositions" xml:space="preserve"><value>All files in this folder have a position.</value></data>
+  <data name="GpsSelectedWithout" xml:space="preserve"><value>Selected {0} file(s) without a position. Drag them onto the map.</value></data>
+  <data name="GpsButtonShowFolder" xml:space="preserve"><value>Show all on map</value></data>
+  <data name="GpsButtonSelectWithout" xml:space="preserve"><value>Select files without GPS</value></data>
+  <data name="GpsTipSelectWithout" xml:space="preserve"><value>Selects every file of the folder that has no position yet</value></data>
+  <data name="GpsPinHint" xml:space="preserve"><value>The map shows every file of the folder that has a position. Click a pin to select its files.</value></data>
 </root>
