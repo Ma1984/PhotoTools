@@ -90,4 +90,7 @@
   <data name="DupReadTitle" xml:space="preserve"><value>Načíst časy pořízení (jen čtení)</value></data>
   <data name="MetaArgEscape" xml:space="preserve"><value>Hodnoty používají HTML entity (&amp;amp; &amp;#xa; …), aby se text s konci řádků vešel na jeden řádek argfile.</value></data>
   <data name="LibReadTitle" xml:space="preserve"><value>Načtení hodnocení, klíčových slov, polohy, fotoaparátu a objektivu</value></data>
+  <data name="LibArgGroups" xml:space="preserve"><value>Každý údaj se jménem jeho konkrétní skupiny (IFD0, ExifIFD, XMP-dc …).</value></data>
+  <data name="LibArgShortNames" xml:space="preserve"><value>Názvy značek místo popisů.</value></data>
+  <data name="LibDetailsTitle" xml:space="preserve"><value>Načtení všech metadat jednoho souboru</value></data>
 </root>

@@ -46,6 +46,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var zones = new TreeState(_settings.FolderZones, []);
         var index = new PhotoIndex((files, ct) => PhotoFactsReader.ReadAsync(new ExifToolRunner(_settings.ExifToolPath), files, cancellationToken: ct));
         Browser = new BrowserViewModel(_settings, SaveSettings, Log, thumbnails, zones, index);
+        Info = new InfoPanelViewModel(Browser, _settings, SaveSettings, (path, ct) => FileDetails.ReadAsync(new ExifToolRunner(_settings.ExifToolPath), path, ct));
         Browser.ItemsChanged += (_, _) => SelectedTool?.Tool.OnItemsChanged(Browser.Items);
         Browser.SelectionChanged += (_, _) => SelectedTool?.Tool.OnSelectionChanged(Browser.Selection);
 
@@ -88,6 +89,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public SettingsViewModel Settings { get; }
 
     public BrowserViewModel Browser { get; }
+
+    /// <summary>The info panel under the folder tree.</summary>
+    public InfoPanelViewModel Info { get; }
 
     public GpsViewModel Gps { get; }
 

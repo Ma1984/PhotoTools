@@ -90,4 +90,7 @@
   <data name="DupReadTitle" xml:space="preserve"><value>Read capture times (read-only)</value></data>
   <data name="MetaArgEscape" xml:space="preserve"><value>Values use HTML entities (&amp;amp; &amp;#xa; …), so text with line breaks fits on one argfile line.</value></data>
   <data name="LibReadTitle" xml:space="preserve"><value>Read ratings, keywords, position, camera and lens</value></data>
+  <data name="LibArgGroups" xml:space="preserve"><value>Name each tag with its specific group (IFD0, ExifIFD, XMP-dc …).</value></data>
+  <data name="LibArgShortNames" xml:space="preserve"><value>Tag names instead of descriptions.</value></data>
+  <data name="LibDetailsTitle" xml:space="preserve"><value>Read all metadata of one file</value></data>
 </root>

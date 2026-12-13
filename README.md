@@ -102,6 +102,13 @@ with one ExifTool call when the filter is first used and re-read only for files 
 disk; a raw file's XMP sidecar gives its rating, label and keywords (as in Lightroom). Tools work on
 the filtered items.
 
+## Info panel
+
+Under the folder tree a collapsible **Info** panel shows the selected photo: date taken, camera,
+lens, exposure (time, aperture, ISO, focal length), size, rating and label, keywords, whether it has
+a position, file type and size. **All metadata…** lists every tag ExifTool reads, with a search box
+(e.g. `lens`). Collapsed, the panel reads nothing; its state is remembered.
+
 ## Import tool
 
 The **Import** tool copies photos and videos from a memory card (or any folder) into the photo library, sorted by capture

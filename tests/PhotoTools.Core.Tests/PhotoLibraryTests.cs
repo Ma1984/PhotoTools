@@ -164,6 +164,31 @@ public sealed class PhotoLibraryTests : IDisposable
         Assert.True(new PhotoFilter { MinRating = 5, Keyword = "brno" }.Matches(r));
     }
 
+    [Fact]
+    public void Details_parse_groups_names_and_lists()
+    {
+        const string json = """[{"SourceFile":"/p/a.jpg","IFD0:Make":"Canon","ExifIFD:ExposureTime":"1/250","XMP-dc:Subject":["Praha","Brno"],"Composite:ImageSize":"6000x4000","XMP-dc:Title":"A &amp; B"}]""";
+        var tags = FileDetails.Parse(json);
+        Assert.Equal(new DetailTag("IFD0", "Make", "Canon"), tags[0]);
+        Assert.Equal(new DetailTag("XMP-dc", "Subject", "Praha, Brno"), tags[2]);
+        Assert.Equal("A & B", tags[4].Value);
+        Assert.Empty(FileDetails.Parse(""));
+    }
+
+    [Fact]
+    public async Task Exiftool_reads_all_details_of_a_file()
+    {
+        var exiftool = ExifToolIntegrationTests.FindExifTool();
+        Assert.SkipWhen(exiftool is null, "exiftool is not on PATH");
+        var ct = TestContext.Current.CancellationToken;
+        var photo = Copy("tiny.jpg", "Výlet", "P1.jpg");
+        var tags = await FileDetails.ReadAsync(new ExifToolRunner(exiftool), photo, ct);
+        Assert.Contains(tags, t => t.Group == "System" && t.Name == "FileName" && t.Value == "P1.jpg");
+        Assert.Contains(tags, t => t.Name == "ImageSize");
+        var facts = await PhotoFactsReader.ReadAsync(new ExifToolRunner(exiftool), [photo], cancellationToken: ct);
+        Assert.Matches(@"^\d+x\d+$", facts[0].Dimensions);
+    }
+
     private string Copy(string sample, params string[] parts)
     {
         var path = Path.Combine([_root, .. parts]);

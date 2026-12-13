@@ -72,6 +72,9 @@ public sealed class AppSettings
 
     // ---- Updates -----------------------------------------------------------------------------------
 
+    /// <summary>The info panel under the folder tree is open.</summary>
+    public bool InfoPanelExpanded { get; set; } = true;
+
     /// <summary>Ask GitHub at start (at most once a day) whether a newer release exists.</summary>
     public bool CheckForUpdates { get; set; } = true;
 
