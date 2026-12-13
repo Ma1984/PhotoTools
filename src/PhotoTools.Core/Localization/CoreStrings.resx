@@ -89,4 +89,5 @@
   <data name="MetaReadTitle" xml:space="preserve"><value>Read rating, label, title and caption (read-only)</value></data>
   <data name="DupReadTitle" xml:space="preserve"><value>Read capture times (read-only)</value></data>
   <data name="MetaArgEscape" xml:space="preserve"><value>Values use HTML entities (&amp;amp; &amp;#xa; …), so text with line breaks fits on one argfile line.</value></data>
+  <data name="LibReadTitle" xml:space="preserve"><value>Read ratings, keywords, position, camera and lens</value></data>
 </root>

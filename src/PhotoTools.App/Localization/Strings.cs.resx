@@ -500,4 +500,29 @@
   <data name="UpdCheckAtStart" xml:space="preserve"><value>Při startu zkontrolovat novou verzi (jednou denně)</value></data>
   <data name="UpdTipCheckAtStart" xml:space="preserve"><value>Zeptá se GitHubu na nejnovější vydání PhotoTools. Nic se nestahuje ani neinstaluje bez vás.</value></data>
   <data name="UpdButtonCheckNow" xml:space="preserve"><value>Zkontrolovat teď</value></data>
+  <data name="FltRatingAny" xml:space="preserve"><value>Jakékoli hodnocení</value></data>
+  <data name="FltRating1" xml:space="preserve"><value>★ a více</value></data>
+  <data name="FltRating2" xml:space="preserve"><value>★★ a více</value></data>
+  <data name="FltRating3" xml:space="preserve"><value>★★★ a více</value></data>
+  <data name="FltRating4" xml:space="preserve"><value>★★★★ a více</value></data>
+  <data name="FltRating5" xml:space="preserve"><value>★★★★★</value></data>
+  <data name="FltLabelAny" xml:space="preserve"><value>Jakýkoli štítek</value></data>
+  <data name="FltLabelNone" xml:space="preserve"><value>Bez štítku</value></data>
+  <data name="FltPositionAny" xml:space="preserve"><value>S polohou i bez</value></data>
+  <data name="FltPositionWith" xml:space="preserve"><value>S polohou</value></data>
+  <data name="FltPositionWithout" xml:space="preserve"><value>Bez polohy</value></data>
+  <data name="FltAny" xml:space="preserve"><value>— libovolný —</value></data>
+  <data name="FltReading" xml:space="preserve"><value>Načítám metadata pro filtr…</value></data>
+  <data name="FltReadFailed" xml:space="preserve"><value>Filtr nemohl načíst metadata: {0}</value></data>
+  <data name="FltShown" xml:space="preserve"><value>{0} z {1} položek (filtrováno)</value></data>
+  <data name="FltButton" xml:space="preserve"><value>Filtr</value></data>
+  <data name="FltTip" xml:space="preserve"><value>Zobrazit jen fotky s daným hodnocením, štítkem, klíčovým slovem, polohou, fotoaparátem nebo objektivem</value></data>
+  <data name="FltRating" xml:space="preserve"><value>Hodnocení</value></data>
+  <data name="FltLabel" xml:space="preserve"><value>Štítek</value></data>
+  <data name="FltKeyword" xml:space="preserve"><value>Klíčové slovo</value></data>
+  <data name="FltKeywordHint" xml:space="preserve"><value>Část klíčového slova, např. praha</value></data>
+  <data name="FltPosition" xml:space="preserve"><value>Poloha</value></data>
+  <data name="FltCamera" xml:space="preserve"><value>Fotoaparát</value></data>
+  <data name="FltLens" xml:space="preserve"><value>Objektiv</value></data>
+  <data name="FltClear" xml:space="preserve"><value>Zrušit filtr</value></data>
 </root>

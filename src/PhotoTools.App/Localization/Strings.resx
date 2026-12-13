@@ -500,4 +500,29 @@
   <data name="UpdCheckAtStart" xml:space="preserve"><value>Check for a new version at start (once a day)</value></data>
   <data name="UpdTipCheckAtStart" xml:space="preserve"><value>Asks GitHub for the latest PhotoTools release. Nothing is downloaded or installed without you.</value></data>
   <data name="UpdButtonCheckNow" xml:space="preserve"><value>Check now</value></data>
+  <data name="FltRatingAny" xml:space="preserve"><value>Any rating</value></data>
+  <data name="FltRating1" xml:space="preserve"><value>★ and more</value></data>
+  <data name="FltRating2" xml:space="preserve"><value>★★ and more</value></data>
+  <data name="FltRating3" xml:space="preserve"><value>★★★ and more</value></data>
+  <data name="FltRating4" xml:space="preserve"><value>★★★★ and more</value></data>
+  <data name="FltRating5" xml:space="preserve"><value>★★★★★</value></data>
+  <data name="FltLabelAny" xml:space="preserve"><value>Any label</value></data>
+  <data name="FltLabelNone" xml:space="preserve"><value>No label</value></data>
+  <data name="FltPositionAny" xml:space="preserve"><value>With or without position</value></data>
+  <data name="FltPositionWith" xml:space="preserve"><value>With position</value></data>
+  <data name="FltPositionWithout" xml:space="preserve"><value>Without position</value></data>
+  <data name="FltAny" xml:space="preserve"><value>— any —</value></data>
+  <data name="FltReading" xml:space="preserve"><value>Reading metadata for the filter…</value></data>
+  <data name="FltReadFailed" xml:space="preserve"><value>The filter could not read metadata: {0}</value></data>
+  <data name="FltShown" xml:space="preserve"><value>{0} of {1} items (filtered)</value></data>
+  <data name="FltButton" xml:space="preserve"><value>Filter</value></data>
+  <data name="FltTip" xml:space="preserve"><value>Show only photos with a rating, label, keyword, position, camera or lens</value></data>
+  <data name="FltRating" xml:space="preserve"><value>Rating</value></data>
+  <data name="FltLabel" xml:space="preserve"><value>Label</value></data>
+  <data name="FltKeyword" xml:space="preserve"><value>Keyword</value></data>
+  <data name="FltKeywordHint" xml:space="preserve"><value>Part of a keyword, e.g. praha</value></data>
+  <data name="FltPosition" xml:space="preserve"><value>Position</value></data>
+  <data name="FltCamera" xml:space="preserve"><value>Camera</value></data>
+  <data name="FltLens" xml:space="preserve"><value>Lens</value></data>
+  <data name="FltClear" xml:space="preserve"><value>Clear filter</value></data>
 </root>

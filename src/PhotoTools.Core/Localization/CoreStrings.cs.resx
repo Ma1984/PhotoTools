@@ -89,4 +89,5 @@
   <data name="MetaReadTitle" xml:space="preserve"><value>Načíst hodnocení, štítek, titulek a popis (jen čtení)</value></data>
   <data name="DupReadTitle" xml:space="preserve"><value>Načíst časy pořízení (jen čtení)</value></data>
   <data name="MetaArgEscape" xml:space="preserve"><value>Hodnoty používají HTML entity (&amp;amp; &amp;#xa; …), aby se text s konci řádků vešel na jeden řádek argfile.</value></data>
+  <data name="LibReadTitle" xml:space="preserve"><value>Načtení hodnocení, klíčových slov, polohy, fotoaparátu a objektivu</value></data>
 </root>
