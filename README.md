@@ -61,7 +61,7 @@ the offset appended (`2026:07:15 12:00:00+05:30`), which is how Lightroom stores
 
 ## Window layout (shell)
 
-PhotoTools is one window with several tools, switched at the top (**Import**, **GPS**, **Time zone**, **Time shift**, **Keywords**, **Rating & caption**, **Address**, **Duplicates**, **Backups**).
+PhotoTools is one window with several tools, switched at the top (**Import**, **GPS**, **Time zone**, **Time shift**, **Keywords**, **Rating & caption**, **Address**, **Check**, **Duplicates**, **Backups**).
 
 - **Folder tree** (left): favorites (★) on top, then Pictures, Videos, OneDrive, Desktop, the home folder and the
   drives, like the file manager. **★** pins the current folder to the favorites (click again to unpin), **⟳** (F5)
@@ -206,6 +206,21 @@ code**) from each file's GPS position, using OpenStreetMap [Nominatim](https://n
 
 The **GPS** tool has a **Find a place** box (same service): pick a result to move the map there and fill its
 coordinates, then *Set* gives them to the selected items.
+
+## Check tool
+
+The **Check** tool looks at the photos of the current folder (optionally with subfolders) and lists, without changing
+anything:
+
+- photos **without capture date** (neither `DateTimeOriginal` nor `CreateDate`) and **without time zone** (no offset tag;
+  raw files are read together with their XMP sidecar, as in the Time zone tool),
+- photos whose **offset differs** from the one most photos of the folder have,
+- photos whose **time is out of the series**: ordered by file number per camera model, a shot more than the tolerance
+  (default 60 minutes) before the previous or after the next shot, while those two are in order. A raw file and its JPEG
+  are one shot.
+
+Clicking a row (or **Select all listed**) selects the photos in the filmstrip, to fix them in the **Time zone** or
+**Time shift** tool.
 
 ## Duplicates tool
 

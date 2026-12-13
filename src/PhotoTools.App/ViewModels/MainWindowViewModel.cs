@@ -55,9 +55,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Backups = new BackupsViewModel(_settings, Log, () => Browser.CurrentFolder);
         Clipboard = new MetadataClipboard(Browser, Gps, Rating, Keywords, Log);
         Import = new ImportViewModel(_settings, SaveSettings, Log, zones, () => Browser.CurrentFolder, Browser.NavigateTo);
+        Checks = new ChecksViewModel(_settings, Log, () => Browser.CurrentFolder);
+        Checks.SelectFilesRequested += (_, files) => SelectFiles(files);
         Duplicates = new DuplicatesViewModel(_settings, Log, () => Browser.CurrentFolder);
-        Duplicates.SelectFilesRequested += (_, files) => Browser.RequestSelection(
-            [.. Browser.Items.Where(i => i.Paths.Any(p => files.Contains(p, PhotoTools.Core.Files.PathUtil.Comparer)))]);
+        Duplicates.SelectFilesRequested += (_, files) => SelectFiles(files);
         Address = new AddressToolViewModel(_settings, SaveSettings, Log, new AddressCache(Path.Combine(Path.GetDirectoryName(store.FilePath)!, "AddressCache.json")));
         Tools =
         [
@@ -68,6 +69,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             new ToolEntry(Keywords),
             new ToolEntry(Rating),
             new ToolEntry(Address),
+            new ToolEntry(Checks),
             new ToolEntry(Duplicates),
             new ToolEntry(Backups),
         ];
@@ -99,6 +101,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public DuplicatesViewModel Duplicates { get; }
 
     public ImportViewModel Import { get; }
+
+    public ChecksViewModel Checks { get; }
+
+    /// <summary>Selects the filmstrip items holding these files (a tool's list row was clicked).</summary>
+    private void SelectFiles(IReadOnlyList<string> files)
+    {
+        var set = new HashSet<string>(files, PhotoTools.Core.Files.PathUtil.Comparer);
+        Browser.RequestSelection([.. Browser.Items.Where(i => i.Paths.Any(set.Contains))]);
+    }
 
     /// <summary>Copy and paste of location and metadata (Ctrl+Shift+C / Ctrl+Shift+V).</summary>
     public MetadataClipboard Clipboard { get; }

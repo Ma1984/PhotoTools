@@ -189,6 +189,9 @@
           <DataTemplate DataType="vm:ImportViewModel">
             <views:ImportView />
           </DataTemplate>
+          <DataTemplate DataType="vm:ChecksViewModel">
+            <views:ChecksView />
+          </DataTemplate>
           <DataTemplate DataType="vm:DuplicatesViewModel">
             <views:DuplicatesView />
           </DataTemplate>
