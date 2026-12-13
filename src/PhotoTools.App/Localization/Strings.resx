@@ -303,4 +303,32 @@
   <data name="KwPlaceholderNew" xml:space="preserve"><value>New keyword, e.g. Places|Norway</value></data>
   <data name="KwTipNew" xml:space="preserve"><value>Levels are separated with | or &gt;. A new keyword is also added to the library.</value></data>
   <data name="KwTipRemove" xml:space="preserve"><value>Remove from the selected files</value></data>
+  <data name="ToolAddress" xml:space="preserve"><value>Address</value></data>
+  <data name="AddrScopeSelection" xml:space="preserve"><value>{0} selected item(s), {1} file(s) with GPS.</value></data>
+  <data name="AddrScopeFolder" xml:space="preserve"><value>All {0} item(s) of the folder, {1} file(s) with GPS (select items to do fewer).</value></data>
+  <data name="AddrNothingToLookUp" xml:space="preserve"><value>No file in scope has a GPS position.</value></data>
+  <data name="AddrProgress" xml:space="preserve"><value>Looking up {0}/{1} ({2} request(s) to OpenStreetMap)…</value></data>
+  <data name="AddrLookedUp" xml:space="preserve"><value>Addresses for {0} file(s) found with {1} request(s) to OpenStreetMap (the rest from the cache or nearby photos).</value></data>
+  <data name="AddrConfirm" xml:space="preserve"><value>Write the address to {0} file(s) with {1} exiftool call(s)?</value></data>
+  <data name="AddrLogSaving" xml:space="preserve"><value>Saving addresses of {0} file(s) in {1} call(s)…</value></data>
+  <data name="AddrSavedVerified" xml:space="preserve"><value>Saved and verified: {0} file(s).</value></data>
+  <data name="AddrNotVerified" xml:space="preserve"><value>{0} file(s) do not have the expected address after saving (see log).</value></data>
+  <data name="AddrLookupFailed" xml:space="preserve"><value>Address lookup failed: {0}</value></data>
+  <data name="AddrStatusNoGps" xml:space="preserve"><value>no GPS position</value></data>
+  <data name="AddrStatusWillWrite" xml:space="preserve"><value>will be written</value></data>
+  <data name="AddrStatusUnchanged" xml:space="preserve"><value>no change</value></data>
+  <data name="AddrHeader" xml:space="preserve"><value>Address from GPS</value></data>
+  <data name="AddrIntro" xml:space="preserve"><value>Looks up the place of each GPS position at OpenStreetMap (Nominatim) and fills Sublocation, City, State/Province, Country and the country code, as Lightroom shows them. Photos within 100 m share one request; at most one request per second.</value></data>
+  <data name="AddrCheckOnlyEmpty" xml:space="preserve"><value>Fill only empty fields</value></data>
+  <data name="AddrButtonLookUp" xml:space="preserve"><value>Look up addresses</value></data>
+  <data name="AddrButtonDiscard" xml:space="preserve"><value>Discard found addresses</value></data>
+  <data name="AddrColumnPosition" xml:space="preserve"><value>GPS</value></data>
+  <data name="AddrColumnCurrent" xml:space="preserve"><value>Current address</value></data>
+  <data name="AddrColumnNew" xml:space="preserve"><value>New address</value></data>
+  <data name="AddrAttribution" xml:space="preserve"><value>Addresses © OpenStreetMap contributors (ODbL).</value></data>
+  <data name="GpsHeaderFindPlace" xml:space="preserve"><value>Find a place</value></data>
+  <data name="GpsButtonFind" xml:space="preserve"><value>Find</value></data>
+  <data name="GpsPlaceholderPlace" xml:space="preserve"><value>Town, address or landmark</value></data>
+  <data name="GpsSearching" xml:space="preserve"><value>Searching OpenStreetMap…</value></data>
+  <data name="GpsNoPlaceFound" xml:space="preserve"><value>Nothing found.</value></data>
 </root>

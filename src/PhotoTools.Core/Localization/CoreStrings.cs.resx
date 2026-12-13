@@ -78,4 +78,7 @@
   <data name="KwArgRemove" xml:space="preserve"><value>Odebrat „{0}“ z {1}.</value></data>
   <data name="KwArgAdd" xml:space="preserve"><value>Přidat „{0}“ do {1} (nejdřív se odebere, aby nebylo uvedené dvakrát).</value></data>
   <data name="KwReadTitle" xml:space="preserve"><value>Načtení klíčových slov (jen čtení)</value></data>
+  <data name="AddrArgSet" xml:space="preserve"><value>Nastavit {0} na „{1}“.</value></data>
+  <data name="AddrWriteTitle" xml:space="preserve"><value>Adresa „{0}“: {1}</value></data>
+  <data name="AddrReadTitle" xml:space="preserve"><value>Načtení polohy a adresy (jen čtení)</value></data>
 </root>

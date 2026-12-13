@@ -303,4 +303,32 @@
   <data name="KwPlaceholderNew" xml:space="preserve"><value>Nové klíčové slovo, např. Místa|Norsko</value></data>
   <data name="KwTipNew" xml:space="preserve"><value>Úrovně oddělte | nebo &gt;. Nové klíčové slovo se přidá i do knihovny.</value></data>
   <data name="KwTipRemove" xml:space="preserve"><value>Odebrat z vybraných souborů</value></data>
+  <data name="ToolAddress" xml:space="preserve"><value>Adresa</value></data>
+  <data name="AddrScopeSelection" xml:space="preserve"><value>{0} vybraných položek, {1} souborů s GPS.</value></data>
+  <data name="AddrScopeFolder" xml:space="preserve"><value>Všech {0} položek složky, {1} souborů s GPS (pro méně je vyberte).</value></data>
+  <data name="AddrNothingToLookUp" xml:space="preserve"><value>Žádný soubor v rozsahu nemá GPS polohu.</value></data>
+  <data name="AddrProgress" xml:space="preserve"><value>Hledám {0}/{1} ({2} dotazů na OpenStreetMap)…</value></data>
+  <data name="AddrLookedUp" xml:space="preserve"><value>Adresy pro {0} souborů nalezeny pomocí {1} dotazů na OpenStreetMap (zbytek z mezipaměti nebo blízkých fotek).</value></data>
+  <data name="AddrConfirm" xml:space="preserve"><value>Zapsat adresu do {0} souborů pomocí {1} volání exiftool?</value></data>
+  <data name="AddrLogSaving" xml:space="preserve"><value>Ukládám adresy {0} souborů v {1} voláních…</value></data>
+  <data name="AddrSavedVerified" xml:space="preserve"><value>Uloženo a ověřeno: {0} souborů.</value></data>
+  <data name="AddrNotVerified" xml:space="preserve"><value>{0} souborů po uložení nemá očekávanou adresu (viz log).</value></data>
+  <data name="AddrLookupFailed" xml:space="preserve"><value>Hledání adresy selhalo: {0}</value></data>
+  <data name="AddrStatusNoGps" xml:space="preserve"><value>bez GPS polohy</value></data>
+  <data name="AddrStatusWillWrite" xml:space="preserve"><value>bude zapsáno</value></data>
+  <data name="AddrStatusUnchanged" xml:space="preserve"><value>beze změny</value></data>
+  <data name="AddrHeader" xml:space="preserve"><value>Adresa z GPS</value></data>
+  <data name="AddrIntro" xml:space="preserve"><value>Najde místo každé GPS polohy v OpenStreetMap (Nominatim) a vyplní Místo, Město, Kraj/stát, Zemi a kód země, jak je ukazuje Lightroom. Fotky do 100 m od sebe sdílí jeden dotaz; nejvýš jeden dotaz za sekundu.</value></data>
+  <data name="AddrCheckOnlyEmpty" xml:space="preserve"><value>Vyplnit jen prázdná pole</value></data>
+  <data name="AddrButtonLookUp" xml:space="preserve"><value>Najít adresy</value></data>
+  <data name="AddrButtonDiscard" xml:space="preserve"><value>Zahodit nalezené adresy</value></data>
+  <data name="AddrColumnPosition" xml:space="preserve"><value>GPS</value></data>
+  <data name="AddrColumnCurrent" xml:space="preserve"><value>Současná adresa</value></data>
+  <data name="AddrColumnNew" xml:space="preserve"><value>Nová adresa</value></data>
+  <data name="AddrAttribution" xml:space="preserve"><value>Adresy © přispěvatelé OpenStreetMap (ODbL).</value></data>
+  <data name="GpsHeaderFindPlace" xml:space="preserve"><value>Najít místo</value></data>
+  <data name="GpsButtonFind" xml:space="preserve"><value>Najít</value></data>
+  <data name="GpsPlaceholderPlace" xml:space="preserve"><value>Město, adresa nebo místo</value></data>
+  <data name="GpsSearching" xml:space="preserve"><value>Hledám v OpenStreetMap…</value></data>
+  <data name="GpsNoPlaceFound" xml:space="preserve"><value>Nic nenalezeno.</value></data>
 </root>

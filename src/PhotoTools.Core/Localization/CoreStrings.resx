@@ -78,4 +78,7 @@
   <data name="KwArgRemove" xml:space="preserve"><value>Remove “{0}” from {1}.</value></data>
   <data name="KwArgAdd" xml:space="preserve"><value>Add “{0}” to {1} (removed first, so it is never listed twice).</value></data>
   <data name="KwReadTitle" xml:space="preserve"><value>Read keywords (read-only)</value></data>
+  <data name="AddrArgSet" xml:space="preserve"><value>Set {0} to “{1}”.</value></data>
+  <data name="AddrWriteTitle" xml:space="preserve"><value>Address “{0}”: {1}</value></data>
+  <data name="AddrReadTitle" xml:space="preserve"><value>Read positions and addresses (read-only)</value></data>
 </root>
