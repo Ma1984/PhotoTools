@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using MapControl;
 using PhotoTools.App.Localization;
 using PhotoTools.App.Services;
+using PhotoTools.Core.Address;
 using PhotoTools.Core.ExifTool;
 using PhotoTools.Core.Files;
 using PhotoTools.Core.Gps;
@@ -35,6 +36,7 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         ArgumentNullException.ThrowIfNull(log);
         _settings = settings;
         _log = log;
+        NominatimFactory = () => new NominatimClient(baseUrl: _settings.NominatimUrl);
         _session.Changed += (_, _) => OnSessionChanged();
         InitialCenter = new Location(Math.Clamp(settings.MapLatitude, -85, 85), GeoPoint.NormalizeLongitude(settings.MapLongitude));
         InitialZoom = Math.Clamp(settings.MapZoom, 1, 19);
@@ -220,6 +222,63 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
     {
         ArgumentNullException.ThrowIfNull(item);
         return item.Paths.Any(_session.IsPending);
+    }
+
+    // ---- Place search ---------------------------------------------------------------------------
+
+    /// <summary>Text to search at OpenStreetMap Nominatim.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SearchPlaceCommand))]
+    public partial string PlaceQuery { get; set; } = string.Empty;
+
+    public ObservableCollection<PlaceResult> PlaceResults { get; } = [];
+
+    [ObservableProperty]
+    public partial PlaceResult? SelectedPlace { get; set; }
+
+    [ObservableProperty]
+    public partial string PlaceStatus { get; set; } = string.Empty;
+
+    /// <summary>Creates the Nominatim client (tests replace it with a fake server).</summary>
+    public Func<NominatimClient> NominatimFactory { get; set; }
+
+    [RelayCommand(CanExecute = nameof(CanSearchPlace))]
+    private async Task SearchPlaceAsync()
+    {
+        PlaceResults.Clear();
+        PlaceStatus = Loc.Instance["GpsSearching"];
+        try
+        {
+            var results = await NominatimFactory().SearchAsync(PlaceQuery, AddressToolViewModel.Language);
+            foreach (var result in results)
+            {
+                PlaceResults.Add(result);
+            }
+
+            PlaceStatus = results.Count == 0 ? Loc.Instance["GpsNoPlaceFound"] : string.Empty;
+            SelectedPlace = results.Count > 0 ? results[0] : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            PlaceStatus = Loc.Format("AddrLookupFailed", ex.Message);
+        }
+    }
+
+    private bool CanSearchPlace()
+    {
+        return PlaceQuery.Trim().Length > 0;
+    }
+
+    partial void OnSelectedPlaceChanged(PlaceResult? value)
+    {
+        if (value is null)
+        {
+            return;
+        }
+
+        CoordinateText = value.Point.ToString();
+        var bounds = value is { South: { } s, West: { } w, North: { } n, East: { } e } ? new BoundingBox(s, w, n, e) : null;
+        MoveRequested?.Invoke(this, new MapMoveRequest(new Location(value.Point.Latitude, value.Point.Longitude), bounds is null ? 15 : null, bounds));
     }
 
     // ---- Commands -------------------------------------------------------------------------------

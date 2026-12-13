@@ -61,6 +61,12 @@ public sealed class AppSettings
     /// <summary>Time zone tool: scan the folder with its subfolders instead of the filmstrip items.</summary>
     public bool TimeZoneIncludeSubfolders { get; set; }
 
+    /// <summary>Address tool: keep address fields that already have a value (fill only empty ones).</summary>
+    public bool AddressOnlyEmpty { get; set; } = true;
+
+    /// <summary>Address tool: Nominatim server; empty means the public OpenStreetMap server.</summary>
+    public string NominatimUrl { get; set; } = string.Empty;
+
     /// <summary>The keyword library: hierarchical paths "Places|Europe|Norway" (ancestors implied).</summary>
     public List<string> Keywords { get; set; } = [];
 

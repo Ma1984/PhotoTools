@@ -2,6 +2,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PhotoTools.App.Localization;
 using PhotoTools.App.Services;
+using PhotoTools.Core.Address;
 using PhotoTools.Core.Settings;
 
 namespace PhotoTools.App.ViewModels;
@@ -49,12 +50,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Gps = new GpsViewModel(_settings, Log);
         TimeShift = new TimeShiftToolViewModel(_settings, Log, () => Browser.CurrentFolder);
         Keywords = new KeywordsViewModel(_settings, SaveSettings, Log);
+        Address = new AddressToolViewModel(_settings, SaveSettings, Log, new AddressCache(Path.Combine(Path.GetDirectoryName(store.FilePath)!, "AddressCache.json")));
         Tools =
         [
             new ToolEntry(Gps),
             new ToolEntry(TimeZone),
             new ToolEntry(TimeShift),
             new ToolEntry(Keywords),
+            new ToolEntry(Address),
         ];
         SelectedTool = Tools.FirstOrDefault(t => t.Tool.Id == _settings.SelectedToolId) ?? Tools[0];
         _initialized = true;
@@ -74,6 +77,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public TimeShiftToolViewModel TimeShift { get; }
 
     public KeywordsViewModel Keywords { get; }
+
+    public AddressToolViewModel Address { get; }
 
     public IReadOnlyList<ToolEntry> Tools { get; }
 
@@ -101,6 +106,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         TimeZone.AttachUi(ui);
         TimeShift.AttachUi(ui);
         Keywords.AttachUi(ui);
+        Address.AttachUi(ui);
     }
 
     public void Dispose()

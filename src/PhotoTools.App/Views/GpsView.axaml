@@ -4,6 +4,7 @@
              xmlns:l="using:PhotoTools.App.Localization"
              xmlns:map="using:MapControl"
              xmlns:et="using:PhotoTools.Core.ExifTool"
+             xmlns:addr="using:PhotoTools.Core.Address"
              x:Class="PhotoTools.App.Views.GpsView"
              x:DataType="vm:GpsViewModel">
 
@@ -136,7 +137,26 @@
     <!-- Right: what is selected in the filmstrip and what to do with it -->
     <ScrollViewer Grid.Column="2">
       <StackPanel Spacing="8" Margin="8,0,4,0">
-        <TextBlock Classes="header" Text="{l:Tr GpsHeaderSelection}" Margin="0,0,0,0" />
+        <TextBlock Classes="header" Text="{l:Tr GpsHeaderFindPlace}" Margin="0,0,0,0" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="{l:Tr GpsButtonFind}" Command="{Binding SearchPlaceCommand}" IsDefault="False" />
+          <TextBox x:Name="PlaceBox" Text="{Binding PlaceQuery}" PlaceholderText="{l:Tr GpsPlaceholderPlace}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding SearchPlaceCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+        </DockPanel>
+        <TextBlock Text="{Binding PlaceStatus}" Classes="muted" TextWrapping="Wrap"
+                   IsVisible="{Binding PlaceStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ListBox Classes="files" ItemsSource="{Binding PlaceResults}" SelectedItem="{Binding SelectedPlace}" MaxHeight="160"
+                 IsVisible="{Binding PlaceResults.Count}">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="addr:PlaceResult">
+              <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="12" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Classes="header" Text="{l:Tr GpsHeaderSelection}" Margin="0,8,0,0" />
         <TextBlock Text="{Binding SelectionInfo}" TextWrapping="Wrap" />
         <DockPanel>
           <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="{l:Tr GpsButtonSet}" Command="{Binding AssignTypedCommand}" />

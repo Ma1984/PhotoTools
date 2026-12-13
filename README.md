@@ -61,7 +61,7 @@ the offset appended (`2026:07:15 12:00:00+05:30`), which is how Lightroom stores
 
 ## Window layout (shell)
 
-PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, **Keywords**, more follow).
+PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, **Keywords**, **Address**, more follow).
 
 - **Folder tree** (left): favorites (★) on top, then Pictures, Videos, OneDrive, Desktop, the home folder and the
   drives, like the file manager. **★** pins the current folder to the favorites (click again to unpin), **⟳** (F5)
@@ -148,6 +148,24 @@ removes its path, and from `dc:Subject` only the levels no other keyword of the 
 already have IPTC keywords get the same changes in `IPTC:Keywords` (UTF-8). Raw files are not modified: keywords go to
 the XMP sidecar (created with `-o %d%f.xmp -tagsFromFile @ -all` when missing). MP4/MOV/M4V get XMP in the file;
 MTS/M2TS/AVI cannot be written.
+
+## Address tool
+
+Fills the IPTC location fields Lightroom Classic shows (**Sublocation, City, State/Province, Country, ISO country
+code**) from each file's GPS position, using OpenStreetMap [Nominatim](https://nominatim.org/) (no API key).
+
+- Scope: the selected items, otherwise the whole folder. **Look up addresses** asks Nominatim for every position, in
+  the UI language (Czech or English place names). Following the Nominatim usage policy there is at most **one request
+  per second**; positions within **100 m** of one already looked up reuse its address, and results are cached in
+  `AddressCache.json` next to the settings file, so the same place is never asked twice.
+- *Fill only empty fields* (default on) keeps values that are already there; off replaces them.
+- The grid shows the current and the new address; **Save** (Ctrl+S) writes after a confirmation, then re-reads and
+  verifies. Written as XMP: `XMP-iptcCore:Location`, `XMP-photoshop:City`, `XMP-photoshop:State`,
+  `XMP-photoshop:Country`, `XMP-iptcCore:CountryCode`. Raw files go through their XMP sidecar, MP4/MOV in place.
+- The Nominatim server can be changed with `NominatimUrl` in `settings.json` (empty = the public server).
+
+The **GPS** tool has a **Find a place** box (same service): pick a result to move the map there and fill its
+coordinates, then *Set* gives them to the selected items.
 
 ## Requirements
 
