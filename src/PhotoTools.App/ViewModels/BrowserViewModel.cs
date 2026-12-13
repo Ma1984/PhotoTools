@@ -373,6 +373,7 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         try
         {
             await _index.UpdateAsync([path]);
+            PrefetchFolder();
             return _index.Get(path);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -380,6 +381,23 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
             _log.Add(Loc.Format("FltReadFailed", ex.Message));
             return null;
         }
+    }
+
+    private int _prefetchedGeneration = -1;
+
+    /// <summary>
+    /// After the first single-file read (info panel), reads the rest of the folder in one ExifTool call in the
+    /// background, so clicking through the photos needs no further ExifTool start.
+    /// </summary>
+    private void PrefetchFolder()
+    {
+        if (_prefetchedGeneration == _loadGeneration || _all.Count < 2)
+        {
+            return;
+        }
+
+        _prefetchedGeneration = _loadGeneration;
+        _ = UpdateIndexAsync();
     }
 
     /// <summary>Shows the items that pass the smart filter; reads metadata of new or changed files first.</summary>

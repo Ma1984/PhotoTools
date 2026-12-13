@@ -91,6 +91,14 @@ changes of the **GPS**, **Rating & caption** and **Keywords** tools (their tabs 
 usual confirmation. Keywords are added to the ones the files already have; title and caption are pasted only when
 checked.
 
+## Speed
+
+ExifTool runs once per batch of files (up to 500), never once per file. Thumbnails come from the JPEG previews
+embedded in photos and raw files (raw data is never decoded) and are cached on disk; they load in chunks, a small
+first one (about one screen) and then 300 at a time, so the first thumbnails show quickly even in a folder of
+thousands of files. The smart filter and the info panel share one index that is re-read only for files that changed;
+the first click in the info panel reads that file at once and the rest of the folder in one background call.
+
 ## Guided tour
 
 At the first start a small card walks through the window and every tool (18 steps), outlining the part it talks
