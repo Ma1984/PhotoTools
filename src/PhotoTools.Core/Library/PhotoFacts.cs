@@ -28,6 +28,9 @@ public sealed record PhotoFacts(
         return new PhotoFacts(fullPath, 0, string.Empty, [], false, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, error);
     }
 
+    /// <summary>"6000x4000" when known.</summary>
+    public string Dimensions { get; init; } = string.Empty;
+
     public ColorLabel Color => MetadataValues.ColorOf(Label);
 
     /// <summary>"1/250 s · f/5.6 · ISO 400 · 35 mm", leaving out what is unknown.</summary>

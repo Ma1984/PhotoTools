@@ -17,7 +17,7 @@ public static class PhotoFactsReader
     private static readonly string[] Tags =
     [
         "XMP-xmp:Rating", "EXIF:Rating", "XMP-xmp:Label", "XMP-lr:HierarchicalSubject", "XMP-dc:Subject", "IPTC:Keywords",
-        "Make", "Model", "LensModel", "LensID", "Lens", "ExposureTime", "FNumber", "ISO", "FocalLength", "DateTimeOriginal",
+        "Make", "Model", "LensModel", "LensID", "Lens", "ExposureTime", "FNumber", "ISO", "FocalLength", "DateTimeOriginal", "ImageSize",
     ];
 
     public static ExifToolCommand BuildRead(IReadOnlyList<string> files)
@@ -151,7 +151,10 @@ public static class PhotoFactsReader
                 First(element, "ISO") ?? string.Empty,
                 First(element, "FocalLength") ?? string.Empty,
                 First(element, "DateTimeOriginal") ?? string.Empty,
-                error);
+                error)
+            {
+                Dimensions = First(element, "ImageSize") ?? string.Empty,
+            };
         }
 
         return result;

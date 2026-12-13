@@ -525,4 +525,22 @@
   <data name="FltCamera" xml:space="preserve"><value>Fotoaparát</value></data>
   <data name="FltLens" xml:space="preserve"><value>Objektiv</value></data>
   <data name="FltClear" xml:space="preserve"><value>Zrušit filtr</value></data>
+  <data name="InfoHeader" xml:space="preserve"><value>Info</value></data>
+  <data name="InfoNoSelection" xml:space="preserve"><value>není vybraná fotka</value></data>
+  <data name="InfoManySelected" xml:space="preserve"><value>vybráno {0}</value></data>
+  <data name="InfoTaken" xml:space="preserve"><value>Pořízeno</value></data>
+  <data name="InfoCamera" xml:space="preserve"><value>Fotoaparát</value></data>
+  <data name="InfoLens" xml:space="preserve"><value>Objektiv</value></data>
+  <data name="InfoExposure" xml:space="preserve"><value>Expozice</value></data>
+  <data name="InfoDimensions" xml:space="preserve"><value>Rozměr</value></data>
+  <data name="InfoRating" xml:space="preserve"><value>Hodnocení</value></data>
+  <data name="InfoKeywords" xml:space="preserve"><value>Klíč. slova</value></data>
+  <data name="InfoPosition" xml:space="preserve"><value>Poloha</value></data>
+  <data name="InfoYes" xml:space="preserve"><value>ano</value></data>
+  <data name="InfoNo" xml:space="preserve"><value>ne</value></data>
+  <data name="InfoFile" xml:space="preserve"><value>Soubor</value></data>
+  <data name="InfoShowAll" xml:space="preserve"><value>Všechna metadata…</value></data>
+  <data name="InfoHideAll" xml:space="preserve"><value>Skrýt všechna metadata</value></data>
+  <data name="InfoSearchHint" xml:space="preserve"><value>Hledat, např. lens</value></data>
+  <data name="InfoError" xml:space="preserve"><value>Chyba</value></data>
 </root>

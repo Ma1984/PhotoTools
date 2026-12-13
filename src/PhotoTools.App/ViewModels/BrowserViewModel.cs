@@ -362,6 +362,26 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Facts of one file (read when new or changed); null without an index or when ExifTool fails.</summary>
+    public async Task<PhotoFacts?> FactsAsync(string path)
+    {
+        if (_index is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            await _index.UpdateAsync([path]);
+            return _index.Get(path);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log.Add(Loc.Format("FltReadFailed", ex.Message));
+            return null;
+        }
+    }
+
     /// <summary>Shows the items that pass the smart filter; reads metadata of new or changed files first.</summary>
     public async Task ApplyFilterAsync()
     {

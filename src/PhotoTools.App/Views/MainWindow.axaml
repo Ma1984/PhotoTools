@@ -3,6 +3,7 @@
         xmlns:vm="using:PhotoTools.App.ViewModels"
         xmlns:l="using:PhotoTools.App.Localization"
         xmlns:views="using:PhotoTools.App.Views"
+        xmlns:lib="using:PhotoTools.Core.Library"
         x:Class="PhotoTools.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
         Title="{l:Tr WindowTitle}"
@@ -157,6 +158,47 @@
                           ToolTip.Tip="{l:Tr TipPinFolder}" Background="Transparent" Padding="8,3" />
             <Button Classes="flat" Content="⟳" Command="{Binding Browser.RefreshCommand}" ToolTip.Tip="{l:Tr TipRefresh}" />
           </StackPanel>
+          <Expander x:Name="InfoPanel" DockPanel.Dock="Bottom" IsExpanded="{Binding Info.IsExpanded}" HorizontalAlignment="Stretch" Margin="4"
+                    Padding="8,6" MaxHeight="520">
+            <Expander.Header>
+              <DockPanel>
+                <TextBlock Text="{l:Tr InfoHeader}" FontWeight="SemiBold" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding Info.Title}" Classes="muted" TextTrimming="CharacterEllipsis" />
+              </DockPanel>
+            </Expander.Header>
+            <DockPanel>
+              <ItemsControl x:Name="InfoRows" DockPanel.Dock="Top" ItemsSource="{Binding Info.Rows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="vm:InfoRow">
+                    <Grid ColumnDefinitions="78,*" Margin="0,1">
+                      <TextBlock Text="{Binding Label}" Classes="muted" FontSize="12" />
+                      <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12" TextWrapping="Wrap" />
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <Button x:Name="InfoAllButton" DockPanel.Dock="Top" Classes="flat" Margin="0,6,0,0" Padding="0,2" Background="Transparent"
+                      Command="{Binding Info.ToggleAllCommand}" IsVisible="{Binding Info.CurrentPath, Converter={x:Static ObjectConverters.IsNotNull}}">
+                <Panel>
+                  <TextBlock Text="{l:Tr InfoShowAll}" IsVisible="{Binding !Info.ShowAll}" FontSize="12" Foreground="{DynamicResource SystemAccentColor}" />
+                  <TextBlock Text="{l:Tr InfoHideAll}" IsVisible="{Binding Info.ShowAll}" FontSize="12" Foreground="{DynamicResource SystemAccentColor}" />
+                </Panel>
+              </Button>
+              <DockPanel IsVisible="{Binding Info.ShowAll}" Margin="0,4,0,0">
+                <TextBox x:Name="InfoSearch" DockPanel.Dock="Top" Text="{Binding Info.Search}" Watermark="{l:Tr InfoSearchHint}" Margin="0,0,0,4" />
+                <ListBox x:Name="InfoTags" ItemsSource="{Binding Info.Tags}" MinHeight="120" Background="Transparent">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate DataType="lib:DetailTag">
+                      <StackPanel ToolTip.Tip="{Binding Group}">
+                        <TextBlock Text="{Binding Name}" Classes="muted" FontSize="11" />
+                        <TextBlock Text="{Binding Value}" FontSize="12" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </DockPanel>
+            </DockPanel>
+          </Expander>
           <TreeView x:Name="FolderTree" ItemsSource="{Binding Browser.Roots}" SelectedItem="{Binding Browser.SelectedFolder}" SelectionMode="Single">
             <TreeView.Styles>
               <Style Selector="TreeViewItem" x:DataType="vm:FolderNodeViewModel">
