@@ -70,35 +70,57 @@ public sealed class ThumbnailLoader
         var photos = pending.Where(p => !p.Item.IsVideo).ToList();
         var videos = pending.Where(p => p.Item.IsVideo).ToList();
 
-        IReadOnlyDictionary<string, EmbeddedImage> embedded = new Dictionary<string, EmbeddedImage>();
-        if (photos.Count > 0)
+        // In chunks, so the first thumbnails show after one short ExifTool call even in a folder of thousands of files.
+        foreach (var chunk in Chunks(photos))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            IReadOnlyDictionary<string, EmbeddedImage> embedded = new Dictionary<string, EmbeddedImage>();
             try
             {
                 embedded = await new EmbeddedThumbnails(new ExifToolRunner(_exifToolPath()))
-                    .ExtractAsync([.. photos.Select(p => p.Item.FullPath)], cancellationToken).ConfigureAwait(false);
+                    .ExtractAsync([.. chunk.Select(p => p.Item.FullPath)], cancellationToken).ConfigureAwait(false);
             }
             catch (ExifToolNotFoundException) { }
             catch (InvalidOperationException) { }
             catch (IOException) { }
-        }
 
-        await Parallel.ForEachAsync(
-            photos,
-            new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4), CancellationToken = cancellationToken },
-            async (entry, ct) =>
-            {
-                var pixels = embedded.TryGetValue(entry.Item.FullPath, out var image)
-                    ? Upright(image.Data, image.Orientation)
-                    : DecodeFile(entry.Item);
-                await StoreAsync(entry.Item, entry.Key, pixels).ConfigureAwait(false);
-            }).ConfigureAwait(false);
+            await Parallel.ForEachAsync(
+                chunk,
+                new ParallelOptions { MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 1, 4), CancellationToken = cancellationToken },
+                async (entry, ct) =>
+                {
+                    var pixels = embedded.TryGetValue(entry.Item.FullPath, out var image)
+                        ? Upright(image.Data, image.Orientation)
+                        : DecodeFile(entry.Item);
+                    await StoreAsync(entry.Item, entry.Key, pixels).ConfigureAwait(false);
+                }).ConfigureAwait(false);
+        }
 
         foreach (var entry in videos)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var pixels = await VideoAsync(entry.Item.FullPath, cancellationToken).ConfigureAwait(false);
             await StoreAsync(entry.Item, entry.Key, pixels).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Size of the first chunk (about one screen of thumbnails) and of the following ones.</summary>
+    public const int FirstChunk = 40;
+
+    public const int NextChunk = 300;
+
+    /// <summary>Splits the work: a small first chunk, then bigger ones (fewer ExifTool starts).</summary>
+    public static IEnumerable<IReadOnlyList<T>> Chunks<T>(IReadOnlyList<T> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        var start = 0;
+        var size = FirstChunk;
+        while (start < items.Count)
+        {
+            var count = Math.Min(size, items.Count - start);
+            yield return [.. items.Skip(start).Take(count)];
+            start += count;
+            size = NextChunk;
         }
     }
 

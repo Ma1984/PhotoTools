@@ -96,6 +96,44 @@ public sealed class InfoPanelTests : IDisposable
         });
     }
 
+    [Fact]
+    public Task First_click_reads_one_file_then_the_folder_in_the_background()
+    {
+        return Ui.RunAsync(async () =>
+        {
+            _folder.Create("a.jpg", "b.jpg", "c.jpg");
+            var reads = new List<string[]>();
+            var index = new PhotoIndex(
+                (files, _) =>
+                {
+                    reads.Add([.. files.Select(Path.GetFileName).Order(StringComparer.Ordinal)!]);
+                    return Task.FromResult<IReadOnlyList<PhotoFacts>>([.. files.Select(f => PhotoFacts.Empty(f))]);
+                },
+                _ => "same");
+            var settings = new AppSettings { BrowserFolder = _folder.Root, ExifToolPath = "phototools-no-exiftool" };
+            using var browser = new BrowserViewModel(settings, () => { }, new LogViewModel(), null, null, index);
+            var info = new InfoPanelViewModel(browser, settings, () => { }, (_, _) => Task.FromResult<IReadOnlyList<DetailTag>>([]));
+
+            browser.SetSelection([browser.Items[0]]);
+            await TestFolder.WaitForAsync(() => reads.Count == 2);
+            Assert.Equal(["a.jpg"], reads[0]);
+            Assert.Equal(["b.jpg", "c.jpg"], reads[1]);
+
+            browser.SetSelection([browser.Items[2]]);
+            await TestFolder.WaitForAsync(() => info.Title == "c.jpg" && !info.IsBusy);
+            Assert.Equal(2, reads.Count);
+        });
+    }
+
+    [Fact]
+    public void Thumbnails_come_in_a_small_first_chunk_then_bigger_ones()
+    {
+        var chunks = ThumbnailLoader.Chunks(Enumerable.Range(0, 700).ToList()).ToList();
+        Assert.Equal([40, 300, 300, 60], chunks.Select(c => c.Count));
+        Assert.Equal(699, chunks[^1][^1]);
+        Assert.Empty(ThumbnailLoader.Chunks(new List<int>()));
+    }
+
     [Theory]
     [InlineData(512, "512 B")]
     [InlineData(2048, "2 kB")]
