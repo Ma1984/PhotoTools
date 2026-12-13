@@ -150,6 +150,9 @@
           <DataTemplate DataType="vm:TimeShiftToolViewModel">
             <views:TimeShiftView />
           </DataTemplate>
+          <DataTemplate DataType="vm:KeywordsViewModel">
+            <views:KeywordsView />
+          </DataTemplate>
         </ContentControl.DataTemplates>
       </ContentControl>
 

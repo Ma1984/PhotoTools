@@ -73,4 +73,9 @@
   <data name="ShiftArgPhoto" xml:space="preserve"><value>Photo edited in place.</value></data>
   <data name="ShiftWriteTitle" xml:space="preserve"><value>Shift the time of {0} file(s)</value></data>
   <data name="ShiftArgDuplicates" xml:space="preserve"><value>Report tags with the same name from every group (EXIF and XMP CreateDate both).</value></data>
+  <data name="KwArgIptcUtf8" xml:space="preserve"><value>IPTC text is UTF-8 (needed for č, ř, ž …).</value></data>
+  <data name="KwWriteTitle" xml:space="preserve"><value>Keywords for {0} file(s): {1}</value></data>
+  <data name="KwArgRemove" xml:space="preserve"><value>Remove “{0}” from {1}.</value></data>
+  <data name="KwArgAdd" xml:space="preserve"><value>Add “{0}” to {1} (removed first, so it is never listed twice).</value></data>
+  <data name="KwReadTitle" xml:space="preserve"><value>Read keywords (read-only)</value></data>
 </root>
