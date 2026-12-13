@@ -91,6 +91,13 @@ changes of the **GPS**, **Rating & caption** and **Keywords** tools (their tabs 
 usual confirmation. Keywords are added to the ones the files already have; title and caption are pasted only when
 checked.
 
+## Guided tour
+
+At the first start a small card walks through the window and every tool (18 steps), outlining the part it talks
+about; the window stays usable meanwhile. **F1** or the **?** button at the top right starts it again any time.
+To change it, edit `TourViewModel.Steps` (text key, `x:Name` of the control to outline, tool to switch to) and the
+`Tour*` strings; `TourTests` fails when a step points at a control that does not exist or a tool is missing.
+
 ## Smart filter
 
 The **Filter** button above the filmstrip (next to All/Photos/Videos) opens a small panel: minimum

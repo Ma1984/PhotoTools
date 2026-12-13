@@ -100,10 +100,14 @@ public sealed class InfoPanelTests : IDisposable
     [InlineData(512, "512 B")]
     [InlineData(2048, "2 kB")]
     [InlineData(25 * 1024 * 1024 + 300_000, "25.3 MB")]
-    public void Sizes_are_short(long bytes, string expected)
+    public Task Sizes_are_short(long bytes, string expected)
     {
-        Loc.Instance.SetCulture(UiLanguage.English);
-        Assert.Equal(expected, InfoPanelViewModel.FormatSize(bytes));
+        return Ui.RunAsync(() =>
+        {
+            Loc.Instance.SetCulture(UiLanguage.English);
+            Assert.Equal(expected, InfoPanelViewModel.FormatSize(bytes));
+            return Task.CompletedTask;
+        });
     }
 
     [Fact]

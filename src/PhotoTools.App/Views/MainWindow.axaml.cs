@@ -47,6 +47,13 @@ public sealed partial class MainWindow : Window, IUiServices
                 ViewModel?.Browser.SetSelection(Filmstrip.SelectedItems?.OfType<MediaItemViewModel>().ToList() ?? []);
             }
         };
+        TourLayer.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == BoundsProperty)
+            {
+                PlaceTour();
+            }
+        };
         FilmstripPane.PropertyChanged += (_, e) =>
         {
             if (e.Property == BoundsProperty && ViewModel is { } vm)
@@ -57,6 +64,60 @@ public sealed partial class MainWindow : Window, IUiServices
     }
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
+
+    private void OnTourStepChanged(object? sender, EventArgs e)
+    {
+        // After the tool switch has its layout.
+        Avalonia.Threading.Dispatcher.UIThread.Post(PlaceTour, Avalonia.Threading.DispatcherPriority.Loaded);
+    }
+
+    /// <summary>The control a tour step talks about, by x:Name (only a visible one).</summary>
+    public Control? FindTourTarget(string? name)
+    {
+        return name is null ? null : this.GetVisualDescendants().OfType<Control>().FirstOrDefault(c => c.Name == name && c.IsEffectivelyVisible);
+    }
+
+    /// <summary>Puts the outline around the step's control and the card next to it, inside the window.</summary>
+    public void PlaceTour()
+    {
+        if (ViewModel?.Tour is not { IsActive: true } tour)
+        {
+            return;
+        }
+
+        var area = TourLayer.Bounds.Size;
+        TourCard.Measure(Size.Infinity);
+        var card = TourCard.DesiredSize;
+        var target = FindTourTarget(tour.Current.Target);
+        var rect = target?.TranslatePoint(default, TourLayer) is { } origin ? new Rect(origin, target.Bounds.Size) : (Rect?)null;
+        TourHighlight.IsVisible = rect is not null;
+        Point position;
+        if (rect is { } r)
+        {
+            var outline = r.Inflate(4);
+            Canvas.SetLeft(TourHighlight, outline.X);
+            Canvas.SetTop(TourHighlight, outline.Y);
+            TourHighlight.Width = outline.Width;
+            TourHighlight.Height = outline.Height;
+            const double gap = 14;
+            Point[] candidates =
+            [
+                new(r.X, r.Bottom + gap),
+                new(r.Right + gap, r.Y),
+                new(r.X, r.Y - card.Height - gap),
+                new(r.X - card.Width - gap, r.Y),
+                new(r.Right - card.Width - gap, r.Bottom - card.Height - gap),
+            ];
+            position = candidates.FirstOrDefault(p => p.X >= 0 && p.Y >= 0 && p.X + card.Width <= area.Width && p.Y + card.Height <= area.Height, candidates[^1]);
+        }
+        else
+        {
+            position = new Point((area.Width - card.Width) / 2, (area.Height - card.Height) / 2);
+        }
+
+        Canvas.SetLeft(TourCard, Math.Clamp(position.X, 0, Math.Max(0, area.Width - card.Width)));
+        Canvas.SetTop(TourCard, Math.Clamp(position.Y, 0, Math.Max(0, area.Height - card.Height)));
+    }
 
     /// <summary>Digits go to the active tool (rating: 0–5 stars, 6–9 labels), except while typing in a text box.</summary>
     private void OnToolKeyDown(object? sender, KeyEventArgs e)
@@ -115,6 +176,7 @@ public sealed partial class MainWindow : Window, IUiServices
             _subscribed.SettingsRequested -= OnSettingsRequested;
             _subscribed.LogRequested -= OnLogRequested;
             _subscribed.Browser.SelectionRequested -= OnSelectionRequested;
+            _subscribed.Tour.StepChanged -= OnTourStepChanged;
         }
 
         _subscribed = ViewModel;
@@ -125,6 +187,7 @@ public sealed partial class MainWindow : Window, IUiServices
             vm.SettingsRequested += OnSettingsRequested;
             vm.LogRequested += OnLogRequested;
             vm.Browser.SelectionRequested += OnSelectionRequested;
+            vm.Tour.StepChanged += OnTourStepChanged;
             ShellGrid.RowDefinitions[2].Height = new GridLength(vm.FilmstripHeight);
             ApplyBrowserVisibility();
         }
