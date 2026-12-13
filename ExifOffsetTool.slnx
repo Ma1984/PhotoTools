@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ExifOffsetTool.Core/ExifOffsetTool.Core.csproj" />
+    <Project Path="src/ExifOffsetTool.App/ExifOffsetTool.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ExifOffsetTool.Core.Tests/ExifOffsetTool.Core.Tests.csproj" />
+  </Folder>
+</Solution>

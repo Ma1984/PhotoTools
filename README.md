@@ -1,0 +1,208 @@
+# ExifOffsetTool
+
+A cross-platform desktop tool (Windows primary, Linux supported) that adds the **missing EXIF time-zone offset tags**
+(`OffsetTimeOriginal`, `OffsetTime`, `OffsetTimeDigitized`) to photos, using [ExifTool](https://exiftool.org/).
+
+![ExifOffsetTool main window](docs/screenshot.png)
+
+Most cameras store the capture time (`DateTimeOriginal`) as local time without a time zone. Software that needs the
+real instant (Lightroom, photo libraries, sorting photos from several cameras or trips) then has to guess. ExifOffsetTool
+writes the offset that was in force when each photo was taken, based on a time zone **you** choose per folder.
+
+## What it does
+
+1. Pick a root folder (Browse or drag & drop onto the window). The folder tree on the left loads lazily.
+2. Check the folders to process. A checked folder includes all its subfolders; their checkboxes then show as checked
+   and disabled.
+3. Click a folder name and pick its IANA time zone from the searchable list (e.g. `Asia/Kolkata`), or
+   "Reset to inherited". Folders with an explicit zone show it next to their name.
+4. **Scan checked folders** reads capture dates and existing offsets (read-only) and shows a plan in the *Files* tab.
+5. Review the exact commands in the *ExifTool command* tab, then **Apply to N files in M commands** and confirm.
+6. After writing, the tool re-scans automatically and verifies that every written file now has the expected offsets.
+
+### Rules (strict, no guessing)
+
+- **Zone per file:** the nearest ancestor folder with an explicit zone; otherwise the default zone (`Europe/Prague`,
+  configurable at the top). There is no GPS lookup and no heuristic of any kind.
+- **Offset per file:** the offset of that zone *at that file's capture time* (`DateTimeOriginal`, falling back to
+  `CreateDate`). Summer/winter time is therefore correct per file, even inside one folder that spans a DST change.
+- A file that already has **any** of `OffsetTimeOriginal` / `OffsetTime` / `OffsetTimeDigitized` is **never modified**.
+  Files without an offset get all three tags.
+- Files are **skipped** (with a status in the grid and a count in the summary) when:
+  - there is no usable date (missing, or `0000:00:00 00:00:00`);
+  - the local time is **nonexistent** (DST start gap, e.g. 2026-03-29 02:30 in Prague);
+  - the local time is **ambiguous** (DST end, e.g. 2026-10-25 02:30 in Prague). The *Ambiguous time* option chooses
+    `Skip` (default), `Earlier` (first occurrence, e.g. `+02:00`) or `Later` (second occurrence, e.g. `+01:00`);
+  - ExifTool reports an error for the file;
+  - Windows only: the file is a OneDrive **online-only** placeholder (see below).
+- Extensions are configurable (default `orf,jpg,jpeg,dng`, case-insensitive).
+
+### Guarantees
+
+- **Never overwrites:** existing offsets are excluded from the plan, and every write runs with `-wm cg`
+  (create-only write mode). If a file somehow received an offset between the scan and the apply step, ExifTool leaves it
+  untouched.
+- **What you see is what runs:** the preview in the *ExifTool command* tab and the actual execution are built by the
+  same argument builders from the same objects. "Copy full argfile" copies the exact file content that is passed to ExifTool.
+- **Backups by default:** `-overwrite_original` is off by default, so ExifTool keeps `<name>_original` copies.
+- **Timestamps kept:** `-P` (on by default) preserves each file's modification time.
+- Scanning is read-only. Scan and apply run off the UI thread and can be cancelled.
+
+## Requirements
+
+- **ExifTool** installed separately. Set its path at the top of the window (default: `exiftool` on `PATH`; on Windows
+  `exiftool.exe`). The version is shown next to the path once it is found.
+  - Windows: download from <https://exiftool.org/> (rename `exiftool(-k).exe` to `exiftool.exe`).
+  - Linux (Debian/Ubuntu): `sudo apt install libimage-exiftool-perl`.
+- To run a release build: nothing else. Release builds are self-contained single-file executables.
+- To build from source: .NET SDK 11.0.1xx (pinned in `global.json`).
+
+## ExifTool integration
+
+ExifTool is always started as `exiftool -@ <temp argfile>`. The argfile is UTF-8 (no BOM) with one argument per line, so
+paths with spaces, diacritics or other non-ASCII characters work on every platform. The process starts with
+`UseShellExecute=false` and `CreateNoWindow=true`. stdout and stderr are read asynchronously, and the argfile is deleted
+afterwards. ExifTool's stderr and the write output appear in the log panel.
+
+### Scan command (read-only)
+
+Files are scanned in batches of 500 per call so progress can be reported.
+
+| Argument | Explanation |
+|---|---|
+| `-charset filename=utf8` | File names in the argfile are UTF-8, so non-ASCII paths work (needed on Windows). |
+| `-json` | Output one JSON object per file, keyed by tag name. Nothing is written. |
+| `-n` | Print raw values without formatting; dates come back as `yyyy:MM:dd HH:mm:ss`. |
+| `-DateTimeOriginal` | Read the capture time, used to compute the offset. |
+| `-CreateDate` | Read the fallback capture time when `DateTimeOriginal` is missing. |
+| `-OffsetTimeOriginal` | Read the existing offset of `DateTimeOriginal`; if present the file is never modified. |
+| `-OffsetTime` | Read the existing offset of `ModifyDate`; if present the file is never modified. |
+| `-OffsetTimeDigitized` | Read the existing offset of `CreateDate`; if present the file is never modified. |
+| *file paths* | Absolute paths, one per line. |
+
+The JSON is parsed by key. Values may be strings or numbers. For dates only the first 19 characters are used
+(sub-seconds and zone suffixes are ignored). `0000:00:00 00:00:00` means "no date". Files that ExifTool does not return
+are shown as read errors.
+
+### Write command (one call per distinct offset)
+
+| Argument | Explanation |
+|---|---|
+| `-charset filename=utf8` | File names in the argfile are UTF-8. |
+| `-wm cg` | Write mode **create-only**: create tags that do not exist, never overwrite an existing tag. Safety net if a file changed after the scan. |
+| `-P` | *(option "Preserve file modification time", default on)* Keep the file system modification date/time unchanged. |
+| `-overwrite_original` | *(only when "Keep backups" is off; default off)* Replace files in place without creating `<name>_original` backups. |
+| `-OffsetTimeOriginal=+02:00` | Create `OffsetTimeOriginal` with the group's offset. |
+| `-OffsetTime=+02:00` | Create `OffsetTime` with the same offset. |
+| `-OffsetTimeDigitized=+02:00` | Create `OffsetTimeDigitized` with the same offset. |
+| *file paths* | All files of this offset group. |
+
+Offsets are formatted as EXIF expects: `+02:00`, `-04:00`, `+05:30`.
+
+## Notes
+
+### `_original` backups and cleanup
+
+With "Keep backups" on (the default), ExifTool leaves a copy of every modified file next to it, named
+`<name>_original` (e.g. `P1010001.ORF_original`). Once you have checked the result, delete the backups recursively:
+
+```bash
+exiftool -delete_original! -r "<dir>"
+```
+
+Without the `!`, ExifTool asks for confirmation first. To **undo** instead, restore the originals with
+`exiftool -restore_original -r "<dir>"`.
+
+### Lightroom
+
+Lightroom Classic does not notice metadata changed outside it. After applying, select the photos in Lightroom and run
+**Metadata → Read Metadata from Files**. Do this before you edit metadata in Lightroom, or Lightroom may later write its
+own catalog values back to the files.
+
+### OneDrive online-only files (Windows)
+
+Files that OneDrive keeps only in the cloud are placeholders. Reading them, even just the metadata, triggers a download.
+With "Skip OneDrive online-only files" on (the default), such files are detected by their attributes and skipped, and
+the summary counts them. The attributes checked are `FILE_ATTRIBUTE_OFFLINE` (0x1000), `FILE_ATTRIBUTE_RECALL_ON_OPEN`
+(0x40000) and `FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS` (0x400000); the latter two are not in .NET's `FileAttributes`
+enum and are cast. To include them, mark the folder "Always keep on this device" in OneDrive first, and scan again.
+
+### Settings
+
+Settings and per-folder zones are stored as JSON in the user's app data directory:
+
+- Windows: `%APPDATA%\ExifOffsetTool\settings.json`
+- Linux: `~/.config/ExifOffsetTool/settings.json`
+
+Changing a folder zone, the default zone or the ambiguous-time policy re-plans immediately from the last scan without
+re-reading the files.
+
+### Time zone data
+
+Zone rules come from the IANA tz database bundled with [NodaTime](https://nodatime.org/), not from the operating
+system, so results are identical on Windows and Linux. The bundled tzdb version is shown in the log at startup.
+
+## Build, run, test
+
+```bash
+dotnet build
+```
+
+```bash
+dotnet run --project src/ExifOffsetTool.App
+```
+
+```bash
+dotnet test
+```
+
+Tests use xUnit v3 on Microsoft.Testing.Platform (enabled in `global.json`). The integration tests create JPEGs in a temp
+directory (including a folder with diacritics) and run scan → plan → write → re-scan with the real ExifTool. They are
+**skipped** when `exiftool` is not on `PATH`.
+
+### Project layout
+
+```
+global.json                      SDK pin (11.0.1xx) and test runner
+Directory.Build.props            net11.0, nullable, warnings as errors, analyzers
+Directory.Packages.props         central package versions
+ExifOffsetTool.slnx
+src/ExifOffsetTool.Core/         no UI dependency: ExifTool runner, arg builders, JSON parser, planner, settings
+src/ExifOffsetTool.App/          Avalonia UI (MVVM with CommunityToolkit.Mvvm)
+tests/ExifOffsetTool.Core.Tests/ unit + integration tests
+.github/workflows/               build-test.yml, release.yml
+```
+
+Code style rules are in `.editorconfig`: English code and comments, braces on every `if`/`for`/`foreach`/`while`
+(one-line guard clauses at the start of a method and one-line `catch` blocks are allowed), max line length 160.
+
+## Release
+
+Pushing a tag `v*` runs `.github/workflows/release.yml`:
+
+```bash
+git tag v1.0.0
+```
+
+```bash
+git push origin v1.0.0
+```
+
+Alternatively create the release on GitHub (*Releases → Draft a new release*, new tag `v1.0.0`): creating the tag starts
+the same workflow, which then attaches the packages to that release.
+
+The workflow runs the tests, then publishes a self-contained single-file build for **win-x64** (`.zip`) and
+**linux-x64** (`.tar.gz`) with the version taken from the tag. It then creates a GitHub Release with both files
+attached; tags with a suffix such as `v1.1.0-rc.1` become pre-releases. The publish settings live in the App project,
+so the same build can be made locally:
+
+```bash
+dotnet publish src/ExifOffsetTool.App -c Release -r win-x64 -p:Version=1.0.0
+```
+
+The `build-test` workflow runs on every push and pull request on Windows and Ubuntu. Ubuntu installs
+`libimage-exiftool-perl`, so the integration tests run there.
+
+## License
+
+[MIT](LICENSE)
