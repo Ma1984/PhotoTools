@@ -166,6 +166,22 @@ PhotoTools starts with default settings, and the old folder can be deleted.
 Changing a folder zone, the default zone or the ambiguous-time policy re-plans immediately from the last scan without
 re-reading the files.
 
+### Language and theme
+
+The UI is in English and Czech. *Language* and *Theme* are in the right panel of the time zone tool and apply
+immediately, without a restart:
+
+- Language: *System default* (Czech when the operating system's UI language is Czech, otherwise English), English or
+  Čeština. Saved as `Language` (`System`, `English`, `Czech`).
+- Theme: *Follow system*, *Light*, *Dark* (near-black) or *Lightroom* (muted mid-grey, in the style of Lightroom
+  Classic). Saved as `Theme` (`System`, `Light`, `Dark`, `Lightroom`).
+
+Texts live in `.resx` files: `src/PhotoTools.App/Localization/Strings.resx` (UI) and
+`src/PhotoTools.Core/Localization/CoreStrings.resx` (plan statuses and ExifTool argument explanations), each with a
+`.cs.resx` Czech twin. XAML uses `{l:Tr Key}`, code uses `Loc.Instance["Key"]` / `Loc.Format("Key", …)`. Tests fail
+when a key is missing in either language, when placeholders differ, or when a view has a hard-coded text. Adding a
+language means adding one `.<culture>.resx` per file and an entry in `UiLanguage.Supported`.
+
 ### Time zone data
 
 Zone rules come from the IANA tz database bundled with [NodaTime](https://nodatime.org/), not from the operating

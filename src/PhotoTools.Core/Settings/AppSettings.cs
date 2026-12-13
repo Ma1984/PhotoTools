@@ -1,6 +1,7 @@
 using PhotoTools.Core.Files;
 using PhotoTools.Core.Gps;
 using PhotoTools.Core.Media;
+using PhotoTools.Core.Localization;
 using PhotoTools.Core.Model;
 
 namespace PhotoTools.Core.Settings;
@@ -9,6 +10,12 @@ namespace PhotoTools.Core.Settings;
 public sealed class AppSettings
 {
     public const string DefaultZone = "Europe/Prague";
+
+    /// <summary>UI language. Default: follow the operating system.</summary>
+    public AppLanguage Language { get; set; } = AppLanguage.System;
+
+    /// <summary>Color theme. Default: follow the operating system.</summary>
+    public AppTheme Theme { get; set; } = AppTheme.System;
 
     public string ExifToolPath { get; set; } = OperatingSystem.IsWindows() ? "exiftool.exe" : "exiftool";
 

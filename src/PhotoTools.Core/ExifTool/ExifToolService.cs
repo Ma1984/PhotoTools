@@ -1,4 +1,5 @@
 using PhotoTools.Core.Files;
+using PhotoTools.Core.Localization;
 using PhotoTools.Core.Model;
 using PhotoTools.Core.Planning;
 
@@ -67,7 +68,7 @@ public sealed class ExifToolService
                 }
                 else
                 {
-                    missing.Add((path, $"not returned by exiftool (exit code {result.ExitCode})"));
+                    missing.Add((path, Text.Format(CoreStrings.MissingNotReturned, result.ExitCode)));
                 }
             }
 

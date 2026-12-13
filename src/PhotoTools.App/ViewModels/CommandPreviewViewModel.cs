@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
+using PhotoTools.App.Localization;
 using PhotoTools.Core.ExifTool;
 
 namespace PhotoTools.App.ViewModels;
@@ -14,12 +15,14 @@ public sealed partial class CommandPreviewViewModel
     {
         ArgumentNullException.ThrowIfNull(command);
         _copy = copy;
-        Title = note is null ? $"{command.Title} — {command.Files.Count} file(s)" : $"{command.Title} — {note}";
-        Invocation = $"{exifToolPath} -@ <temp argfile>";
+        Title = note is null
+            ? Loc.Format("PreviewTitleFiles", command.Title, command.Files.Count)
+            : Loc.Format("PreviewTitleNote", command.Title, note);
+        Invocation = Loc.Format("PreviewInvocation", exifToolPath);
         Arguments = command.Arguments;
         var shown = command.Files.Take(FilePreviewCount).ToList();
         var more = command.Files.Count - shown.Count;
-        FilesPreview = string.Join(Environment.NewLine, shown) + (more > 0 ? $"{Environment.NewLine}… and {more} more" : string.Empty);
+        FilesPreview = string.Join(Environment.NewLine, shown) + (more > 0 ? Environment.NewLine + Loc.Format("PreviewMoreFiles", more) : string.Empty);
         _argFileText = command.ToArgFileText();
     }
 

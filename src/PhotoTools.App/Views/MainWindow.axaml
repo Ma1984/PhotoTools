@@ -1,20 +1,24 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:PhotoTools.App.ViewModels"
+        xmlns:l="using:PhotoTools.App.Localization"
         xmlns:et="using:PhotoTools.Core.ExifTool"
         xmlns:views="using:PhotoTools.App.Views"
         x:Class="PhotoTools.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="PhotoTools"
+        Title="{l:Tr WindowTitle}"
         Width="1400" Height="900" MinWidth="1000" MinHeight="650"
         DragDrop.AllowDrop="True">
 
   <Window.Resources>
+    <DataTemplate x:Key="OptionTemplate" DataType="l:LocalizedOption">
+      <TextBlock Text="{Binding Label}" />
+    </DataTemplate>
     <DataTemplate x:Key="CommandPreviewTemplate" DataType="vm:CommandPreviewViewModel">
       <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8">
         <StackPanel Spacing="6">
           <DockPanel>
-            <Button DockPanel.Dock="Right" Content="Copy full argfile" Command="{Binding CopyArgFileCommand}" />
+            <Button DockPanel.Dock="Right" Content="{l:Tr ButtonCopyArgFile}" Command="{Binding CopyArgFileCommand}" />
             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
           </DockPanel>
           <SelectableTextBlock Text="{Binding Invocation}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
@@ -28,7 +32,7 @@
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
-          <TextBlock Text="Files:" Classes="muted" />
+          <TextBlock Text="{l:Tr LabelFiles}" Classes="muted" />
           <SelectableTextBlock Text="{Binding FilesPreview}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" TextWrapping="Wrap" />
         </StackPanel>
       </Border>
@@ -66,24 +70,24 @@
     <!-- Tool switch. The time zone tool's markup below keeps its original indentation to keep this change reviewable;
          the shell phase replaces this TabControl. -->
     <TabControl Grid.Row="0" SelectedIndex="{Binding SelectedToolIndex}" Padding="0,6,0,0">
-    <TabItem Header="Time zone">
+    <TabItem Header="{l:Tr TabTimeZone}">
     <Grid RowDefinitions="Auto,*">
 
     <!-- Top: exiftool path, root folder, extensions, default zone -->
     <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,0,0,8">
-      <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="ExifTool:" />
-      <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ExifToolPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="exiftool path" />
-      <Button Grid.Row="0" Grid.Column="2" Margin="6,0" Content="Browse…" Command="{Binding BrowseExifToolCommand}" />
+      <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{l:Tr LabelExifTool}" />
+      <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ExifToolPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="{l:Tr PlaceholderExifToolPath}" />
+      <Button Grid.Row="0" Grid.Column="2" Margin="6,0" Content="{l:Tr ButtonBrowse}" Command="{Binding BrowseExifToolCommand}" />
       <TextBlock Grid.Row="0" Grid.Column="3" Classes="label muted" MinWidth="160" Text="{Binding ExifToolStatus}" />
 
-      <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="Root folder:" />
-      <TextBox Grid.Row="1" Grid.Column="1" Margin="0,4" Text="{Binding RootFolder, UpdateSourceTrigger=LostFocus}" PlaceholderText="Browse or drop a folder onto the window" />
-      <Button Grid.Row="1" Grid.Column="2" Margin="6,0" Content="Browse…" Command="{Binding BrowseRootCommand}" />
+      <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{l:Tr LabelRootFolder}" />
+      <TextBox Grid.Row="1" Grid.Column="1" Margin="0,4" Text="{Binding RootFolder, UpdateSourceTrigger=LostFocus}" PlaceholderText="{l:Tr PlaceholderRootFolder}" />
+      <Button Grid.Row="1" Grid.Column="2" Margin="6,0" Content="{l:Tr ButtonBrowse}" Command="{Binding BrowseRootCommand}" />
 
       <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="6">
-        <TextBlock Classes="label" Text="Extensions:" />
-        <TextBox Width="220" Text="{Binding Extensions, UpdateSourceTrigger=LostFocus}" ToolTip.Tip="Comma separated, case-insensitive" />
-        <TextBlock Classes="label" Margin="18,0,6,0" Text="Default zone:" />
+        <TextBlock Classes="label" Text="{l:Tr LabelExtensions}" />
+        <TextBox Width="220" Text="{Binding Extensions, UpdateSourceTrigger=LostFocus}" ToolTip.Tip="{l:Tr TipExtensions}" />
+        <TextBlock Classes="label" Margin="18,0,6,0" Text="{l:Tr LabelDefaultZone}" />
         <AutoCompleteBox Width="260" ItemsSource="{x:Static vm:MainWindowViewModel.AllZones}" Text="{Binding DefaultZoneId, Mode=TwoWay}"
                          FilterMode="ContainsOrdinal" MinimumPrefixLength="1" MaxDropDownHeight="300" />
         <TextBlock Classes="label" Foreground="OrangeRed" Text="{Binding DefaultZoneError}" />
@@ -96,7 +100,7 @@
       <!-- Left: folder tree -->
       <Border Grid.Column="0" BorderBrush="Gray" BorderThickness="1" CornerRadius="4">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Classes="header" Margin="8,6" Text="Folders (check to include)" />
+          <TextBlock DockPanel.Dock="Top" Classes="header" Margin="8,6" Text="{l:Tr HeaderFolders}" />
           <TreeView ItemsSource="{Binding RootNodes}" SelectedItem="{Binding SelectedFolder}" SelectionMode="Single">
             <TreeView.Styles>
               <Style Selector="TreeViewItem" x:DataType="vm:FolderNodeViewModel">
@@ -121,36 +125,33 @@
 
       <!-- Center: tabs -->
       <TabControl Grid.Column="2">
-        <TabItem Header="Files">
+        <TabItem Header="{l:Tr TabFiles}">
           <DockPanel>
             <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,6">
-              <CheckBox Content="Hide skipped" IsChecked="{Binding HideSkipped}" />
-              <TextBlock Classes="label muted" Text="{Binding VisibleRows.Count, StringFormat='{}{0} rows'}" />
+              <CheckBox Content="{l:Tr CheckHideSkipped}" IsChecked="{Binding HideSkipped}" />
+              <TextBlock Classes="label muted" Text="{Binding RowCountText}" />
               <TextBlock Classes="label" Text="{Binding ShortSummary}" />
             </StackPanel>
             <DataGrid ItemsSource="{Binding VisibleRows}" IsReadOnly="True" CanUserSortColumns="True" CanUserResizeColumns="True"
                       GridLinesVisibility="Horizontal" HeadersVisibility="Column">
               <DataGrid.Columns>
-                <DataGridTextColumn Header="File" Binding="{Binding File}" x:DataType="vm:FileRowViewModel" Width="*" MinWidth="120" />
-                <DataGridTextColumn Header="Taken" Binding="{Binding Taken}" x:DataType="vm:FileRowViewModel" Width="135" />
-                <DataGridTextColumn Header="Existing" Binding="{Binding ExistingOffset}" x:DataType="vm:FileRowViewModel" Width="80" />
-                <DataGridTextColumn Header="Zone (source)" Binding="{Binding Zone}" x:DataType="vm:FileRowViewModel" Width="170" />
-                <DataGridTextColumn Header="New" Binding="{Binding NewOffset}" x:DataType="vm:FileRowViewModel" Width="65" />
-                <DataGridTextColumn Header="Status" Binding="{Binding Status}" x:DataType="vm:FileRowViewModel" Width="180" />
+                <DataGridTextColumn Header="{l:Tr ColumnFile}" Binding="{Binding File}" x:DataType="vm:FileRowViewModel" Width="*" MinWidth="120" />
+                <DataGridTextColumn Header="{l:Tr ColumnTaken}" Binding="{Binding Taken}" x:DataType="vm:FileRowViewModel" Width="135" />
+                <DataGridTextColumn Header="{l:Tr ColumnExisting}" Binding="{Binding ExistingOffset}" x:DataType="vm:FileRowViewModel" Width="100" />
+                <DataGridTextColumn Header="{l:Tr ColumnZone}" Binding="{Binding Zone}" x:DataType="vm:FileRowViewModel" Width="170" />
+                <DataGridTextColumn Header="{l:Tr ColumnNew}" Binding="{Binding NewOffset}" x:DataType="vm:FileRowViewModel" Width="72" />
+                <DataGridTextColumn Header="{l:Tr ColumnStatus}" Binding="{Binding Status}" x:DataType="vm:FileRowViewModel" Width="180" />
               </DataGrid.Columns>
             </DataGrid>
           </DockPanel>
         </TabItem>
 
-        <TabItem Header="ExifTool command">
+        <TabItem Header="{l:Tr TabCommand}">
           <ScrollViewer>
             <StackPanel Spacing="10" Margin="0,0,12,0">
-              <TextBlock TextWrapping="Wrap" Classes="muted">
-                <Run Text="These are the exact commands that run. Each argument is one line of a temporary UTF-8 argfile passed with -@;" />
-                <Run Text="the argfile is deleted afterwards." />
-              </TextBlock>
-              <TextBlock Classes="header" Text="Write commands (one per distinct offset)" />
-              <TextBlock Classes="muted" Text="Nothing to write yet – run a scan." IsVisible="{Binding !WritePreviews.Count}" />
+              <TextBlock TextWrapping="Wrap" Classes="muted" Text="{l:Tr CommandIntro}" />
+              <TextBlock Classes="header" Text="{l:Tr HeaderWriteCommands}" />
+              <TextBlock Classes="muted" Text="{l:Tr NothingToWrite}" IsVisible="{Binding !WritePreviews.Count}" />
               <ItemsControl ItemsSource="{Binding WritePreviews}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate DataType="vm:CommandPreviewViewModel">
@@ -158,7 +159,7 @@
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
-              <TextBlock Classes="header" Text="Scan command (read-only)" />
+              <TextBlock Classes="header" Text="{l:Tr HeaderScanCommand}" />
               <ContentControl Content="{Binding ScanPreview}" ContentTemplate="{StaticResource CommandPreviewTemplate}" />
             </StackPanel>
           </ScrollViewer>
@@ -170,46 +171,58 @@
       <!-- Right: zone picker, options, actions, summary -->
       <ScrollViewer Grid.Column="4">
         <StackPanel Margin="8,0,4,0" Spacing="4">
-          <TextBlock Classes="header" Text="Selected folder" Margin="0,0,0,4" />
+          <TextBlock Classes="header" Text="{l:Tr HeaderSelectedFolder}" Margin="0,0,0,4" />
           <TextBlock Text="{Binding SelectedFolderInfo}" TextWrapping="Wrap" Height="72" TextTrimming="CharacterEllipsis" />
           <StackPanel IsEnabled="{Binding HasSelectedFolder}" Spacing="4">
-            <TextBox PlaceholderText="Search IANA zones (e.g. prague, new york)" Text="{Binding ZoneFilter}" />
+            <TextBox PlaceholderText="{l:Tr PlaceholderZoneSearch}" Text="{Binding ZoneFilter}" />
             <ListBox Classes="compact" Height="130" ItemsSource="{Binding FilteredZones}" SelectedItem="{Binding SelectedZone}" />
-            <Button Content="Reset to inherited" Command="{Binding ResetZoneCommand}" />
+            <Button Content="{l:Tr ButtonResetZone}" Command="{Binding ResetZoneCommand}" />
           </StackPanel>
 
-          <TextBlock Classes="header" Text="Options" />
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <TextBlock Classes="label" Text="Ambiguous time (DST end):" />
-            <ComboBox ItemsSource="{x:Static vm:MainWindowViewModel.AmbiguousPolicies}" SelectedItem="{Binding AmbiguousPolicy}" MinWidth="100" />
-          </StackPanel>
-          <CheckBox Content="Keep backups (*_original)" IsChecked="{Binding KeepBackups}"
-                    ToolTip.Tip="Off adds -overwrite_original: files are replaced in place without backup." />
-          <CheckBox Content="Preserve file modification time (-P)" IsChecked="{Binding PreserveModificationTime}" />
-          <CheckBox Content="Skip OneDrive online-only files" IsChecked="{Binding SkipCloudOnly}" IsVisible="{x:Static vm:MainWindowViewModel.IsWindows}"
-                    ToolTip.Tip="Reading an online-only file would download it." />
+          <TextBlock Classes="header" Text="{l:Tr HeaderOptions}" />
+          <!-- Label above the combo: the Czech label is too long to share a line in the 320 px panel. -->
+          <TextBlock Classes="label" Text="{l:Tr LabelAmbiguousPolicy}" TextWrapping="Wrap" />
+          <ComboBox ItemsSource="{x:Static vm:MainWindowViewModel.AmbiguousPolicies}" SelectedItem="{Binding SelectedAmbiguousPolicy}" MinWidth="140"
+                    ItemTemplate="{StaticResource OptionTemplate}" />
+          <CheckBox Content="{l:Tr CheckKeepBackups}" IsChecked="{Binding KeepBackups}"
+                    ToolTip.Tip="{l:Tr TipKeepBackups}" />
+          <CheckBox Content="{l:Tr CheckPreserveModificationTime}" IsChecked="{Binding PreserveModificationTime}" />
+          <CheckBox Content="{l:Tr CheckSkipCloudOnly}" IsChecked="{Binding SkipCloudOnly}" IsVisible="{x:Static vm:MainWindowViewModel.IsWindows}"
+                    ToolTip.Tip="{l:Tr TipSkipCloudOnly}" />
 
-          <TextBlock Classes="header" Text="Actions" />
-          <Button Content="Scan checked folders" Command="{Binding ScanCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
+          <TextBlock Classes="header" Text="{l:Tr HeaderAppearance}" />
+          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="4">
+            <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{l:Tr LabelLanguage}" />
+            <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" x:Name="LanguageCombo"
+                      ItemsSource="{x:Static vm:MainWindowViewModel.LanguageOptions}" SelectedItem="{Binding SelectedLanguage}"
+                      ItemTemplate="{StaticResource OptionTemplate}" />
+            <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{l:Tr LabelTheme}" />
+            <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" x:Name="ThemeCombo"
+                      ItemsSource="{x:Static vm:MainWindowViewModel.ThemeOptions}" SelectedItem="{Binding SelectedTheme}"
+                      ItemTemplate="{StaticResource OptionTemplate}" />
+          </Grid>
+
+          <TextBlock Classes="header" Text="{l:Tr HeaderActions}" />
+          <Button Content="{l:Tr ButtonScan}" Command="{Binding ScanCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
           <Button Content="{Binding ApplyButtonText}" Command="{Binding RequestApplyCommand}" HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Center" Classes="accent" />
           <Border IsVisible="{Binding IsConfirmingApply}" BorderBrush="OrangeRed" BorderThickness="1" CornerRadius="4" Padding="8">
             <StackPanel Spacing="6">
               <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" />
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="Confirm and write" Command="{Binding ConfirmApplyCommand}" Classes="accent" />
-                <Button Content="Cancel" Command="{Binding CancelApplyCommand}" />
+                <Button Content="{l:Tr ButtonConfirmWrite}" Command="{Binding ConfirmApplyCommand}" Classes="accent" />
+                <Button Content="{l:Tr ButtonCancel}" Command="{Binding CancelApplyCommand}" />
               </StackPanel>
             </StackPanel>
           </Border>
           <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsBusy}">
             <ProgressBar IsIndeterminate="True" Width="120" />
-            <Button Content="Cancel" Command="{Binding CancelCommand}" />
+            <Button Content="{l:Tr ButtonCancel}" Command="{Binding CancelCommand}" />
           </StackPanel>
           <TextBlock Text="{Binding ProgressText}" Classes="muted" />
           <TextBlock Text="{Binding VerificationText}" TextWrapping="Wrap" FontWeight="SemiBold" />
 
-          <TextBlock Classes="header" Text="Summary" />
+          <TextBlock Classes="header" Text="{l:Tr HeaderSummary}" />
           <TextBlock Text="{Binding SummaryText}" />
         </StackPanel>
       </ScrollViewer>
@@ -217,7 +230,7 @@
 
     </Grid>
     </TabItem>
-    <TabItem Header="GPS">
+    <TabItem Header="{l:Tr TabGps}">
       <views:GpsView DataContext="{Binding Gps}" />
     </TabItem>
     </TabControl>
@@ -227,8 +240,8 @@
     <!-- Bottom: log (shared by all tools) -->
     <DockPanel Grid.Row="2">
       <DockPanel DockPanel.Dock="Top">
-        <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearLogCommand}" Padding="8,2" />
-        <TextBlock Classes="header" Margin="0,2" Text="Log (exiftool stdout/stderr)" />
+        <Button DockPanel.Dock="Right" Content="{l:Tr ButtonClear}" Command="{Binding ClearLogCommand}" Padding="8,2" />
+        <TextBlock Classes="header" Margin="0,2" Text="{l:Tr HeaderLog}" />
       </DockPanel>
       <ListBox x:Name="LogList" Classes="compact" ItemsSource="{Binding LogLines}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" FontSize="12">
         <ListBox.ItemTemplate>

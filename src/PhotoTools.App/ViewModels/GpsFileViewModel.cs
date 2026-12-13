@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using PhotoTools.Core.Gps;
 using PhotoTools.Core.Media;
+using PhotoTools.App.Localization;
 
 namespace PhotoTools.App.ViewModels;
 
@@ -27,9 +28,9 @@ public sealed partial class GpsFileViewModel : ObservableObject
     /// <summary>Short type badge: photo, RAW (sidecar) or video.</summary>
     public string KindLabel => Kind switch
     {
-        MediaKind.Raw => "RAW",
-        MediaKind.Video => "VIDEO",
-        _ => "PHOTO",
+        MediaKind.Raw => Loc.Instance["GpsKindRaw"],
+        MediaKind.Video => Loc.Instance["GpsKindVideo"],
+        _ => Loc.Instance["GpsKindPhoto"],
     };
 
     [ObservableProperty]
@@ -51,6 +52,13 @@ public sealed partial class GpsFileViewModel : ObservableObject
 
     public bool HasPosition => (Pending ?? Saved) is not null;
 
+    /// <summary>Re-reads the localized texts after a language change.</summary>
+    public void RefreshTexts()
+    {
+        OnPropertyChanged(nameof(KindLabel));
+        OnPropertyChanged(nameof(PositionText));
+    }
+
     /// <summary>"● 50.087465, 14.421253" for unsaved, the saved position otherwise, or why there is none.</summary>
     public string PositionText
     {
@@ -63,15 +71,15 @@ public sealed partial class GpsFileViewModel : ObservableObject
 
             if (!CanWrite)
             {
-                return Saved is { } readOnly ? $"{readOnly} (read-only format)" : "read-only format";
+                return Saved is { } readOnly ? Loc.Format("GpsReadOnlyWithPosition", readOnly) : Loc.Instance["GpsReadOnlyFormat"];
             }
 
             if (Saved is { } saved)
             {
-                return Source == GpsSource.Sidecar ? $"{saved} (sidecar)" : saved.ToString();
+                return Source == GpsSource.Sidecar ? Loc.Format("GpsSidecar", saved) : saved.ToString();
             }
 
-            return IsRead ? "no position" : "…";
+            return IsRead ? Loc.Instance["GpsNoPosition"] : "…";
         }
     }
 }

@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="WindowTitle" xml:space="preserve"><value>PhotoTools</value></data>
+  <data name="LabelExifTool" xml:space="preserve"><value>ExifTool:</value></data>
+  <data name="PlaceholderExifToolPath" xml:space="preserve"><value>exiftool path</value></data>
+  <data name="ButtonBrowse" xml:space="preserve"><value>Browse…</value></data>
+  <data name="LabelRootFolder" xml:space="preserve"><value>Root folder:</value></data>
+  <data name="PlaceholderRootFolder" xml:space="preserve"><value>Browse or drop a folder onto the window</value></data>
+  <data name="LabelExtensions" xml:space="preserve"><value>Extensions:</value></data>
+  <data name="TipExtensions" xml:space="preserve"><value>Comma separated, case-insensitive</value></data>
+  <data name="LabelDefaultZone" xml:space="preserve"><value>Default zone:</value></data>
+  <data name="ErrorUnknownZone" xml:space="preserve"><value>Unknown IANA zone</value></data>
+  <data name="ExifToolChecking" xml:space="preserve"><value>checking…</value></data>
+  <data name="ExifToolNotSet" xml:space="preserve"><value>not set</value></data>
+  <data name="ExifToolNotFound" xml:space="preserve"><value>not found</value></data>
+  <data name="ExifToolVersion" xml:space="preserve"><value>version {0}</value></data>
+  <data name="PickExifTool" xml:space="preserve"><value>Select exiftool executable</value></data>
+  <data name="PickRootFolder" xml:space="preserve"><value>Select root folder</value></data>
+  <data name="HeaderFolders" xml:space="preserve"><value>Folders (check to include)</value></data>
+  <data name="FolderLoading" xml:space="preserve"><value>Loading…</value></data>
+  <data name="TabFiles" xml:space="preserve"><value>Files</value></data>
+  <data name="CheckHideSkipped" xml:space="preserve"><value>Hide skipped</value></data>
+  <data name="RowCount" xml:space="preserve"><value>{0} rows</value></data>
+  <data name="ShortSummary" xml:space="preserve"><value>· {0} to write · {1} skipped</value></data>
+  <data name="ColumnFile" xml:space="preserve"><value>File</value></data>
+  <data name="ColumnTaken" xml:space="preserve"><value>Taken</value></data>
+  <data name="ColumnExisting" xml:space="preserve"><value>Existing</value></data>
+  <data name="ColumnZone" xml:space="preserve"><value>Zone (source)</value></data>
+  <data name="ColumnNew" xml:space="preserve"><value>New</value></data>
+  <data name="ColumnStatus" xml:space="preserve"><value>Status</value></data>
+  <data name="TabCommand" xml:space="preserve"><value>ExifTool command</value></data>
+  <data name="CommandIntro" xml:space="preserve"><value>These are the exact commands that run. Each argument is one line of a temporary UTF-8 argfile passed with -@; the argfile is deleted afterwards.</value></data>
+  <data name="HeaderWriteCommands" xml:space="preserve"><value>Write commands (one per distinct offset)</value></data>
+  <data name="NothingToWrite" xml:space="preserve"><value>Nothing to write yet – run a scan.</value></data>
+  <data name="HeaderScanCommand" xml:space="preserve"><value>Scan command (read-only)</value></data>
+  <data name="ButtonCopyArgFile" xml:space="preserve"><value>Copy full argfile</value></data>
+  <data name="LabelFiles" xml:space="preserve"><value>Files:</value></data>
+  <data name="PreviewTitleFiles" xml:space="preserve"><value>{0} — {1} file(s)</value></data>
+  <data name="PreviewTitleNote" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="PreviewInvocation" xml:space="preserve"><value>{0} -@ &lt;temp argfile&gt;</value></data>
+  <data name="PreviewMoreFiles" xml:space="preserve"><value>… and {0} more</value></data>
+  <data name="ScanNoteNoFiles" xml:space="preserve"><value>files from the checked folders (run a scan)</value></data>
+  <data name="ScanNoteFiles" xml:space="preserve"><value>{0} file(s) in {1} call(s) of up to {2}</value></data>
+  <data name="HeaderSelectedFolder" xml:space="preserve"><value>Selected folder</value></data>
+  <data name="SelectedFolderHint" xml:space="preserve"><value>Click a folder name to set its time zone.</value></data>
+  <data name="EffectiveZone" xml:space="preserve"><value>Effective zone: {0} ({1})</value></data>
+  <data name="ZoneSourceDefault" xml:space="preserve"><value>default zone</value></data>
+  <data name="ZoneSourceThisFolder" xml:space="preserve"><value>set on this folder</value></data>
+  <data name="ZoneSourceInherited" xml:space="preserve"><value>inherited from {0}</value></data>
+  <data name="PlaceholderZoneSearch" xml:space="preserve"><value>Search IANA zones (e.g. prague, new york)</value></data>
+  <data name="ButtonResetZone" xml:space="preserve"><value>Reset to inherited</value></data>
+  <data name="HeaderOptions" xml:space="preserve"><value>Options</value></data>
+  <data name="LabelAmbiguousPolicy" xml:space="preserve"><value>Ambiguous time (DST end):</value></data>
+  <data name="PolicySkip" xml:space="preserve"><value>Skip</value></data>
+  <data name="PolicyEarlier" xml:space="preserve"><value>Earlier</value></data>
+  <data name="PolicyLater" xml:space="preserve"><value>Later</value></data>
+  <data name="CheckKeepBackups" xml:space="preserve"><value>Keep backups (*_original)</value></data>
+  <data name="TipKeepBackups" xml:space="preserve"><value>Off adds -overwrite_original: files are replaced in place without backup.</value></data>
+  <data name="CheckPreserveModificationTime" xml:space="preserve"><value>Preserve file modification time (-P)</value></data>
+  <data name="CheckSkipCloudOnly" xml:space="preserve"><value>Skip OneDrive online-only files</value></data>
+  <data name="TipSkipCloudOnly" xml:space="preserve"><value>Reading an online-only file would download it.</value></data>
+  <data name="HeaderAppearance" xml:space="preserve"><value>Language and theme</value></data>
+  <data name="LabelLanguage" xml:space="preserve"><value>Language:</value></data>
+  <data name="LabelTheme" xml:space="preserve"><value>Theme:</value></data>
+  <data name="LanguageSystem" xml:space="preserve"><value>System default</value></data>
+  <data name="LanguageEnglish" xml:space="preserve"><value>English</value></data>
+  <data name="LanguageCzech" xml:space="preserve"><value>Čeština</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Follow system</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Light</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="ThemeLightroom" xml:space="preserve"><value>Lightroom (muted grey)</value></data>
+  <data name="HeaderActions" xml:space="preserve"><value>Actions</value></data>
+  <data name="ButtonScan" xml:space="preserve"><value>Scan checked folders</value></data>
+  <data name="ApplyButton" xml:space="preserve"><value>Apply to {0} files in {1} commands</value></data>
+  <data name="ConfirmWrite" xml:space="preserve"><value>Write OffsetTimeOriginal/OffsetTime/OffsetTimeDigitized to {0} files with {1} exiftool call(s)?</value></data>
+  <data name="ConfirmBackupsKept" xml:space="preserve"><value>Backups (*_original) will be kept.</value></data>
+  <data name="ConfirmNoBackups" xml:space="preserve"><value>NO backups will be kept (-overwrite_original).</value></data>
+  <data name="ButtonConfirmWrite" xml:space="preserve"><value>Confirm and write</value></data>
+  <data name="ButtonCancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="ProgressListing" xml:space="preserve"><value>Listing files…</value></data>
+  <data name="ProgressScanning" xml:space="preserve"><value>Scanning… {0}/{1}</value></data>
+  <data name="ProgressWriting" xml:space="preserve"><value>Writing… {0}/{1}</value></data>
+  <data name="HeaderSummary" xml:space="preserve"><value>Summary</value></data>
+  <data name="SummaryFound" xml:space="preserve"><value>Files found: {0}</value></data>
+  <data name="SummaryToWrite" xml:space="preserve"><value>To write: {0} (in {1} offset groups)</value></data>
+  <data name="SummaryHasOffset" xml:space="preserve"><value>Already have offset: {0}</value></data>
+  <data name="SummaryNoDate" xml:space="preserve"><value>No date: {0}</value></data>
+  <data name="SummaryAmbiguous" xml:space="preserve"><value>Ambiguous (DST end): {0}</value></data>
+  <data name="SummaryNonexistent" xml:space="preserve"><value>Nonexistent (DST gap): {0}</value></data>
+  <data name="SummaryCloudOnly" xml:space="preserve"><value>OneDrive online-only: {0}</value></data>
+  <data name="SummaryReadErrors" xml:space="preserve"><value>Read errors: {0}</value></data>
+  <data name="SummaryUnknownZone" xml:space="preserve"><value>Unknown zone: {0}</value></data>
+  <data name="HeaderLog" xml:space="preserve"><value>Log (exiftool stdout/stderr)</value></data>
+  <data name="ButtonClear" xml:space="preserve"><value>Clear</value></data>
+  <data name="LogSettingsFile" xml:space="preserve"><value>Settings: {0}</value></data>
+  <data name="LogTzdb" xml:space="preserve"><value>Time zone database: {0} (bundled with NodaTime)</value></data>
+  <data name="LogZoneSet" xml:space="preserve"><value>Zone of {0} set to {1}</value></data>
+  <data name="LogZoneReset" xml:space="preserve"><value>Zone of {0} reset to inherited</value></data>
+  <data name="LogApplying" xml:space="preserve"><value>Applying: {0} files in {1} exiftool call(s)</value></data>
+  <data name="LogExitCode" xml:space="preserve"><value>{0}: exit code {1} ({2} files)</value></data>
+  <data name="LogRescanning" xml:space="preserve"><value>Re-scanning to verify…</value></data>
+  <data name="LogCancelled" xml:space="preserve"><value>Cancelled.</value></data>
+  <data name="LogExifToolNotFound" xml:space="preserve"><value>ERROR: {0}. Set the exiftool path at the top.</value></data>
+  <data name="LogError" xml:space="preserve"><value>ERROR: {0}</value></data>
+  <data name="LogNothingToScan" xml:space="preserve"><value>Nothing to scan: check at least one folder in the tree.</value></data>
+  <data name="LogFoundFiles" xml:space="preserve"><value>Found {0} file(s) to scan{1}</value></data>
+  <data name="LogCloudOnlySkipped" xml:space="preserve"><value>, {0} online-only skipped</value></data>
+  <data name="LogSkippedLineBreak" xml:space="preserve"><value>Skipped (line break in file name): {0}</value></data>
+  <data name="LogScanComplete" xml:space="preserve"><value>Scan complete: {0} to write, {1} skipped.</value></data>
+  <data name="LogNotVerified" xml:space="preserve"><value>NOT VERIFIED: {0}</value></data>
+  <data name="LogCopiedArgFile" xml:space="preserve"><value>Copied argfile to clipboard ({0} characters).</value></data>
+  <data name="LogSaveFailed" xml:space="preserve"><value>Could not save settings: {0}</value></data>
+  <data name="VerifyNotPossible" xml:space="preserve"><value>Verification not possible.</value></data>
+  <data name="VerifyAllOk" xml:space="preserve"><value>Verified: all {0} written files now have the expected offsets.</value></data>
+  <data name="VerifyPartial" xml:space="preserve"><value>Verification: {0} of {1} files have the expected offsets; {2} do not (see log).</value></data>
+  <data name="TabTimeZone" xml:space="preserve"><value>Time zone</value></data>
+  <data name="TabGps" xml:space="preserve"><value>GPS</value></data>
+  <data name="GpsPlaceholderRoot" xml:space="preserve"><value>Root folder (browse or drop a folder)</value></data>
+  <data name="GpsTipFilter" xml:space="preserve"><value>Show all media, only photos (including raw) or only videos</value></data>
+  <data name="FilterAll" xml:space="preserve"><value>All</value></data>
+  <data name="FilterPhotos" xml:space="preserve"><value>Photos</value></data>
+  <data name="FilterVideos" xml:space="preserve"><value>Videos</value></data>
+  <data name="GpsKindPhoto" xml:space="preserve"><value>PHOTO</value></data>
+  <data name="GpsKindRaw" xml:space="preserve"><value>RAW</value></data>
+  <data name="GpsKindVideo" xml:space="preserve"><value>VIDEO</value></data>
+  <data name="GpsButtonSet" xml:space="preserve"><value>Set</value></data>
+  <data name="GpsPlaceholderCoordinates" xml:space="preserve"><value>Coordinates, e.g. 50.087465, 14.421253</value></data>
+  <data name="GpsTipCoordinates" xml:space="preserve"><value>Paste latitude, longitude in decimal degrees to give the selected files a position without dragging</value></data>
+  <data name="GpsButtonShowOnMap" xml:space="preserve"><value>Show on map</value></data>
+  <data name="GpsButtonUndoSelection" xml:space="preserve"><value>Undo for selection</value></data>
+  <data name="GpsButtonDiscardAll" xml:space="preserve"><value>Discard all</value></data>
+  <data name="GpsButtonMap" xml:space="preserve"><value>Map…</value></data>
+  <data name="GpsMapProvider" xml:space="preserve"><value>Map provider</value></data>
+  <data name="GpsPlaceholderAttribution" xml:space="preserve"><value>Attribution required by the provider</value></data>
+  <data name="GpsCustomUrl" xml:space="preserve"><value>Custom URL</value></data>
+  <data name="GpsExpanderCommands" xml:space="preserve"><value>ExifTool commands</value></data>
+  <data name="GpsButtonCopyArgFile" xml:space="preserve"><value>Copy argfile</value></data>
+  <data name="GpsDropHint" xml:space="preserve"><value>Drop to place the files here (not saved until you press Save)</value></data>
+  <data name="GpsPickFolder" xml:space="preserve"><value>Pick a folder.</value></data>
+  <data name="GpsChooseRoot" xml:space="preserve"><value>Choose a root folder (Browse… or drop a folder onto the window).</value></data>
+  <data name="GpsSelectHint" xml:space="preserve"><value>Select files, then drag them onto the map.</value></data>
+  <data name="GpsSelectionOne" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="GpsSelectionMany" xml:space="preserve"><value>{0} files selected, {1} with a position.</value></data>
+  <data name="GpsPendingCount" xml:space="preserve"><value>{0} unsaved position(s)</value></data>
+  <data name="GpsNoPending" xml:space="preserve"><value>No unsaved changes</value></data>
+  <data name="GpsSaveCount" xml:space="preserve"><value>Save {0} (Ctrl+S)</value></data>
+  <data name="GpsSave" xml:space="preserve"><value>Save (Ctrl+S)</value></data>
+  <data name="GpsFinishSaveFirst" xml:space="preserve"><value>Finish or cancel the save first.</value></data>
+  <data name="GpsPlaced" xml:space="preserve"><value>{0} file(s) placed at {1}, not saved yet.</value></data>
+  <data name="GpsPlacedRejected" xml:space="preserve"><value>{0} file(s) skipped: ExifTool cannot write that format.</value></data>
+  <data name="GpsLogPlaced" xml:space="preserve"><value>GPS: {0} file(s) → {1} (unsaved)</value></data>
+  <data name="GpsPickRoot" xml:space="preserve"><value>Choose the folder to browse</value></data>
+  <data name="GpsDiscarded" xml:space="preserve"><value>Unsaved positions discarded.</value></data>
+  <data name="GpsNoPositionSelected" xml:space="preserve"><value>The selected files have no position.</value></data>
+  <data name="GpsConfirm" xml:space="preserve"><value>Write GPS positions to {0} file(s) with {1} ExifTool call(s)?</value></data>
+  <data name="GpsConfirmOverwrite" xml:space="preserve"><value>{0} of them already have a position, which will be replaced.</value></data>
+  <data name="GpsConfirmRaw" xml:space="preserve"><value>{0} raw file(s) get the position in an XMP sidecar; the raw files are not modified.</value></data>
+  <data name="GpsLogSaving" xml:space="preserve"><value>GPS: saving {0} file(s) in {1} ExifTool call(s)</value></data>
+  <data name="GpsLogExitCode" xml:space="preserve"><value>GPS: {0} {1}: exit code {2} ({3} file(s))</value></data>
+  <data name="GpsSavedVerified" xml:space="preserve"><value>Saved and verified: {0} file(s).</value></data>
+  <data name="GpsNotVerified" xml:space="preserve"><value>{0} file(s) did not verify and stay unsaved – see the log.</value></data>
+  <data name="GpsLogNotVerified" xml:space="preserve"><value>GPS NOT VERIFIED: {0}</value></data>
+  <data name="GpsFolderFiles" xml:space="preserve"><value>{0} file(s) in {1}</value></data>
+  <data name="GpsFolderPositions" xml:space="preserve"><value>{0} file(s), {1} with a position</value></data>
+  <data name="GpsFolderUnreadable" xml:space="preserve"><value>, {0} unreadable</value></data>
+  <data name="GpsExifToolNotFound" xml:space="preserve"><value>ExifTool not found ({0}). Set its path in the time zone tool.</value></data>
+  <data name="GpsReadFailed" xml:space="preserve"><value>Could not read positions: {0}</value></data>
+  <data name="GpsMoreFiles" xml:space="preserve"><value>… and {0} more</value></data>
+  <data name="GpsProviderError" xml:space="preserve"><value>Enter a URL with {z}, {x} and {y} (and {s} for subdomains). Using OpenStreetMap until then.</value></data>
+  <data name="GpsExifToolNotFoundStatus" xml:space="preserve"><value>ExifTool not found: {0}</value></data>
+  <data name="GpsReadOnlyFormat" xml:space="preserve"><value>read-only format</value></data>
+  <data name="GpsReadOnlyWithPosition" xml:space="preserve"><value>{0} (read-only format)</value></data>
+  <data name="GpsSidecar" xml:space="preserve"><value>{0} (sidecar)</value></data>
+  <data name="GpsNoPosition" xml:space="preserve"><value>no position</value></data>
+</root>

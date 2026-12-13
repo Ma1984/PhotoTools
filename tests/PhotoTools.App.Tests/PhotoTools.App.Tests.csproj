@@ -16,6 +16,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- The UI language and theme are process-wide, so tests run one at a time (see xunit.runner.json). -->
+  <ItemGroup>
+    <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\PhotoTools.App\PhotoTools.App.csproj" />
   </ItemGroup>

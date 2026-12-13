@@ -2,6 +2,7 @@ using PhotoTools.Core.ExifTool;
 using PhotoTools.Core.Files;
 using PhotoTools.Core.Media;
 using PhotoTools.Core.Model;
+using PhotoTools.Core.Localization;
 
 namespace PhotoTools.Core.Gps;
 
@@ -115,10 +116,10 @@ public sealed class GpsWritePlan
                     count++;
                     break;
                 case MediaKind.Video:
-                    skipped.Add(new GpsSkippedFile(path, "ExifTool cannot write metadata to this video format (only MP4/MOV/M4V/3GP)."));
+                    skipped.Add(new GpsSkippedFile(path, CoreStrings.GpsSkipVideoFormat));
                     break;
                 default:
-                    skipped.Add(new GpsSkippedFile(path, "Not a supported photo or video."));
+                    skipped.Add(new GpsSkippedFile(path, CoreStrings.GpsSkipUnsupported));
                     break;
             }
         }
