@@ -1,4 +1,6 @@
 using PhotoTools.Core.Files;
+using PhotoTools.Core.Gps;
+using PhotoTools.Core.Media;
 using PhotoTools.Core.Model;
 
 namespace PhotoTools.Core.Settings;
@@ -32,6 +34,36 @@ public sealed class AppSettings
 
     /// <summary>Checked folders (absolute paths) of the last session.</summary>
     public List<string> CheckedFolders { get; set; } = [];
+
+    // ---- GPS mode ---------------------------------------------------------------------------------
+
+    /// <summary>0 = time zone tool, 1 = GPS tool. Replaced by the shell's tool switch later.</summary>
+    public int SelectedTool { get; set; }
+
+    /// <summary>Root of the GPS mode folder tree (empty: same as <see cref="RootFolder"/>).</summary>
+    public string GpsRootFolder { get; set; } = string.Empty;
+
+    /// <summary>Folder whose files the GPS mode shows.</summary>
+    public string GpsFolder { get; set; } = string.Empty;
+
+    public MediaFilter GpsMediaFilter { get; set; } = MediaFilter.All;
+
+    /// <summary>Video extensions, comma separated.</summary>
+    public string VideoExtensions { get; set; } = MediaTypes.DefaultVideoExtensions;
+
+    /// <summary>Map provider id: one of <see cref="MapProviders.BuiltIn"/> or <see cref="MapProviders.CustomId"/>.</summary>
+    public string MapProviderId { get; set; } = MapProviders.OpenStreetMapId;
+
+    public string MapCustomUrlTemplate { get; set; } = string.Empty;
+
+    public string MapCustomAttribution { get; set; } = string.Empty;
+
+    /// <summary>Last map view (Prague by default).</summary>
+    public double MapLatitude { get; set; } = 50.0875;
+
+    public double MapLongitude { get; set; } = 14.4214;
+
+    public double MapZoom { get; set; } = 5;
 
     public WriteOptions ToWriteOptions()
     {

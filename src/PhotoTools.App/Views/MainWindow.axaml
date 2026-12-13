@@ -2,9 +2,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:PhotoTools.App.ViewModels"
         xmlns:et="using:PhotoTools.Core.ExifTool"
+        xmlns:views="using:PhotoTools.App.Views"
         x:Class="PhotoTools.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
-        Title="PhotoTools – add missing EXIF time-zone offsets"
+        Title="PhotoTools"
         Width="1400" Height="900" MinWidth="1000" MinHeight="650"
         DragDrop.AllowDrop="True">
 
@@ -56,7 +57,17 @@
     </Style>
   </Window.Styles>
 
-  <Grid RowDefinitions="Auto,*,Auto,160" Margin="8">
+  <Window.KeyBindings>
+    <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveShortcutCommand}" />
+  </Window.KeyBindings>
+
+  <Grid RowDefinitions="*,Auto,160" Margin="8">
+
+    <!-- Tool switch. The time zone tool's markup below keeps its original indentation to keep this change reviewable;
+         the shell phase replaces this TabControl. -->
+    <TabControl Grid.Row="0" SelectedIndex="{Binding SelectedToolIndex}" Padding="0,6,0,0">
+    <TabItem Header="Time zone">
+    <Grid RowDefinitions="Auto,*">
 
     <!-- Top: exiftool path, root folder, extensions, default zone -->
     <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,0,0,8">
@@ -204,10 +215,17 @@
       </ScrollViewer>
     </Grid>
 
-    <GridSplitter Grid.Row="2" ResizeDirection="Rows" Height="4" />
+    </Grid>
+    </TabItem>
+    <TabItem Header="GPS">
+      <views:GpsView DataContext="{Binding Gps}" />
+    </TabItem>
+    </TabControl>
 
-    <!-- Bottom: log -->
-    <DockPanel Grid.Row="3">
+    <GridSplitter Grid.Row="1" ResizeDirection="Rows" Height="4" />
+
+    <!-- Bottom: log (shared by all tools) -->
+    <DockPanel Grid.Row="2">
       <DockPanel DockPanel.Dock="Top">
         <Button DockPanel.Dock="Right" Content="Clear" Command="{Binding ClearLogCommand}" Padding="8,2" />
         <TextBlock Classes="header" Margin="0,2" Text="Log (exiftool stdout/stderr)" />

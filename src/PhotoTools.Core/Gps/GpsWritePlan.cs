@@ -39,6 +39,17 @@ public sealed class GpsWritePlan
     /// <summary>Media files that will get a position (a photo counts once even though it gets two commands).</summary>
     public int FileCount { get; }
 
+    /// <summary>True when a position can be written for this file (photos, raw files via sidecar, MP4/MOV/M4V/3GP).</summary>
+    public static bool CanWrite(string path, IReadOnlySet<string>? videoExtensions = null)
+    {
+        return MediaTypes.Classify(path, videoExtensions) switch
+        {
+            MediaKind.Photo or MediaKind.Raw => true,
+            MediaKind.Video => MediaTypes.WritableVideoExtensions.Contains(Path.GetExtension(path).TrimStart('.')),
+            _ => false,
+        };
+    }
+
     /// <param name="assignments">Media file path → position. A later assignment of the same file wins.</param>
     /// <param name="videoExtensions">Which extensions count as video; default <see cref="MediaTypes.DefaultVideoExtensions"/>.</param>
     /// <param name="fileExists">File existence check, used for sidecars. Default <see cref="File.Exists(string)"/>.</param>

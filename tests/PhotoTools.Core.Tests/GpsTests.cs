@@ -302,3 +302,123 @@ public class GpsJsonParserTests
         Assert.Empty(GpsJsonParser.Parse(" "));
     }
 }
+
+public class MapProvidersTests
+{
+    [Theory]
+    [InlineData("https://tile.openstreetmap.org/{z}/{x}/{y}.png", true)]
+    [InlineData("https://{s}.tile.example.com/{z}/{x}/{y}@2x.png?key=abc", true)]
+    [InlineData("http://localhost:8080/{z}/{y}/{x}", true)]
+    [InlineData("https://tile.example.com/{z}/{x}.png", false)]
+    [InlineData("tile.example.com/{z}/{x}/{y}.png", false)]
+    [InlineData("file:///c:/tiles/{z}/{x}/{y}.png", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Validates_templates(string? template, bool expected)
+    {
+        Assert.Equal(expected, MapProviders.IsValidTemplate(template));
+    }
+
+    [Fact]
+    public void Defaults_to_openstreetmap()
+    {
+        Assert.Same(MapProviders.OpenStreetMap, MapProviders.Resolve(null, null, null));
+        Assert.Same(MapProviders.OpenStreetMap, MapProviders.Resolve("unknown", null, null));
+        Assert.Same(MapProviders.OpenStreetMap, MapProviders.Resolve("custom", "not a url", "x"));
+        Assert.Equal("© OpenStreetMap contributors", MapProviders.OpenStreetMap.Attribution);
+        Assert.Equal(MapProviders.OpenStreetMapId, new Settings.AppSettings().MapProviderId);
+    }
+
+    [Fact]
+    public void Resolves_builtin_and_custom()
+    {
+        Assert.Same(MapProviders.OpenTopoMap, MapProviders.Resolve("OpenTopoMap", null, null));
+
+        var custom = MapProviders.Resolve("custom", " https://t.example/{z}/{x}/{y}.png ", " © Example ");
+
+        Assert.Equal("https://t.example/{z}/{x}/{y}.png", custom.UrlTemplate);
+        Assert.Equal("© Example", custom.Attribution);
+    }
+}
+
+public class GpsEditSessionTests
+{
+    private static readonly GeoPoint Prague = new(50.087465, 14.421253);
+    private static readonly GeoPoint Brno = new(49.195, 16.608);
+
+    [Fact]
+    public void Assign_marks_pending_and_skips_files_already_there()
+    {
+        var session = new GpsEditSession();
+        session.SetReadings([new GpsReading(P("a.jpg"), Prague, GpsSource.File), new GpsReading(P("b.jpg"), null, GpsSource.None)]);
+        var changes = 0;
+        session.Changed += (_, _) => changes++;
+
+        var marked = session.Assign([P("a.jpg"), P("b.jpg")], Prague);
+
+        Assert.Equal(1, marked);
+        Assert.False(session.IsPending(P("a.jpg")));
+        Assert.Equal(Prague, session.Pending(P("b.jpg")));
+        Assert.Equal(0, session.PendingOverwriteCount);
+        Assert.Equal(1, changes);
+    }
+
+    [Fact]
+    public void Effective_prefers_pending_and_overwrites_are_counted()
+    {
+        var session = new GpsEditSession();
+        session.SetReadings([new GpsReading(P("a.jpg"), Prague, GpsSource.File)]);
+
+        session.Assign([P("a.jpg"), P("c.mp4")], Brno);
+
+        Assert.Equal(Brno, session.Effective(P("a.jpg")));
+        Assert.Equal(Prague, session.Saved(P("a.jpg")));
+        Assert.Equal(1, session.PendingOverwriteCount);
+        Assert.Equal(2, session.BuildPlan(fileExists: _ => false).FileCount);
+
+        session.Assign([P("a.jpg")], Prague); // dragged back to where it was
+        Assert.False(session.IsPending(P("a.jpg")));
+    }
+
+    [Fact]
+    public void Revert_selected_or_all()
+    {
+        var session = new GpsEditSession();
+        session.Assign([P("a.jpg"), P("b.jpg"), P("c.jpg")], Prague);
+
+        session.Revert([P("a.jpg")]);
+        Assert.Equal(2, session.PendingCount);
+
+        session.Revert();
+        Assert.Equal(0, session.PendingCount);
+    }
+
+    [Fact]
+    public void Complete_save_keeps_files_that_did_not_verify()
+    {
+        var session = new GpsEditSession();
+        session.Assign([P("a.jpg"), P("b.mts")], Prague);
+
+        var failed = session.CompleteSave([new GpsReading(P("a.jpg"), Prague, GpsSource.File), new GpsReading(P("b.mts"), null, GpsSource.None)]);
+
+        Assert.Equal([P("b.mts")], failed);
+        Assert.Equal(1, session.PendingCount);
+        Assert.Equal(Prague, session.Saved(P("a.jpg")));
+    }
+}
+
+public class GpsCanWriteTests
+{
+    [Theory]
+    [InlineData("a.jpg", true)]
+    [InlineData("a.ORF", true)]
+    [InlineData("a.mov", true)]
+    [InlineData("a.MP4", true)]
+    [InlineData("a.mts", false)]
+    [InlineData("a.avi", false)]
+    [InlineData("a.txt", false)]
+    public void Knows_writable_files(string name, bool expected)
+    {
+        Assert.Equal(expected, GpsWritePlan.CanWrite(P(name)));
+    }
+}

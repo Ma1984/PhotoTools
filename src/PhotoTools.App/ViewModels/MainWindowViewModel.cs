@@ -51,6 +51,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SkipCloudOnly = _settings.SkipCloudOnly;
         FilteredZones = AllZones;
 
+        Gps = new GpsViewModel(_settings, SaveSettings, Log);
+        SelectedToolIndex = _settings.SelectedTool;
+
         LoadTree();
         RebuildScanPreview();
         _initialized = true;
@@ -59,6 +62,33 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     }
 
     public static IReadOnlyList<string> AllZones => OffsetCalculator.AllZoneIds;
+
+    // ---- Tools ----------------------------------------------------------------------------------
+
+    /// <summary>The GPS tool (map tagging).</summary>
+    public GpsViewModel Gps { get; }
+
+    /// <summary>0 = time zone tool, 1 = GPS tool.</summary>
+    [ObservableProperty]
+    public partial int SelectedToolIndex { get; set; }
+
+    public bool IsGpsTool => SelectedToolIndex == 1;
+
+    partial void OnSelectedToolIndexChanged(int value)
+    {
+        _settings.SelectedTool = value;
+        SaveSettings();
+    }
+
+    /// <summary>Ctrl+S: saves the GPS tool's unsaved positions (asks for confirmation first).</summary>
+    [RelayCommand]
+    private void SaveShortcut()
+    {
+        if (IsGpsTool && Gps.RequestSaveCommand.CanExecute(null))
+        {
+            Gps.RequestSaveCommand.Execute(null);
+        }
+    }
 
     public static IReadOnlyList<AmbiguousTimePolicy> AmbiguousPolicies { get; } = Enum.GetValues<AmbiguousTimePolicy>();
 
@@ -209,6 +239,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
+        Gps.Dispose();
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;
@@ -217,6 +248,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public void AttachUi(IUiServices ui)
     {
         _ui = ui;
+        Gps.AttachUi(ui);
         _ = RefreshExifToolStatusAsync();
     }
 
@@ -351,6 +383,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>Called by the view when a folder is dropped on the window.</summary>
     public void DropFolder(string path)
     {
+        if (IsGpsTool)
+        {
+            Gps.DropFolder(Directory.Exists(path) ? path : Path.GetDirectoryName(path) ?? path);
+            return;
+        }
+
         if (Directory.Exists(path))
         {
             RootFolder = path;
