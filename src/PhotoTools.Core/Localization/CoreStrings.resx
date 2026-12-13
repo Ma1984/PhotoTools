@@ -65,4 +65,12 @@
   <data name="ArgXmpDateCreated" xml:space="preserve"><value>XMP/IPTC date created with the same time and offset.</value></data>
   <data name="CommandSidecarTitle" xml:space="preserve"><value>Write the time zone to {0} XMP sidecar(s)</value></data>
   <data name="ArgCopyRawMetadata" xml:space="preserve"><value>Copy the raw file's metadata into the sidecar first (as Lightroom does), so the dates below override the copied ones.</value></data>
+  <data name="ShiftArgGroups" xml:space="preserve"><value>Prefix every tag with its group (EXIF, XMP), so EXIF and XMP dates are told apart.</value></data>
+  <data name="ShiftArgRead" xml:space="preserve"><value>Read {0}.</value></data>
+  <data name="ShiftArgReadModel" xml:space="preserve"><value>Read the camera model (shown in the list).</value></data>
+  <data name="ShiftReadTitle" xml:space="preserve"><value>Read dates (read-only)</value></data>
+  <data name="ShiftArgWrite" xml:space="preserve"><value>Set {0} (now {1}).</value></data>
+  <data name="ShiftArgPhoto" xml:space="preserve"><value>Photo edited in place.</value></data>
+  <data name="ShiftWriteTitle" xml:space="preserve"><value>Shift the time of {0} file(s)</value></data>
+  <data name="ShiftArgDuplicates" xml:space="preserve"><value>Report tags with the same name from every group (EXIF and XMP CreateDate both).</value></data>
 </root>

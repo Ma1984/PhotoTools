@@ -65,4 +65,12 @@
   <data name="ArgXmpDateCreated" xml:space="preserve"><value>Datum vytvoření v XMP/IPTC se stejným časem a posunem.</value></data>
   <data name="CommandSidecarTitle" xml:space="preserve"><value>Zapsat časové pásmo do XMP sidecarů (souborů: {0})</value></data>
   <data name="ArgCopyRawMetadata" xml:space="preserve"><value>Nejdřív zkopírovat metadata raw souboru do sidecaru (jako Lightroom), takže data níže přepíšou zkopírovaná.</value></data>
+  <data name="ShiftArgGroups" xml:space="preserve"><value>Ke každé značce přidat její skupinu (EXIF, XMP), aby se data z EXIF a XMP rozlišila.</value></data>
+  <data name="ShiftArgRead" xml:space="preserve"><value>Načíst {0}.</value></data>
+  <data name="ShiftArgReadModel" xml:space="preserve"><value>Načíst model fotoaparátu (zobrazí se v seznamu).</value></data>
+  <data name="ShiftReadTitle" xml:space="preserve"><value>Načtení dat (jen čtení)</value></data>
+  <data name="ShiftArgWrite" xml:space="preserve"><value>Nastavit {0} (nyní {1}).</value></data>
+  <data name="ShiftArgPhoto" xml:space="preserve"><value>Fotka upravená přímo v souboru.</value></data>
+  <data name="ShiftWriteTitle" xml:space="preserve"><value>Posun času u {0} souborů</value></data>
+  <data name="ShiftArgDuplicates" xml:space="preserve"><value>Vypsat stejnojmenné značky ze všech skupin (CreateDate z EXIF i z XMP).</value></data>
 </root>

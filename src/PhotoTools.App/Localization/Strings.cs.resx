@@ -221,4 +221,50 @@
   <data name="TzItemWillWrite" xml:space="preserve"><value>→ {0}</value></data>
   <data name="TzItemHasOffset" xml:space="preserve"><value>má {0}</value></data>
   <data name="TzItemSkipped" xml:space="preserve"><value>přeskočeno</value></data>
+  <data name="ToolTimeShift" xml:space="preserve"><value>Posun času</value></data>
+  <data name="ShiftLater" xml:space="preserve"><value>Později</value></data>
+  <data name="ShiftEarlier" xml:space="preserve"><value>Dříve</value></data>
+  <data name="ShiftReferenceHint" xml:space="preserve"><value>Vyberte jednu fotku, u které znáte správný čas, a klikněte na „Použít vybranou fotku“.</value></data>
+  <data name="ShiftReferenceInfo" xml:space="preserve"><value>Reference: {0}, uložený čas {1}</value></data>
+  <data name="ShiftReferenceNoDate" xml:space="preserve"><value>Reference: {0} nemá čas pořízení.</value></data>
+  <data name="ShiftErrorTime" xml:space="preserve"><value>Zadejte čas ve tvaru 2024-07-15 14:30:00.</value></data>
+  <data name="ShiftScopeSelection" xml:space="preserve"><value>Posunout: {0} vybraných fotek.</value></data>
+  <data name="ShiftScopeFolder" xml:space="preserve"><value>Posunout: všech {0} fotek ve složce (pro méně fotek je vyberte).</value></data>
+  <data name="ShiftApplyButton" xml:space="preserve"><value>Použít na {0} souborů</value></data>
+  <data name="ShiftConfirm" xml:space="preserve"><value>Posunout čas pořízení u {0} souborů o {1} (DateTimeOriginal, CreateDate, ModifyDate; RAW v jejich XMP sidecaru)?</value></data>
+  <data name="ShiftSummaryWrite" xml:space="preserve"><value>Bude posunuto: {0}</value></data>
+  <data name="ShiftLogReference" xml:space="preserve"><value>Referenční fotka {0}: uložený čas {1}</value></data>
+  <data name="ShiftLogApplying" xml:space="preserve"><value>Posouvám {0} souborů o {1}…</value></data>
+  <data name="ShiftLogRead" xml:space="preserve"><value>Načtena data {0} souborů; {1} bez času pořízení.</value></data>
+  <data name="ShiftVerifyAllOk" xml:space="preserve"><value>Ověřeno: všech {0} zapsaných souborů má nový čas pořízení.</value></data>
+  <data name="ShiftVerifyPartial" xml:space="preserve"><value>Ověření: {0} z {1} souborů má nový čas pořízení; {2} ne (viz log).</value></data>
+  <data name="ShiftReadNoteNoFiles" xml:space="preserve"><value>fotky ze složky nebo výběru (klikněte na Načíst data)</value></data>
+  <data name="ShiftReadNoteFiles" xml:space="preserve"><value>{0} souborů</value></data>
+  <data name="ShiftItemWillWrite" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="ShiftTargetSidecar" xml:space="preserve"><value>XMP sidecar</value></data>
+  <data name="ShiftTargetNewSidecar" xml:space="preserve"><value>nový XMP sidecar</value></data>
+  <data name="ShiftTargetFile" xml:space="preserve"><value>v souboru</value></data>
+  <data name="ShiftStatusWillWrite" xml:space="preserve"><value>bude posunuto</value></data>
+  <data name="ShiftStatusNoShift" xml:space="preserve"><value>posun je nulový</value></data>
+  <data name="ShiftStatusNoDate" xml:space="preserve"><value>bez času pořízení</value></data>
+  <data name="ShiftStatusError" xml:space="preserve"><value>chyba čtení: {0}</value></data>
+  <data name="ShiftModeFixed" xml:space="preserve"><value>O pevnou hodnotu</value></data>
+  <data name="ShiftModeReference" xml:space="preserve"><value>Podle referenční fotky</value></data>
+  <data name="ShiftLabelDays" xml:space="preserve"><value>Dny</value></data>
+  <data name="ShiftLabelHours" xml:space="preserve"><value>Hodiny</value></data>
+  <data name="ShiftLabelMinutes" xml:space="preserve"><value>Minuty</value></data>
+  <data name="ShiftLabelSeconds" xml:space="preserve"><value>Sekundy</value></data>
+  <data name="ShiftButtonUseSelected" xml:space="preserve"><value>Použít vybranou fotku</value></data>
+  <data name="ShiftLabelCorrectTime" xml:space="preserve"><value>Správný čas referenční fotky</value></data>
+  <data name="ShiftLabelShift" xml:space="preserve"><value>Posun:</value></data>
+  <data name="ShiftButtonRead" xml:space="preserve"><value>Načíst data</value></data>
+  <data name="ShiftHeaderHow" xml:space="preserve"><value>Posun</value></data>
+  <data name="ShiftHeaderRead" xml:space="preserve"><value>Načítací příkaz (jen čtení)</value></data>
+  <data name="ShiftHeaderWrite" xml:space="preserve"><value>Zapisovací příkaz (blok pro každý soubor)</value></data>
+  <data name="ShiftColumnCamera" xml:space="preserve"><value>Fotoaparát</value></data>
+  <data name="ShiftColumnCurrent" xml:space="preserve"><value>Současný čas</value></data>
+  <data name="ShiftColumnNew" xml:space="preserve"><value>Nový čas</value></data>
+  <data name="ShiftColumnTarget" xml:space="preserve"><value>Zapisuje se do</value></data>
+  <data name="ShiftNothingToWrite" xml:space="preserve"><value>Zatím není co zapsat – načtěte data a nastavte posun.</value></data>
+  <data name="ShiftIntro" xml:space="preserve"><value>Posune DateTimeOriginal, CreateDate a ModifyDate (EXIF, a XMP pokud je). RAW soubory se nemění: data jdou do XMP sidecaru. Časová pásma zůstávají beze změny.</value></data>
 </root>

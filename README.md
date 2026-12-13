@@ -61,7 +61,7 @@ the offset appended (`2026:07:15 12:00:00+05:30`), which is how Lightroom stores
 
 ## Window layout (shell)
 
-PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, more follow).
+PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, more follow).
 
 - **Folder tree** (left): favorites (★) on top, then Pictures, Videos, OneDrive, Desktop, the home folder and the
   drives, like the file manager. **★** pins the current folder to the favorites (click again to unpin), **⟳** (F5)
@@ -104,9 +104,30 @@ What is written where:
 | MP4, MOV, M4V, 3GP | into the file | `XMP-exif:GPSLatitude/Longitude`, `Keys:GPSCoordinates`, `UserData:GPSCoordinates` |
 | MTS, M2TS, AVI | not writable by ExifTool; listed but skipped | – |
 
-A new sidecar is created with `-o %d%f.xmp`, which copies the raw file's metadata into it (like Lightroom's own
-sidecars) and never overwrites an existing file; an existing sidecar is edited in place. `-P` and the backup setting
+A new sidecar is created with `-o %d%f.xmp -tagsFromFile @ -all`, which copies the raw file's metadata into it (like
+Lightroom's own sidecars, and so that a camera GPS position in the raw file cannot override the new one) and never
+overwrites an existing file; an existing sidecar is edited in place. `-P` and the backup setting
 apply as in the time zone tool. Map tiles are cached in `TileCache` next to the settings file.
+
+## Time shift tool
+
+Fixes a camera clock that was wrong (wrong time set, or not switched to summer time), like Lightroom Classic's
+*Edit Capture Time*. It works on the photos selected in the filmstrip, otherwise on all photos of the folder.
+
+- **By a fixed amount:** later or earlier by days, hours, minutes and seconds.
+- **By a reference photo:** select one photo whose correct time you know, click *Use selected photo*, type its
+  correct time (`2024-07-15 14:30:00`, `2024-07-15 14:30` or `15.7.2024 14:30`); the difference is the shift.
+  Then select the photos to shift (or none for the whole folder).
+- **Read dates** shows the current and the new time of every file; the filmstrip marks the files that change with ⏱.
+  **Apply** (or Ctrl+S) asks for confirmation, writes, re-reads and verifies. The shift then goes back to zero, so the
+  same photos cannot be shifted twice by accident.
+
+Every date that is present moves by the same amount: `DateTimeOriginal`, `CreateDate` and `ModifyDate` in EXIF, and
+the XMP dates (`XMP-exif:DateTimeOriginal`, `XMP-xmp:CreateDate`/`ModifyDate`, `XMP-photoshop:DateCreated`) keeping
+their zone suffix. Raw files are not modified: their dates go to the XMP sidecar (created with
+`-o NAME.xmp -tagsFromFile @ -all` when missing), where Lightroom reads them. One ExifTool call with an `-execute`
+block per file writes the absolute new values, so the preview shows exactly what is written. Time zone offsets are
+not changed, so a shift across a summer/winter time change keeps the old offset. Videos are not shifted.
 
 ## Requirements
 

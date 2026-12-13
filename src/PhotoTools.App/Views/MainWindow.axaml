@@ -147,6 +147,9 @@
           <DataTemplate DataType="vm:TimeZoneToolViewModel">
             <views:TimeZoneView />
           </DataTemplate>
+          <DataTemplate DataType="vm:TimeShiftToolViewModel">
+            <views:TimeShiftView />
+          </DataTemplate>
         </ContentControl.DataTemplates>
       </ContentControl>
 
