@@ -21,7 +21,7 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     private readonly Action _saveSettings;
     private readonly LogViewModel _log;
     private readonly ThumbnailLoader? _thumbnails;
-    private readonly TreeState _treeState = new(new Dictionary<string, string>(), []);
+    private readonly TreeState _treeState;
     private readonly bool _initialized;
     private IUiServices? _ui;
     private CancellationTokenSource? _thumbnailCts;
@@ -32,8 +32,17 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     /// <param name="saveSettings">Saves the settings.</param>
     /// <param name="log">The application log.</param>
     /// <param name="thumbnails">Null in tests that do not need thumbnails.</param>
-    public BrowserViewModel(AppSettings settings, Action saveSettings, LogViewModel log, ThumbnailLoader? thumbnails)
+    /// <param name="treeState">Folder zones shown next to the folder names; null: none.</param>
+    public BrowserViewModel(AppSettings settings, Action saveSettings, LogViewModel log, ThumbnailLoader? thumbnails, TreeState? treeState = null)
     {
+        _treeState = treeState ?? new TreeState(new Dictionary<string, string>(), []);
+        _treeState.Changed += (_, _) =>
+        {
+            foreach (var root in Roots)
+            {
+                root.RefreshZone();
+            }
+        };
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(saveSettings);
         ArgumentNullException.ThrowIfNull(log);

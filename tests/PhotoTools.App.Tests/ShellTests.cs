@@ -117,7 +117,7 @@ public sealed class ShellTests : IDisposable
     }
 
     [Fact]
-    public Task Tool_switch_is_saved_and_the_time_zone_tool_hides_the_browser()
+    public Task Tool_switch_shows_the_tool_and_is_saved()
     {
         return Ui.RunAsync(() =>
         {
@@ -135,8 +135,9 @@ public sealed class ShellTests : IDisposable
                 vm.SelectedTool = vm.Tools.Single(t => t.Tool == vm.TimeZone);
                 Dispatcher.UIThread.RunJobs();
 
-                Assert.False(tree.IsVisible);
+                Assert.True(tree.IsVisible);
                 Assert.Single(window.GetVisualDescendants().OfType<TimeZoneView>());
+                Assert.Empty(window.GetVisualDescendants().OfType<GpsView>());
                 Assert.Equal("timezone", settings.Store.Load().SelectedToolId);
                 Screenshots.Save(window, "time-zone-tool.png");
             }

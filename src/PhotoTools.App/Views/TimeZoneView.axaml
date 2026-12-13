@@ -6,8 +6,8 @@
              x:Class="PhotoTools.App.Views.TimeZoneView"
              x:DataType="vm:TimeZoneToolViewModel">
 
-  <!-- Time zone tool. It still has its own root folder and checked-folder tree; the next phase moves it onto the shell's
-       folder tree and filmstrip. Backups, -P, OneDrive and the ExifTool path are in the settings window. -->
+  <!-- Time zone tool on the shell's browser: the zone of the current folder (shown in the tree), what to scan, the plan
+       and the exact commands. Backups, -P, OneDrive and the ExifTool path are in the settings window. -->
   <UserControl.Resources>
     <DataTemplate x:Key="OptionTemplate" DataType="l:LocalizedOption">
       <TextBlock Text="{Binding Label}" />
@@ -59,55 +59,10 @@
     </Style>
   </UserControl.Styles>
 
-<Grid RowDefinitions="Auto,*">
-
-<!-- Top: root folder, extensions, default zone (ExifTool path is in the settings window) -->
-<Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,0,0,8">
-  <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{l:Tr LabelRootFolder}" />
-  <TextBox Grid.Row="1" Grid.Column="1" Margin="0,4" Text="{Binding RootFolder, UpdateSourceTrigger=LostFocus}" PlaceholderText="{l:Tr PlaceholderRootFolder}" />
-  <Button Grid.Row="1" Grid.Column="2" Margin="6,0" Content="{l:Tr ButtonBrowse}" Command="{Binding BrowseRootCommand}" />
-
-  <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="6">
-    <TextBlock Classes="label" Text="{l:Tr LabelExtensions}" />
-    <TextBox Width="220" Text="{Binding Extensions, UpdateSourceTrigger=LostFocus}" ToolTip.Tip="{l:Tr TipExtensions}" />
-    <TextBlock Classes="label" Margin="18,0,6,0" Text="{l:Tr LabelDefaultZone}" />
-    <AutoCompleteBox Width="260" ItemsSource="{x:Static vm:TimeZoneToolViewModel.AllZones}" Text="{Binding DefaultZoneId, Mode=TwoWay}"
-                     FilterMode="ContainsOrdinal" MinimumPrefixLength="1" MaxDropDownHeight="300" />
-    <TextBlock Classes="label" Foreground="OrangeRed" Text="{Binding DefaultZoneError}" />
-  </StackPanel>
-</Grid>
-
-<!-- Middle: tree | tabs | right panel -->
-<Grid Grid.Row="1" ColumnDefinitions="280,4,*,4,320">
-
-  <!-- Left: folder tree -->
-  <Border Grid.Column="0" BorderBrush="Gray" BorderThickness="1" CornerRadius="4">
-    <DockPanel>
-      <TextBlock DockPanel.Dock="Top" Classes="header" Margin="8,6" Text="{l:Tr HeaderFolders}" />
-      <TreeView ItemsSource="{Binding RootNodes}" SelectedItem="{Binding SelectedFolder}" SelectionMode="Single">
-        <TreeView.Styles>
-          <Style Selector="TreeViewItem" x:DataType="vm:FolderNodeViewModel">
-            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-          </Style>
-        </TreeView.Styles>
-        <TreeView.ItemTemplate>
-          <TreeDataTemplate DataType="vm:FolderNodeViewModel" ItemsSource="{Binding Children}">
-            <StackPanel Orientation="Horizontal" Spacing="4">
-              <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsCheckEnabled}" IsVisible="{Binding !IsPlaceholder}"
-                        MinWidth="0" Padding="0" VerticalAlignment="Center" />
-              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-              <TextBlock Text="{Binding ZoneLabel}" Foreground="DodgerBlue" VerticalAlignment="Center" />
-            </StackPanel>
-          </TreeDataTemplate>
-        </TreeView.ItemTemplate>
-      </TreeView>
-    </DockPanel>
-  </Border>
-
-  <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+<Grid ColumnDefinitions="*,4,320">
 
   <!-- Center: tabs -->
-  <TabControl Grid.Column="2">
+  <TabControl Grid.Column="0">
     <TabItem Header="{l:Tr TabFiles}">
       <DockPanel>
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,6">
@@ -149,18 +104,24 @@
     </TabItem>
   </TabControl>
 
-  <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
+  <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
 
-  <!-- Right: zone picker, options, actions, summary -->
-  <ScrollViewer Grid.Column="4">
+  <!-- Right: zone of the current folder, default zone, options, actions, summary -->
+  <ScrollViewer Grid.Column="2">
     <StackPanel Margin="8,0,4,0" Spacing="4">
       <TextBlock Classes="header" Text="{l:Tr HeaderSelectedFolder}" Margin="0,0,0,4" />
-      <TextBlock Text="{Binding SelectedFolderInfo}" TextWrapping="Wrap" Height="72" TextTrimming="CharacterEllipsis" />
-      <StackPanel IsEnabled="{Binding HasSelectedFolder}" Spacing="4">
+      <TextBlock Text="{Binding SelectedFolderInfo}" TextWrapping="Wrap" MaxHeight="72" TextTrimming="CharacterEllipsis" />
+      <StackPanel IsEnabled="{Binding HasFolder}" Spacing="4">
         <TextBox PlaceholderText="{l:Tr PlaceholderZoneSearch}" Text="{Binding ZoneFilter}" />
         <ListBox Classes="compact" Height="130" ItemsSource="{Binding FilteredZones}" SelectedItem="{Binding SelectedZone}" />
         <Button Content="{l:Tr ButtonResetZone}" Command="{Binding ResetZoneCommand}" />
       </StackPanel>
+      <DockPanel Margin="0,6,0,0">
+        <TextBlock DockPanel.Dock="Left" Classes="label" Text="{l:Tr LabelDefaultZone}" />
+        <AutoCompleteBox ItemsSource="{x:Static vm:TimeZoneToolViewModel.AllZones}" Text="{Binding DefaultZoneId, Mode=TwoWay}"
+                         FilterMode="ContainsOrdinal" MinimumPrefixLength="1" MaxDropDownHeight="300" />
+      </DockPanel>
+      <TextBlock Foreground="OrangeRed" Text="{Binding DefaultZoneError}" IsVisible="{Binding DefaultZoneError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
 
       <TextBlock Classes="header" Text="{l:Tr HeaderOptions}" />
       <!-- Label above the combo: the Czech label is too long to share a line in the 320 px panel. -->
@@ -169,6 +130,8 @@
                 ItemTemplate="{StaticResource OptionTemplate}" />
 
       <TextBlock Classes="header" Text="{l:Tr HeaderActions}" />
+      <TextBlock Text="{Binding ScopeText}" TextWrapping="Wrap" />
+      <CheckBox Content="{l:Tr TzCheckSubfolders}" IsChecked="{Binding IncludeSubfolders}" ToolTip.Tip="{l:Tr TzTipSubfolders}" />
       <Button Content="{l:Tr ButtonScan}" Command="{Binding ScanCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
       <Button Content="{Binding ApplyButtonText}" Command="{Binding RequestApplyCommand}" HorizontalAlignment="Stretch"
               HorizontalContentAlignment="Center" Classes="accent" />
@@ -192,8 +155,6 @@
       <TextBlock Text="{Binding SummaryText}" />
     </StackPanel>
   </ScrollViewer>
-</Grid>
-
 </Grid>
 
 </UserControl>

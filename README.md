@@ -11,14 +11,26 @@ writes the offset that was in force when each photo was taken, based on a time z
 
 ## What it does
 
-1. Pick a root folder (Browse or drag & drop onto the window). The folder tree on the left loads lazily.
-2. Check the folders to process. A checked folder includes all its subfolders; their checkboxes then show as checked
-   and disabled.
-3. Click a folder name and pick its IANA time zone from the searchable list (e.g. `Asia/Kolkata`), or
-   "Reset to inherited". Folders with an explicit zone show it next to their name.
-4. **Scan checked folders** reads capture dates and existing offsets (read-only) and shows a plan in the *Files* tab.
-5. Review the exact commands in the *ExifTool command* tab, then **Apply to N files in M commands** and confirm.
+1. Switch to the **Time zone** tool and open a folder in the shared folder tree on the left.
+2. Pick the folder's IANA time zone on the right (searchable, e.g. `Asia/Kolkata`), or "Reset to inherited".
+   Folders with an explicit zone show it in blue next to their name in the tree.
+3. Choose what to scan: the photos selected in the filmstrip, otherwise all photos of the folder; with
+   *Include subfolders* the whole subtree is scanned (videos are never touched by this tool).
+4. **Scan** reads capture dates and existing offsets (read-only) and shows a plan in the *Files* tab; the filmstrip
+   marks the files that will get an offset with 🕓.
+5. Review the exact commands in the *ExifTool command* tab, then **Apply** (or Ctrl+S) and confirm.
 6. After writing, the tool re-scans automatically and verifies that every written file now has the expected offsets.
+
+### Raw files: XMP sidecars
+
+Raw files (ORF, CR2, NEF, ARW, …) are never modified. Like Lightroom Classic, PhotoTools writes the time zone into the
+XMP sidecar `NAME.xmp` next to the raw file instead: `XMP-exif:DateTimeOriginal` and `XMP-photoshop:DateCreated` with
+the offset appended (`2026:07:15 12:00:00+05:30`), which is how Lightroom stores the zone of a raw photo.
+
+- An existing sidecar is edited in place (its other content, such as titles or keywords, is kept).
+- A missing sidecar is created with `-o NAME.xmp -tagsFromFile @ -all`, so it starts with the raw file's metadata
+  (like Lightroom's own sidecars) and the zone-carrying dates override the copied ones.
+- A raw file counts as "already has an offset" when its sidecar's `DateTimeOriginal` already carries a zone.
 
 ### Rules (strict, no guessing)
 
@@ -35,7 +47,6 @@ writes the offset that was in force when each photo was taken, based on a time z
     `Skip` (default), `Earlier` (first occurrence, e.g. `+02:00`) or `Later` (second occurrence, e.g. `+01:00`);
   - ExifTool reports an error for the file;
   - Windows only: the file is a OneDrive **online-only** placeholder (see below).
-- Extensions are configurable (default `orf,jpg,jpeg,dng`, case-insensitive).
 
 ### Guarantees
 
@@ -70,8 +81,7 @@ PhotoTools is one window with several tools, switched at the top (**GPS**, **Tim
 - **Ctrl+S** saves the active tool's unsaved changes (after a confirmation). Closing the window with unsaved changes
   asks first.
 
-The time zone tool still has its own root folder and checked-folder tree; the next version moves it onto the shared
-folder tree and filmstrip.
+Each tool works on the folder open in the tree and on the filmstrip selection.
 
 ## GPS tool
 
@@ -148,6 +158,10 @@ are shown as read errors.
 | *file paths* | All files of this offset group. |
 
 Offsets are formatted as EXIF expects: `+02:00`, `-04:00`, `+05:30`.
+
+Raw files get one more command, one block per file separated by `-execute`: `-o NAME.xmp -tagsFromFile @ -all`
+for a new sidecar (or the existing sidecar path), then `-XMP-exif:DateTimeOriginal=…` and
+`-XMP-photoshop:DateCreated=…` with the offset appended.
 
 ## Notes
 

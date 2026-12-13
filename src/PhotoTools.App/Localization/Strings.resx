@@ -45,8 +45,8 @@
   <data name="PreviewMoreFiles" xml:space="preserve"><value>… and {0} more</value></data>
   <data name="ScanNoteNoFiles" xml:space="preserve"><value>files from the checked folders (run a scan)</value></data>
   <data name="ScanNoteFiles" xml:space="preserve"><value>{0} file(s) in {1} call(s) of up to {2}</value></data>
-  <data name="HeaderSelectedFolder" xml:space="preserve"><value>Selected folder</value></data>
-  <data name="SelectedFolderHint" xml:space="preserve"><value>Click a folder name to set its time zone.</value></data>
+  <data name="HeaderSelectedFolder" xml:space="preserve"><value>Folder and its time zone</value></data>
+  <data name="SelectedFolderHint" xml:space="preserve"><value>Pick a folder on the left to set its time zone.</value></data>
   <data name="EffectiveZone" xml:space="preserve"><value>Effective zone: {0} ({1})</value></data>
   <data name="ZoneSourceDefault" xml:space="preserve"><value>default zone</value></data>
   <data name="ZoneSourceThisFolder" xml:space="preserve"><value>set on this folder</value></data>
@@ -74,7 +74,7 @@
   <data name="ThemeDark" xml:space="preserve"><value>Dark</value></data>
   <data name="ThemeLightroom" xml:space="preserve"><value>Lightroom (muted grey)</value></data>
   <data name="HeaderActions" xml:space="preserve"><value>Actions</value></data>
-  <data name="ButtonScan" xml:space="preserve"><value>Scan checked folders</value></data>
+  <data name="ButtonScan" xml:space="preserve"><value>Scan</value></data>
   <data name="ApplyButton" xml:space="preserve"><value>Apply to {0} files in {1} commands</value></data>
   <data name="ConfirmWrite" xml:space="preserve"><value>Write OffsetTimeOriginal/OffsetTime/OffsetTimeDigitized to {0} files with {1} exiftool call(s)?</value></data>
   <data name="ConfirmBackupsKept" xml:space="preserve"><value>Backups (*_original) will be kept.</value></data>
@@ -210,4 +210,15 @@
   <data name="ToolGps" xml:space="preserve"><value>GPS</value></data>
   <data name="ToolTimeZone" xml:space="preserve"><value>Time zone</value></data>
   <data name="StatusExifTool" xml:space="preserve"><value>ExifTool: {0}</value></data>
+  <data name="TzScopeNoFolder" xml:space="preserve"><value>Pick a folder on the left.</value></data>
+  <data name="TzScopeTree" xml:space="preserve"><value>Scan: this folder and all its subfolders (photos).</value></data>
+  <data name="TzScopeSelection" xml:space="preserve"><value>Scan: {0} selected item(s).</value></data>
+  <data name="TzScopeFolder" xml:space="preserve"><value>Scan: all {0} photo item(s) in this folder (select items to scan fewer).</value></data>
+  <data name="TzCheckSubfolders" xml:space="preserve"><value>Include subfolders</value></data>
+  <data name="TzTipSubfolders" xml:space="preserve"><value>Scan every photo below this folder, not just the filmstrip. Subfolders inherit this folder's zone unless they have their own.</value></data>
+  <data name="TzConfirmSidecars" xml:space="preserve"><value>{0} raw file(s) get the time zone in their XMP sidecar; the raw files are not modified.</value></data>
+  <data name="TzLogNothingToScan" xml:space="preserve"><value>Nothing to scan: no photos in the folder or selection.</value></data>
+  <data name="TzItemWillWrite" xml:space="preserve"><value>→ {0}</value></data>
+  <data name="TzItemHasOffset" xml:space="preserve"><value>has {0}</value></data>
+  <data name="TzItemSkipped" xml:space="preserve"><value>skipped</value></data>
 </root>

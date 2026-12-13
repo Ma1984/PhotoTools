@@ -109,9 +109,9 @@ public sealed class AppearanceTests : IAsyncDisposable
 
             Assert.Contains(toolSwitch.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Časové pásmo");
             var scanButton = window.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Command, vm.TimeZone.ScanCommand));
-            Assert.Equal("Skenovat zaškrtnuté složky", scanButton.Content);
+            Assert.Equal("Skenovat", scanButton.Content);
             Assert.Equal("Přeskočit", TimeZoneToolViewModel.AmbiguousPolicies[0].Label);
-            Assert.Equal("Klikněte na název složky a nastavte jí časové pásmo.", vm.TimeZone.SelectedFolderInfo);
+            Assert.Equal("Vyberte vlevo složku a nastavte jí časové pásmo.", vm.TimeZone.SelectedFolderInfo);
             Assert.Contains("Skenování (jen čtení)", vm.TimeZone.ScanPreview!.Title, StringComparison.Ordinal);
             window.Close();
         });

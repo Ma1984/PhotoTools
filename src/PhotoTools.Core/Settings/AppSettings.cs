@@ -19,10 +19,6 @@ public sealed class AppSettings
 
     public string ExifToolPath { get; set; } = OperatingSystem.IsWindows() ? "exiftool.exe" : "exiftool";
 
-    public string RootFolder { get; set; } = string.Empty;
-
-    public string Extensions { get; set; } = ExtensionFilter.DefaultExtensions;
-
     public string DefaultZoneId { get; set; } = DefaultZone;
 
     public AmbiguousTimePolicy AmbiguousPolicy { get; set; } = AmbiguousTimePolicy.Skip;
@@ -38,9 +34,6 @@ public sealed class AppSettings
 
     /// <summary>Explicit zones keyed by absolute folder path.</summary>
     public Dictionary<string, string> FolderZones { get; set; } = new(PathUtil.Comparer);
-
-    /// <summary>Checked folders (absolute paths) of the last session.</summary>
-    public List<string> CheckedFolders { get; set; } = [];
 
     // ---- Shell ------------------------------------------------------------------------------------
 
@@ -64,6 +57,9 @@ public sealed class AppSettings
 
     /// <summary>Video extensions, comma separated.</summary>
     public string VideoExtensions { get; set; } = MediaTypes.DefaultVideoExtensions;
+
+    /// <summary>Time zone tool: scan the folder with its subfolders instead of the filmstrip items.</summary>
+    public bool TimeZoneIncludeSubfolders { get; set; }
 
     // ---- GPS tool ---------------------------------------------------------------------------------
 

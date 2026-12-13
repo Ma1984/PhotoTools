@@ -10,6 +10,10 @@ namespace PhotoTools.Core.Model;
 /// <param name="OffsetTime">Raw OffsetTime value, or null when the tag is absent.</param>
 /// <param name="OffsetTimeDigitized">Raw OffsetTimeDigitized value, or null when the tag is absent.</param>
 /// <param name="Error">ExifTool's error message for this file, if any.</param>
+/// <param name="DateZone">
+/// A zone suffix on DateTimeOriginal ("+02:00" or "Z"). EXIF dates never have one; XMP dates (sidecars) do once a time
+/// zone was set, so a raw file whose sidecar has it counts as having an offset.
+/// </param>
 public sealed record ScanRecord(
     string SourceFile,
     LocalDateTime? DateTimeOriginal,
@@ -17,14 +21,31 @@ public sealed record ScanRecord(
     string? OffsetTimeOriginal,
     string? OffsetTime,
     string? OffsetTimeDigitized,
-    string? Error = null)
+    string? Error = null,
+    string? DateZone = null)
 {
     /// <summary>Capture time: DateTimeOriginal, falling back to CreateDate.</summary>
     public LocalDateTime? CaptureTime => DateTimeOriginal ?? CreateDate;
 
     /// <summary>True when ANY of the three offset tags is present (whatever its value).</summary>
-    public bool HasAnyOffset => OffsetTimeOriginal is not null || OffsetTime is not null || OffsetTimeDigitized is not null;
+    public bool HasAnyOffset => OffsetTimeOriginal is not null || OffsetTime is not null || OffsetTimeDigitized is not null || DateZone is not null;
 
     /// <summary>The first present offset value, for display.</summary>
-    public string? ExistingOffset => OffsetTimeOriginal ?? OffsetTime ?? OffsetTimeDigitized;
+    public string? ExistingOffset => OffsetTimeOriginal ?? OffsetTime ?? OffsetTimeDigitized ?? DateZone;
+
+    /// <summary>
+    /// A raw file's record combined with its XMP sidecar's (Lightroom reads the sidecar first): the sidecar's capture time
+    /// and zone win, the raw file's EXIF offsets still count.
+    /// </summary>
+    public static ScanRecord MergeSidecar(ScanRecord raw, ScanRecord sidecar)
+    {
+        ArgumentNullException.ThrowIfNull(raw);
+        ArgumentNullException.ThrowIfNull(sidecar);
+        return raw with
+        {
+            DateTimeOriginal = sidecar.DateTimeOriginal ?? raw.DateTimeOriginal,
+            CreateDate = sidecar.CreateDate ?? raw.CreateDate,
+            DateZone = sidecar.DateZone ?? raw.DateZone,
+        };
+    }
 }

@@ -47,7 +47,8 @@ public static class ScanJsonParser
                 GetString(element, "OffsetTimeOriginal"),
                 GetString(element, "OffsetTime"),
                 GetString(element, "OffsetTimeDigitized"),
-                GetString(element, "Error")));
+                GetString(element, "Error"),
+                ParseZoneSuffix(GetString(element, "DateTimeOriginal"))));
         }
 
         return records;
@@ -72,6 +73,26 @@ public static class ScanJsonParser
 
         var result = ExifDatePattern.Parse(head);
         return result.Success ? result.Value : null;
+    }
+
+    /// <summary>The zone at the end of an XMP date ("2024:07:15 12:00:00.12+02:00" → "+02:00", "…Z" → "Z"), else null.</summary>
+    public static string? ParseZoneSuffix(string? value)
+    {
+        if (value is null || value.Length <= 19)
+        {
+            return null;
+        }
+
+        var tail = value[19..];
+        if (tail.EndsWith('Z'))
+        {
+            return "Z";
+        }
+
+        return tail.Length >= 6 && tail[^6] is '+' or '-' && tail[^3] == ':' && char.IsAsciiDigit(tail[^5]) && char.IsAsciiDigit(tail[^4])
+            && char.IsAsciiDigit(tail[^2]) && char.IsAsciiDigit(tail[^1])
+            ? tail[^6..]
+            : null;
     }
 
     /// <summary>Returns the property as a string; numbers are rendered invariantly; null/absent gives null.</summary>
