@@ -137,7 +137,7 @@
               <DataGrid.Columns>
                 <DataGridTextColumn Header="{l:Tr ColumnFile}" Binding="{Binding File}" x:DataType="vm:FileRowViewModel" Width="*" MinWidth="120" />
                 <DataGridTextColumn Header="{l:Tr ColumnTaken}" Binding="{Binding Taken}" x:DataType="vm:FileRowViewModel" Width="135" />
-                <DataGridTextColumn Header="{l:Tr ColumnExisting}" Binding="{Binding ExistingOffset}" x:DataType="vm:FileRowViewModel" Width="90" />
+                <DataGridTextColumn Header="{l:Tr ColumnExisting}" Binding="{Binding ExistingOffset}" x:DataType="vm:FileRowViewModel" Width="100" />
                 <DataGridTextColumn Header="{l:Tr ColumnZone}" Binding="{Binding Zone}" x:DataType="vm:FileRowViewModel" Width="170" />
                 <DataGridTextColumn Header="{l:Tr ColumnNew}" Binding="{Binding NewOffset}" x:DataType="vm:FileRowViewModel" Width="72" />
                 <DataGridTextColumn Header="{l:Tr ColumnStatus}" Binding="{Binding Status}" x:DataType="vm:FileRowViewModel" Width="180" />
