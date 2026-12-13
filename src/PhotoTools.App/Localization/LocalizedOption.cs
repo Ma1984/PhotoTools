@@ -20,6 +20,11 @@ public abstract class LocalizedOption : INotifyPropertyChanged
 
     public string Label => Loc.Instance[LabelKey];
 
+    protected void RaisePropertyChanged(string name)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+
     public override string ToString()
     {
         return Label;

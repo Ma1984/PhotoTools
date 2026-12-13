@@ -405,4 +405,19 @@
   <data name="DupButtonCheckCopies" xml:space="preserve"><value>Check copies</value></data>
   <data name="DupButtonDelete" xml:space="preserve"><value>Move checked to recycle bin…</value></data>
   <data name="DupColumnModified" xml:space="preserve"><value>Modified</value></data>
+  <data name="TipToolUnsaved" xml:space="preserve"><value>Unsaved changes in this tool</value></data>
+  <data name="ClipSelectOne" xml:space="preserve"><value>Select exactly one item to copy its location and metadata (Ctrl+Shift+C).</value></data>
+  <data name="ClipCopied" xml:space="preserve"><value>Copied: {0}. Select items and press Ctrl+Shift+V to paste.</value></data>
+  <data name="ClipEmpty" xml:space="preserve"><value>Nothing copied yet: select one item and press Ctrl+Shift+C.</value></data>
+  <data name="ClipSelectTargets" xml:space="preserve"><value>Select the items to paste into.</value></data>
+  <data name="ClipPasteTarget" xml:space="preserve"><value>Paste into {0} item(s) from {1}:</value></data>
+  <data name="ClipNothingChanged" xml:space="preserve"><value>Nothing changed: the selected items already have these values.</value></data>
+  <data name="ClipPasted" xml:space="preserve"><value>Pasted into {0} item(s). Unsaved in: {1}. Save there with Ctrl+S.</value></data>
+  <data name="ClipKeywordCount" xml:space="preserve"><value>{0} keyword(s)</value></data>
+  <data name="ClipLocation" xml:space="preserve"><value>Location</value></data>
+  <data name="ClipRating" xml:space="preserve"><value>Rating</value></data>
+  <data name="ClipLabel" xml:space="preserve"><value>Color label</value></data>
+  <data name="ClipKeywords" xml:space="preserve"><value>Keywords (added)</value></data>
+  <data name="ClipPasteHint" xml:space="preserve"><value>Nothing is written yet: the values become unsaved changes in the GPS, Rating and Keywords tools. A checked empty rating or label clears it.</value></data>
+  <data name="ClipButtonPaste" xml:space="preserve"><value>Paste</value></data>
 </root>

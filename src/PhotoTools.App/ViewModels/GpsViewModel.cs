@@ -220,6 +220,23 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         return item.Paths.Select(_session.Effective).FirstOrDefault(p => p is not null);
     }
 
+    /// <summary>The position a file will have after Save.</summary>
+    public GeoPoint? EffectivePosition(string path)
+    {
+        return _session.Effective(path);
+    }
+
+    /// <summary>Reads the files that were not read yet (copy and paste work from any tool).</summary>
+    public async Task EnsureReadAsync(IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var missing = paths.Where(p => _session.Reading(p) is null).Distinct(PathUtil.Comparer).ToList();
+        if (missing.Count > 0)
+        {
+            _session.SetReadings(await new GpsService(new ExifToolRunner(_settings.ExifToolPath)).ReadAsync(missing));
+        }
+    }
+
     public bool IsItemPending(MediaItemViewModel item)
     {
         ArgumentNullException.ThrowIfNull(item);

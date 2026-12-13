@@ -83,6 +83,13 @@ PhotoTools is one window with several tools, switched at the top (**GPS**, **Tim
 
 Each tool works on the folder open in the tree and on the filmstrip selection.
 
+### Copy and paste location and metadata
+
+**Ctrl+Shift+C** copies the GPS position, rating, color label and keywords of the one selected item; **Ctrl+Shift+V**
+pastes them into the selection after asking which of them to use. Pasting writes nothing: the values become unsaved
+changes of the **GPS**, **Rating** and **Keywords** tools (their tabs show a dot), saved there with Ctrl+S and the
+usual confirmation. Keywords are added to the ones the files already have.
+
 ## GPS tool
 
 The **GPS** tool places photos and videos on a map.

@@ -405,4 +405,19 @@
   <data name="DupButtonCheckCopies" xml:space="preserve"><value>Zaškrtnout kopie</value></data>
   <data name="DupButtonDelete" xml:space="preserve"><value>Přesunout zaškrtnuté do koše…</value></data>
   <data name="DupColumnModified" xml:space="preserve"><value>Změněno</value></data>
+  <data name="TipToolUnsaved" xml:space="preserve"><value>Neuložené změny v tomto nástroji</value></data>
+  <data name="ClipSelectOne" xml:space="preserve"><value>Pro kopírování polohy a metadat (Ctrl+Shift+C) vyberte právě jednu položku.</value></data>
+  <data name="ClipCopied" xml:space="preserve"><value>Zkopírováno: {0}. Vyberte položky a vložte pomocí Ctrl+Shift+V.</value></data>
+  <data name="ClipEmpty" xml:space="preserve"><value>Zatím nic nezkopírováno: vyberte jednu položku a stiskněte Ctrl+Shift+C.</value></data>
+  <data name="ClipSelectTargets" xml:space="preserve"><value>Vyberte položky, do kterých se má vložit.</value></data>
+  <data name="ClipPasteTarget" xml:space="preserve"><value>Vložit do {0} položek z {1}:</value></data>
+  <data name="ClipNothingChanged" xml:space="preserve"><value>Nic se nezměnilo: vybrané položky už tyto hodnoty mají.</value></data>
+  <data name="ClipPasted" xml:space="preserve"><value>Vloženo do {0} položek. Neuloženo v: {1}. Uložte tam pomocí Ctrl+S.</value></data>
+  <data name="ClipKeywordCount" xml:space="preserve"><value>klíčová slova: {0}</value></data>
+  <data name="ClipLocation" xml:space="preserve"><value>Poloha</value></data>
+  <data name="ClipRating" xml:space="preserve"><value>Hodnocení</value></data>
+  <data name="ClipLabel" xml:space="preserve"><value>Barevný štítek</value></data>
+  <data name="ClipKeywords" xml:space="preserve"><value>Klíčová slova (přidat)</value></data>
+  <data name="ClipPasteHint" xml:space="preserve"><value>Zatím se nic nezapisuje: hodnoty se stanou neuloženými změnami v nástrojích GPS, Hodnocení a Klíčová slova. Prázdné hodnocení nebo štítek, pokud je zaškrtnete, je smaže.</value></data>
+  <data name="ClipButtonPaste" xml:space="preserve"><value>Vložit</value></data>
 </root>
