@@ -221,4 +221,50 @@
   <data name="TzItemWillWrite" xml:space="preserve"><value>→ {0}</value></data>
   <data name="TzItemHasOffset" xml:space="preserve"><value>has {0}</value></data>
   <data name="TzItemSkipped" xml:space="preserve"><value>skipped</value></data>
+  <data name="ToolTimeShift" xml:space="preserve"><value>Time shift</value></data>
+  <data name="ShiftLater" xml:space="preserve"><value>Later</value></data>
+  <data name="ShiftEarlier" xml:space="preserve"><value>Earlier</value></data>
+  <data name="ShiftReferenceHint" xml:space="preserve"><value>Select one photo whose correct time you know and click “Use selected photo”.</value></data>
+  <data name="ShiftReferenceInfo" xml:space="preserve"><value>Reference: {0}, stored time {1}</value></data>
+  <data name="ShiftReferenceNoDate" xml:space="preserve"><value>Reference: {0} has no capture time.</value></data>
+  <data name="ShiftErrorTime" xml:space="preserve"><value>Enter the time as 2024-07-15 14:30:00.</value></data>
+  <data name="ShiftScopeSelection" xml:space="preserve"><value>Shift: {0} selected photo item(s).</value></data>
+  <data name="ShiftScopeFolder" xml:space="preserve"><value>Shift: all {0} photo item(s) in this folder (select items to shift fewer).</value></data>
+  <data name="ShiftApplyButton" xml:space="preserve"><value>Apply to {0} file(s)</value></data>
+  <data name="ShiftConfirm" xml:space="preserve"><value>Shift the capture time of {0} file(s) by {1} (DateTimeOriginal, CreateDate, ModifyDate; raw files in their XMP sidecar)?</value></data>
+  <data name="ShiftSummaryWrite" xml:space="preserve"><value>Will be shifted: {0}</value></data>
+  <data name="ShiftLogReference" xml:space="preserve"><value>Reference photo {0}: stored time {1}</value></data>
+  <data name="ShiftLogApplying" xml:space="preserve"><value>Shifting {0} file(s) by {1}…</value></data>
+  <data name="ShiftLogRead" xml:space="preserve"><value>Read the dates of {0} file(s); {1} without a capture time.</value></data>
+  <data name="ShiftVerifyAllOk" xml:space="preserve"><value>Verified: all {0} written files now have the new capture time.</value></data>
+  <data name="ShiftVerifyPartial" xml:space="preserve"><value>Verification: {0} of {1} files have the new capture time; {2} do not (see log).</value></data>
+  <data name="ShiftReadNoteNoFiles" xml:space="preserve"><value>photos of the folder or selection (click Read dates)</value></data>
+  <data name="ShiftReadNoteFiles" xml:space="preserve"><value>{0} file(s)</value></data>
+  <data name="ShiftItemWillWrite" xml:space="preserve"><value>{0} → {1}</value></data>
+  <data name="ShiftTargetSidecar" xml:space="preserve"><value>XMP sidecar</value></data>
+  <data name="ShiftTargetNewSidecar" xml:space="preserve"><value>new XMP sidecar</value></data>
+  <data name="ShiftTargetFile" xml:space="preserve"><value>in the file</value></data>
+  <data name="ShiftStatusWillWrite" xml:space="preserve"><value>will be shifted</value></data>
+  <data name="ShiftStatusNoShift" xml:space="preserve"><value>shift is zero</value></data>
+  <data name="ShiftStatusNoDate" xml:space="preserve"><value>no capture time</value></data>
+  <data name="ShiftStatusError" xml:space="preserve"><value>read error: {0}</value></data>
+  <data name="ShiftModeFixed" xml:space="preserve"><value>By a fixed amount</value></data>
+  <data name="ShiftModeReference" xml:space="preserve"><value>By a reference photo</value></data>
+  <data name="ShiftLabelDays" xml:space="preserve"><value>Days</value></data>
+  <data name="ShiftLabelHours" xml:space="preserve"><value>Hours</value></data>
+  <data name="ShiftLabelMinutes" xml:space="preserve"><value>Minutes</value></data>
+  <data name="ShiftLabelSeconds" xml:space="preserve"><value>Seconds</value></data>
+  <data name="ShiftButtonUseSelected" xml:space="preserve"><value>Use selected photo</value></data>
+  <data name="ShiftLabelCorrectTime" xml:space="preserve"><value>Correct time of the reference photo</value></data>
+  <data name="ShiftLabelShift" xml:space="preserve"><value>Shift:</value></data>
+  <data name="ShiftButtonRead" xml:space="preserve"><value>Read dates</value></data>
+  <data name="ShiftHeaderHow" xml:space="preserve"><value>Shift</value></data>
+  <data name="ShiftHeaderRead" xml:space="preserve"><value>Read command (read-only)</value></data>
+  <data name="ShiftHeaderWrite" xml:space="preserve"><value>Write command (one block per file)</value></data>
+  <data name="ShiftColumnCamera" xml:space="preserve"><value>Camera</value></data>
+  <data name="ShiftColumnCurrent" xml:space="preserve"><value>Current time</value></data>
+  <data name="ShiftColumnNew" xml:space="preserve"><value>New time</value></data>
+  <data name="ShiftColumnTarget" xml:space="preserve"><value>Written to</value></data>
+  <data name="ShiftNothingToWrite" xml:space="preserve"><value>Nothing to write yet – read the dates and set a shift.</value></data>
+  <data name="ShiftIntro" xml:space="preserve"><value>Moves DateTimeOriginal, CreateDate and ModifyDate (EXIF, and XMP where present). Raw files are not modified: their dates go to the XMP sidecar. Time zone offsets are kept as they are.</value></data>
 </root>

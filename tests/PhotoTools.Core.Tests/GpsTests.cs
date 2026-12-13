@@ -201,7 +201,7 @@ public class GpsArgsTests
         var lines = GpsArgs.BuildWrite(GpsTarget.NewSidecar, Prague, [P("P1.ORF")], new WriteOptions(true, true)).ToArgFileLines();
 
         Assert.Equal(
-            ["-charset", "filename=utf8", "-o", "%d%f.xmp", "-XMP-exif:GPSLatitude=50.087465", "-XMP-exif:GPSLongitude=14.421253", P("P1.ORF")],
+            ["-charset", "filename=utf8", "-o", "%d%f.xmp", "-tagsFromFile", "@", "-all", "-XMP-exif:GPSLatitude=50.087465", "-XMP-exif:GPSLongitude=14.421253", P("P1.ORF")],
             lines);
     }
 

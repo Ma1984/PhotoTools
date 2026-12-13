@@ -53,6 +53,7 @@ public static class GpsArgs
             arguments.Add(new ExifToolArgument(
                 ["-o", "%d%f.xmp"],
                 CoreStrings.GpsArgNewSidecar));
+            arguments.Add(new ExifToolArgument(["-tagsFromFile", "@", "-all"], CoreStrings.ArgCopyRawMetadata));
         }
         else
         {
