@@ -359,4 +359,29 @@
   <data name="GpsButtonSelectWithout" xml:space="preserve"><value>Vybrat soubory bez GPS</value></data>
   <data name="GpsTipSelectWithout" xml:space="preserve"><value>Vybere všechny soubory ve složce, které ještě nemají polohu</value></data>
   <data name="GpsPinHint" xml:space="preserve"><value>Mapa ukazuje všechny soubory ve složce, které mají polohu. Kliknutím na špendlík vyberete jeho soubory.</value></data>
+  <data name="ToolRating" xml:space="preserve"><value>Hodnocení</value></data>
+  <data name="RatingPendingCount" xml:space="preserve"><value>Neuložené hodnocení nebo štítek: {0} soubor(ů)</value></data>
+  <data name="RatingNoPending" xml:space="preserve"><value>Žádné neuložené změny</value></data>
+  <data name="RatingConfirm" xml:space="preserve"><value>Zapsat hodnocení a štítek do {0} soubor(ů) v {1} volání ExifToolu?</value></data>
+  <data name="RatingLogSaving" xml:space="preserve"><value>Ukládám hodnocení a štítek: {0} soubor(ů), {1} volání</value></data>
+  <data name="RatingSelectFirst" xml:space="preserve"><value>Nejdřív vyberte fotky ve filmovém pásu.</value></data>
+  <data name="RatingChanged" xml:space="preserve"><value>Změněno souborů: {0}. Zapíše se až po Uložit.</value></data>
+  <data name="RatingSelectHint" xml:space="preserve"><value>Vyberte fotky ve filmovém pásu a klikněte na hvězdičky nebo barvu, případně stiskněte 0–5 a 6–9.</value></data>
+  <data name="RatingNotRead" xml:space="preserve"><value>Vybrané soubory ještě nejsou načtené (nebo chybí ExifTool).</value></data>
+  <data name="RatingSelectionInfo" xml:space="preserve"><value>Vybráno položek: {0}</value></data>
+  <data name="RatingMixed" xml:space="preserve"><value>různé</value></data>
+  <data name="RatingNone" xml:space="preserve"><value>žádné</value></data>
+  <data name="RatingFolderInfo" xml:space="preserve"><value>Souborů: {0}, s hodnocením: {1}, se štítkem: {2}</value></data>
+  <data name="RatingHeaderSelection" xml:space="preserve"><value>Výběr</value></data>
+  <data name="RatingHeaderStars" xml:space="preserve"><value>Hvězdičky</value></data>
+  <data name="RatingHeaderLabel" xml:space="preserve"><value>Barevný štítek</value></data>
+  <data name="RatingButtonNoStars" xml:space="preserve"><value>Bez hvězdiček</value></data>
+  <data name="RatingButtonNoLabel" xml:space="preserve"><value>Bez štítku</value></data>
+  <data name="RatingKeysHint" xml:space="preserve"><value>Klávesy jako v Lightroomu: 0–5 hvězdičky, 6 červená, 7 žlutá, 8 zelená, 9 modrá. Barva, kterou už mají všechny vybrané soubory, se odebere.</value></data>
+  <data name="RatingWhereHint" xml:space="preserve"><value>Zapisuje se do XMP (xmp:Rating, xmp:Label), které čte Lightroom; RAW soubory dostanou XMP sidecar. Štítky mají anglické názvy jako v Lightroomu (Red, Yellow …).</value></data>
+  <data name="LabelRed" xml:space="preserve"><value>Červená</value></data>
+  <data name="LabelYellow" xml:space="preserve"><value>Žlutá</value></data>
+  <data name="LabelGreen" xml:space="preserve"><value>Zelená</value></data>
+  <data name="LabelBlue" xml:space="preserve"><value>Modrá</value></data>
+  <data name="LabelPurple" xml:space="preserve"><value>Fialová</value></data>
 </root>

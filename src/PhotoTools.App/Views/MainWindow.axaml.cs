@@ -34,6 +34,7 @@ public sealed partial class MainWindow : Window, IUiServices
         InitializeComponent();
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+        AddHandler(KeyDownEvent, OnToolKeyDown, RoutingStrategies.Bubble);
         Filmstrip.AddHandler(PointerPressedEvent, OnFilmstripPointerPressed, RoutingStrategies.Tunnel);
         Filmstrip.AddHandler(PointerMovedEvent, OnFilmstripPointerMoved, RoutingStrategies.Tunnel);
         Filmstrip.AddHandler(PointerReleasedEvent, OnFilmstripPointerReleased, RoutingStrategies.Tunnel);
@@ -55,6 +56,27 @@ public sealed partial class MainWindow : Window, IUiServices
     }
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
+
+    /// <summary>Digits go to the active tool (rating: 0–5 stars, 6–9 labels), except while typing in a text box.</summary>
+    private void OnToolKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Handled || e.KeyModifiers != KeyModifiers.None || ViewModel is not { } vm
+            || e.Source is TextBox || TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is TextBox)
+        {
+            return;
+        }
+
+        var key = e.Key switch
+        {
+            >= Key.D0 and <= Key.D9 => (char)('0' + (e.Key - Key.D0)),
+            >= Key.NumPad0 and <= Key.NumPad9 => (char)('0' + (e.Key - Key.NumPad0)),
+            _ => '\0',
+        };
+        if (key != '\0' && vm.HandleToolKey(key))
+        {
+            e.Handled = true;
+        }
+    }
 
     private void OnSelectionRequested(object? sender, EventArgs e)
     {

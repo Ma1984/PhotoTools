@@ -51,6 +51,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Gps.SelectItemsRequested += (_, items) => Browser.RequestSelection(items);
         TimeShift = new TimeShiftToolViewModel(_settings, Log, () => Browser.CurrentFolder);
         Keywords = new KeywordsViewModel(_settings, SaveSettings, Log);
+        Rating = new RatingViewModel(_settings, Log);
         Backups = new BackupsViewModel(_settings, Log, () => Browser.CurrentFolder);
         Address = new AddressToolViewModel(_settings, SaveSettings, Log, new AddressCache(Path.Combine(Path.GetDirectoryName(store.FilePath)!, "AddressCache.json")));
         Tools =
@@ -59,6 +60,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             new ToolEntry(TimeZone),
             new ToolEntry(TimeShift),
             new ToolEntry(Keywords),
+            new ToolEntry(Rating),
             new ToolEntry(Address),
             new ToolEntry(Backups),
         ];
@@ -80,6 +82,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public TimeShiftToolViewModel TimeShift { get; }
 
     public KeywordsViewModel Keywords { get; }
+
+    public RatingViewModel Rating { get; }
 
     public AddressToolViewModel Address { get; }
 
@@ -111,7 +115,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         TimeZone.AttachUi(ui);
         TimeShift.AttachUi(ui);
         Keywords.AttachUi(ui);
+        Rating.AttachUi(ui);
         Address.AttachUi(ui);
+    }
+
+    /// <summary>A plain key press outside text boxes: the active tool may use it (rating digits).</summary>
+    public bool HandleToolKey(char key)
+    {
+        return SelectedTool?.Tool is IKeyTool tool && tool.HandleKey(key);
     }
 
     public void Dispose()

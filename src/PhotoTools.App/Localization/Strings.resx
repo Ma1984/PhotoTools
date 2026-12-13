@@ -359,4 +359,29 @@
   <data name="GpsButtonSelectWithout" xml:space="preserve"><value>Select files without GPS</value></data>
   <data name="GpsTipSelectWithout" xml:space="preserve"><value>Selects every file of the folder that has no position yet</value></data>
   <data name="GpsPinHint" xml:space="preserve"><value>The map shows every file of the folder that has a position. Click a pin to select its files.</value></data>
+  <data name="ToolRating" xml:space="preserve"><value>Rating</value></data>
+  <data name="RatingPendingCount" xml:space="preserve"><value>{0} file(s) with unsaved rating or label</value></data>
+  <data name="RatingNoPending" xml:space="preserve"><value>No unsaved changes</value></data>
+  <data name="RatingConfirm" xml:space="preserve"><value>Write rating and label to {0} file(s) in {1} ExifTool call(s)?</value></data>
+  <data name="RatingLogSaving" xml:space="preserve"><value>Saving rating and label: {0} file(s), {1} call(s)</value></data>
+  <data name="RatingSelectFirst" xml:space="preserve"><value>Select photos in the filmstrip first.</value></data>
+  <data name="RatingChanged" xml:space="preserve"><value>Changed {0} file(s). Not written until you press Save.</value></data>
+  <data name="RatingSelectHint" xml:space="preserve"><value>Select photos in the filmstrip, then click the stars or a color, or press 0–5 and 6–9.</value></data>
+  <data name="RatingNotRead" xml:space="preserve"><value>The selected files were not read yet (or ExifTool is missing).</value></data>
+  <data name="RatingSelectionInfo" xml:space="preserve"><value>{0} item(s) selected</value></data>
+  <data name="RatingMixed" xml:space="preserve"><value>differs</value></data>
+  <data name="RatingNone" xml:space="preserve"><value>none</value></data>
+  <data name="RatingFolderInfo" xml:space="preserve"><value>{0} file(s), {1} rated, {2} with a color label</value></data>
+  <data name="RatingHeaderSelection" xml:space="preserve"><value>Selection</value></data>
+  <data name="RatingHeaderStars" xml:space="preserve"><value>Stars</value></data>
+  <data name="RatingHeaderLabel" xml:space="preserve"><value>Color label</value></data>
+  <data name="RatingButtonNoStars" xml:space="preserve"><value>No stars</value></data>
+  <data name="RatingButtonNoLabel" xml:space="preserve"><value>No label</value></data>
+  <data name="RatingKeysHint" xml:space="preserve"><value>Keys as in Lightroom: 0–5 stars, 6 red, 7 yellow, 8 green, 9 blue. A color that all selected files already have is removed.</value></data>
+  <data name="RatingWhereHint" xml:space="preserve"><value>Written to XMP (xmp:Rating, xmp:Label), which Lightroom reads; raw files get an XMP sidecar. Labels use Lightroom’s English names (Red, Yellow …).</value></data>
+  <data name="LabelRed" xml:space="preserve"><value>Red</value></data>
+  <data name="LabelYellow" xml:space="preserve"><value>Yellow</value></data>
+  <data name="LabelGreen" xml:space="preserve"><value>Green</value></data>
+  <data name="LabelBlue" xml:space="preserve"><value>Blue</value></data>
+  <data name="LabelPurple" xml:space="preserve"><value>Purple</value></data>
 </root>
