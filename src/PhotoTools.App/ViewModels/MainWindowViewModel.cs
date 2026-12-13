@@ -54,12 +54,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Rating = new RatingViewModel(_settings, Log);
         Backups = new BackupsViewModel(_settings, Log, () => Browser.CurrentFolder);
         Clipboard = new MetadataClipboard(Browser, Gps, Rating, Keywords, Log);
+        Import = new ImportViewModel(_settings, SaveSettings, Log, zones, () => Browser.CurrentFolder, Browser.NavigateTo);
         Duplicates = new DuplicatesViewModel(_settings, Log, () => Browser.CurrentFolder);
         Duplicates.SelectFilesRequested += (_, files) => Browser.RequestSelection(
             [.. Browser.Items.Where(i => i.Paths.Any(p => files.Contains(p, PhotoTools.Core.Files.PathUtil.Comparer)))]);
         Address = new AddressToolViewModel(_settings, SaveSettings, Log, new AddressCache(Path.Combine(Path.GetDirectoryName(store.FilePath)!, "AddressCache.json")));
         Tools =
         [
+            new ToolEntry(Import),
             new ToolEntry(Gps),
             new ToolEntry(TimeZone),
             new ToolEntry(TimeShift),
@@ -96,6 +98,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public DuplicatesViewModel Duplicates { get; }
 
+    public ImportViewModel Import { get; }
+
     /// <summary>Copy and paste of location and metadata (Ctrl+Shift+C / Ctrl+Shift+V).</summary>
     public MetadataClipboard Clipboard { get; }
 
@@ -126,6 +130,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         TimeShift.AttachUi(ui);
         Keywords.AttachUi(ui);
         Rating.AttachUi(ui);
+        Import.AttachUi(ui);
         Address.AttachUi(ui);
     }
 

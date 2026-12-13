@@ -420,4 +420,41 @@
   <data name="ClipKeywords" xml:space="preserve"><value>Keywords (added)</value></data>
   <data name="ClipPasteHint" xml:space="preserve"><value>Nothing is written yet: the values become unsaved changes in the GPS, Rating and Keywords tools. A checked empty rating or label clears it.</value></data>
   <data name="ClipButtonPaste" xml:space="preserve"><value>Paste</value></data>
+  <data name="ToolImport" xml:space="preserve"><value>Import</value></data>
+  <data name="ImpPatternInvalid" xml:space="preserve"><value>Invalid folder pattern</value></data>
+  <data name="ImpPickSource" xml:space="preserve"><value>Card folder to import from</value></data>
+  <data name="ImpPickDestination" xml:space="preserve"><value>Folder to import into</value></data>
+  <data name="ImpSourceMissing" xml:space="preserve"><value>Choose the card folder (for example E:\DCIM).</value></data>
+  <data name="ImpDestinationMissing" xml:space="preserve"><value>Choose the destination folder (a full path).</value></data>
+  <data name="ImpNested" xml:space="preserve"><value>The card folder and the destination must not contain each other.</value></data>
+  <data name="ImpReading" xml:space="preserve"><value>Reading capture times of {0} file(s)…</value></data>
+  <data name="ImpLogPreview" xml:space="preserve"><value>Import preview of {0}: {1} file(s), {2} to copy</value></data>
+  <data name="ImpConfirm" xml:space="preserve"><value>Copy {0} file(s) ({1}) into {2}? The card is only read.</value></data>
+  <data name="ImpConfirmZone" xml:space="preserve"><value>The new folders get the time zone {0} and the photos get its offsets right away.</value></data>
+  <data name="ImpConfirmZoneFolders" xml:space="preserve"><value>The new folders get the time zone {0} (write the offsets later in the Time zone tool).</value></data>
+  <data name="ImpCopying" xml:space="preserve"><value>Copying {0} of {1}…</value></data>
+  <data name="ImpDone" xml:space="preserve"><value>Copied {0} of {1} file(s) into {2} folder(s).</value></data>
+  <data name="ImpFailed" xml:space="preserve"><value>{0} file(s) failed, see the log.</value></data>
+  <data name="ImpWritingZone" xml:space="preserve"><value>Writing time zone {1} into {0} photo(s)…</value></data>
+  <data name="ImpZoneWritten" xml:space="preserve"><value>Time zone {1} written into {0} photo(s).</value></data>
+  <data name="ImpZoneFailed" xml:space="preserve"><value>Writing the time zone failed in {0} ExifTool call(s), see the log.</value></data>
+  <data name="ImpNotPreviewed" xml:space="preserve"><value>Choose the card folder and press Preview.</value></data>
+  <data name="ImpSummary" xml:space="preserve"><value>{0} file(s): {1} to copy ({2}), {3} already imported, {4} folder(s). Without capture time (file date used, marked *): {5}.</value></data>
+  <data name="ImpStatusCopy" xml:space="preserve"><value>copy</value></data>
+  <data name="ImpStatusThere" xml:space="preserve"><value>already imported</value></data>
+  <data name="ImpColumnTaken" xml:space="preserve"><value>Taken</value></data>
+  <data name="ImpColumnTarget" xml:space="preserve"><value>Destination</value></data>
+  <data name="ImpHeaderSource" xml:space="preserve"><value>Memory card</value></data>
+  <data name="ImpPlaceholderSource" xml:space="preserve"><value>For example E:\DCIM</value></data>
+  <data name="ImpButtonBrowse" xml:space="preserve"><value>Browse…</value></data>
+  <data name="ImpButtonCurrent" xml:space="preserve"><value>Current folder</value></data>
+  <data name="ImpHeaderDestination" xml:space="preserve"><value>Destination and folders</value></data>
+  <data name="ImpTipPattern" xml:space="preserve"><value>Folders by capture date: a date format, / separates folders (yyyy/yyyy-MM-dd, yyyy/MM, …)</value></data>
+  <data name="ImpHeaderZone" xml:space="preserve"><value>Time zone of the photos</value></data>
+  <data name="ImpCheckWriteZone" xml:space="preserve"><value>Write the time zone offsets into the photos right after copying</value></data>
+  <data name="ImpButtonPreview" xml:space="preserve"><value>Preview</value></data>
+  <data name="ImpButtonImport" xml:space="preserve"><value>Import…</value></data>
+  <data name="ImpButtonConfirm" xml:space="preserve"><value>Copy</value></data>
+  <data name="ImpButtonOpen" xml:space="preserve"><value>Open imported folder</value></data>
+  <data name="ImpIntro" xml:space="preserve"><value>Photos and videos are copied (never moved) by capture date; a raw file and its JPEG stay together. Nothing is overwritten: a taken name gets _1, _2 …, files already imported are skipped. The card is only read.</value></data>
 </root>

@@ -420,4 +420,41 @@
   <data name="ClipKeywords" xml:space="preserve"><value>Klíčová slova (přidat)</value></data>
   <data name="ClipPasteHint" xml:space="preserve"><value>Zatím se nic nezapisuje: hodnoty se stanou neuloženými změnami v nástrojích GPS, Hodnocení a Klíčová slova. Prázdné hodnocení nebo štítek, pokud je zaškrtnete, je smaže.</value></data>
   <data name="ClipButtonPaste" xml:space="preserve"><value>Vložit</value></data>
+  <data name="ToolImport" xml:space="preserve"><value>Import</value></data>
+  <data name="ImpPatternInvalid" xml:space="preserve"><value>Neplatný vzor složek</value></data>
+  <data name="ImpPickSource" xml:space="preserve"><value>Složka karty, ze které importovat</value></data>
+  <data name="ImpPickDestination" xml:space="preserve"><value>Složka, do které importovat</value></data>
+  <data name="ImpSourceMissing" xml:space="preserve"><value>Vyberte složku karty (například E:\DCIM).</value></data>
+  <data name="ImpDestinationMissing" xml:space="preserve"><value>Vyberte cílovou složku (celou cestu).</value></data>
+  <data name="ImpNested" xml:space="preserve"><value>Složka karty a cíl nesmí být jedna v druhé.</value></data>
+  <data name="ImpReading" xml:space="preserve"><value>Načítám časy pořízení {0} souborů…</value></data>
+  <data name="ImpLogPreview" xml:space="preserve"><value>Náhled importu z {0}: souborů {1}, ke zkopírování {2}</value></data>
+  <data name="ImpConfirm" xml:space="preserve"><value>Zkopírovat {0} soubor(ů) ({1}) do {2}? Z karty se jen čte.</value></data>
+  <data name="ImpConfirmZone" xml:space="preserve"><value>Nové složky dostanou časové pásmo {0} a fotky hned dostanou jeho posun.</value></data>
+  <data name="ImpConfirmZoneFolders" xml:space="preserve"><value>Nové složky dostanou časové pásmo {0} (posun zapíšete později v nástroji Časové pásmo).</value></data>
+  <data name="ImpCopying" xml:space="preserve"><value>Kopíruji {0} z {1}…</value></data>
+  <data name="ImpDone" xml:space="preserve"><value>Zkopírováno {0} z {1} souborů do {2} složek.</value></data>
+  <data name="ImpFailed" xml:space="preserve"><value>Nezdařilo se: {0} soubor(ů), viz log.</value></data>
+  <data name="ImpWritingZone" xml:space="preserve"><value>Zapisuji časové pásmo {1} do {0} fotek…</value></data>
+  <data name="ImpZoneWritten" xml:space="preserve"><value>Časové pásmo {1} zapsáno do {0} fotek.</value></data>
+  <data name="ImpZoneFailed" xml:space="preserve"><value>Zápis časového pásma selhal v {0} volání ExifToolu, viz log.</value></data>
+  <data name="ImpNotPreviewed" xml:space="preserve"><value>Vyberte složku karty a stiskněte Náhled.</value></data>
+  <data name="ImpSummary" xml:space="preserve"><value>Souborů: {0}; ke zkopírování {1} ({2}), už importováno {3}, složek {4}. Bez času pořízení (použito datum souboru, označeno *): {5}.</value></data>
+  <data name="ImpStatusCopy" xml:space="preserve"><value>zkopírovat</value></data>
+  <data name="ImpStatusThere" xml:space="preserve"><value>už importováno</value></data>
+  <data name="ImpColumnTaken" xml:space="preserve"><value>Pořízeno</value></data>
+  <data name="ImpColumnTarget" xml:space="preserve"><value>Cíl</value></data>
+  <data name="ImpHeaderSource" xml:space="preserve"><value>Paměťová karta</value></data>
+  <data name="ImpPlaceholderSource" xml:space="preserve"><value>Například E:\DCIM</value></data>
+  <data name="ImpButtonBrowse" xml:space="preserve"><value>Procházet…</value></data>
+  <data name="ImpButtonCurrent" xml:space="preserve"><value>Aktuální složka</value></data>
+  <data name="ImpHeaderDestination" xml:space="preserve"><value>Cíl a složky</value></data>
+  <data name="ImpTipPattern" xml:space="preserve"><value>Složky podle data pořízení: formát data, / odděluje složky (yyyy/yyyy-MM-dd, yyyy/MM, …)</value></data>
+  <data name="ImpHeaderZone" xml:space="preserve"><value>Časové pásmo fotek</value></data>
+  <data name="ImpCheckWriteZone" xml:space="preserve"><value>Hned po zkopírování zapsat posun časového pásma do fotek</value></data>
+  <data name="ImpButtonPreview" xml:space="preserve"><value>Náhled</value></data>
+  <data name="ImpButtonImport" xml:space="preserve"><value>Importovat…</value></data>
+  <data name="ImpButtonConfirm" xml:space="preserve"><value>Zkopírovat</value></data>
+  <data name="ImpButtonOpen" xml:space="preserve"><value>Otevřít importovanou složku</value></data>
+  <data name="ImpIntro" xml:space="preserve"><value>Fotky a videa se kopírují (nikdy nepřesouvají) podle data pořízení; RAW a jeho JPEG zůstanou spolu. Nic se nepřepíše: obsazené jméno dostane _1, _2 …, už importované soubory se přeskočí. Z karty se jen čte.</value></data>
 </root>
