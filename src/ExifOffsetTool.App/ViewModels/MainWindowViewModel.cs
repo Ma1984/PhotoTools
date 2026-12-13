@@ -21,6 +21,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private IUiServices? _ui;
     private CancellationTokenSource? _cts;
     private bool _syncingZoneSelection;
+    private readonly bool _initialized;
 
     // The last scan, kept so zone/option changes re-plan instantly without re-reading files.
     private string _scanRoot = string.Empty;
@@ -52,6 +53,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         LoadTree();
         RebuildScanPreview();
+        _initialized = true;
         Log($"Settings: {_store.FilePath}");
         Log($"Time zone database: {OffsetCalculator.TzdbVersion} (bundled with NodaTime)");
     }
@@ -223,6 +225,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnExifToolPathChanged(string value)
     {
         _settings.ExifToolPath = value;
+        SaveSettings();
         RebuildScanPreview();
         RebuildWritePreviews();
         _ = RefreshExifToolStatusAsync();
@@ -231,12 +234,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnRootFolderChanged(string value)
     {
         _settings.RootFolder = value;
+        SaveSettings();
         LoadTree();
     }
 
     partial void OnExtensionsChanged(string value)
     {
         _settings.Extensions = value;
+        SaveSettings();
     }
 
     partial void OnDefaultZoneIdChanged(string value)
@@ -249,6 +254,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         DefaultZoneError = string.Empty;
         _settings.DefaultZoneId = value;
+        SaveSettings();
         Replan();
         OnPropertyChanged(nameof(SelectedFolderInfo));
     }
@@ -256,12 +262,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnAmbiguousPolicyChanged(AmbiguousTimePolicy value)
     {
         _settings.AmbiguousPolicy = value;
+        SaveSettings();
         Replan();
     }
 
     partial void OnKeepBackupsChanged(bool value)
     {
         _settings.KeepBackups = value;
+        SaveSettings();
         RebuildWritePreviews();
         OnPropertyChanged(nameof(ConfirmText));
     }
@@ -269,12 +277,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     partial void OnPreserveModificationTimeChanged(bool value)
     {
         _settings.PreserveModificationTime = value;
+        SaveSettings();
         RebuildWritePreviews();
     }
 
     partial void OnSkipCloudOnlyChanged(bool value)
     {
         _settings.SkipCloudOnly = value;
+        SaveSettings();
     }
 
     partial void OnHideSkippedChanged(bool value)
@@ -641,6 +651,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     public void SaveSettings()
     {
+        if (!_initialized)
+        {
+            return;
+        }
+
         _settings.FolderZones = new Dictionary<string, string>(_treeState.FolderZones, PathUtil.Comparer);
         _settings.CheckedFolders = [.. _treeState.CheckedFolders.Order(PathUtil.Comparer)];
         try
