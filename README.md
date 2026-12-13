@@ -169,10 +169,11 @@ coordinates, then *Set* gives them to the selected items.
 
 ## Requirements
 
-- **ExifTool** installed separately. Set its path at the top of the window (default: `exiftool` on `PATH`; on Windows
-  `exiftool.exe`). The version is shown next to the path once it is found.
-  - Windows: download from <https://exiftool.org/> (rename `exiftool(-k).exe` to `exiftool.exe`).
-  - Linux (Debian/Ubuntu): `sudo apt install libimage-exiftool-perl`.
+- **ExifTool**:
+  - Windows: **included** in the release zip (`exiftool\exiftool.exe` next to `PhotoTools.exe`, found automatically).
+    To use another copy, set its full path in *Settings*.
+  - Linux (Debian/Ubuntu): `sudo apt install libimage-exiftool-perl` (default setting `exiftool` on `PATH`).
+  - The version found is shown in the status bar and in *Settings*.
 - To run a release build: nothing else. Release builds are self-contained single-file executables.
 - To build from source: .NET SDK 11.0.1xx (pinned in `global.json`).
 
@@ -351,7 +352,8 @@ the same workflow, which then attaches the packages to that release. For a tag t
 hand (*Actions → release → Run workflow*, enter the tag); it builds that tag and attaches the packages.
 
 The workflow runs the tests, then publishes a self-contained single-file build for **win-x64** (`.zip`) and
-**linux-x64** (`.tar.gz`) with the version taken from the tag. It then creates a GitHub Release with both files
+**linux-x64** (`.tar.gz`) with the version taken from the tag. The Windows zip also gets the current Windows ExifTool
+from exiftool.org (`scripts/Get-ExifTool.ps1`), so `PhotoTools.exe` runs without installing anything. It then creates a GitHub Release with both files
 attached; tags with a suffix such as `v1.1.0-rc.1` become pre-releases. The publish settings live in the App project,
 so the same build can be made locally:
 
@@ -360,7 +362,7 @@ dotnet publish src/PhotoTools.App -c Release -r win-x64 -p:Version=1.0.0
 ```
 
 The `build-test` workflow runs on every push and pull request on Windows and Ubuntu. Ubuntu installs
-`libimage-exiftool-perl`, so the integration tests run there.
+`libimage-exiftool-perl` and Windows the same ExifTool the release bundles, so the integration tests run on both.
 
 ## License
 
