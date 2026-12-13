@@ -20,6 +20,7 @@ public sealed partial class GpsView : UserControl
         Map.AddHandler(DragDrop.DragOverEvent, OnMapDragOver);
         Map.AddHandler(DragDrop.DragLeaveEvent, (_, _) => DropHint.IsVisible = false);
         Map.AddHandler(DragDrop.DropEvent, OnMapDrop);
+        MarkerLayer.SelectionChanged += (_, _) => ViewModel?.SelectMarker(MarkerLayer.SelectedItem as GpsMarkerViewModel);
         Map.ViewportChanged += (_, _) => ViewModel?.OnViewportChanged(Map.Center.Latitude, Map.Center.Longitude, Map.ZoomLevel);
     }
 

@@ -56,7 +56,7 @@
         <map:Map.MapLayer>
           <map:MapTileLayer TileSource="{Binding TileSource}" SourceName="{Binding TileSourceName}" />
         </map:Map.MapLayer>
-        <map:MapItemsControl ItemsSource="{Binding Markers}" LocationMemberPath="Location" SelectionMode="Single">
+        <map:MapItemsControl x:Name="MarkerLayer" ItemsSource="{Binding Markers}" LocationMemberPath="Location" SelectionMode="Single">
           <map:MapItemsControl.ItemTemplate>
             <DataTemplate DataType="vm:GpsMarkerViewModel">
               <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" ToolTip.Tip="{Binding ToolTip}">
@@ -170,6 +170,12 @@
         <TextBlock Text="{l:Tr GpsDragHint}" TextWrapping="Wrap" Classes="muted" />
         <TextBlock Classes="header" Text="{l:Tr GpsHeaderFolder}" Margin="0,8,0,0" />
         <TextBlock Text="{Binding FolderInfo}" TextWrapping="Wrap" Classes="muted" />
+        <WrapPanel ItemSpacing="6" LineSpacing="6">
+          <Button Content="{l:Tr GpsButtonShowFolder}" Command="{Binding ShowFolderOnMapCommand}" />
+          <Button Content="{l:Tr GpsButtonSelectWithout}" Command="{Binding SelectWithoutPositionCommand}"
+                  ToolTip.Tip="{l:Tr GpsTipSelectWithout}" />
+        </WrapPanel>
+        <TextBlock Text="{l:Tr GpsPinHint}" TextWrapping="Wrap" Classes="muted" />
       </StackPanel>
     </ScrollViewer>
   </Grid>

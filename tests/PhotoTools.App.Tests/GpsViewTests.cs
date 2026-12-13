@@ -178,6 +178,85 @@ public sealed class GpsViewTests : IDisposable
         });
     }
 
+    [Fact]
+    public Task Folder_map_zooms_to_all_positions_and_selects_files_without_one()
+    {
+        return Ui.RunAsync(async () =>
+        {
+            Loc.Instance.SetCulture(UiLanguage.English);
+            _folder.Create("a.jpg", "b.jpg", "c.jpg", "d.jpg");
+            var (browser, gps) = Create();
+            await TestFolder.WaitForAsync(() => browser.Items.Count == 4);
+            var moves = new List<MapMoveRequest>();
+            var requested = new List<IReadOnlyList<MediaItemViewModel>>();
+            gps.MoveRequested += (_, m) => moves.Add(m);
+            gps.SelectItemsRequested += (_, items) => requested.Add(items);
+
+            gps.ShowFolderOnMapCommand.Execute(null);
+            Assert.Empty(moves);
+            Assert.Equal("No file in this folder has a position yet.", gps.StatusText);
+
+            var a = browser.Items.Single(i => i.Name == "a.jpg");
+            var b = browser.Items.Single(i => i.Name == "b.jpg");
+            gps.AssignPosition([.. a.Paths], new GeoPoint(50.0, 14.0));
+            gps.AssignPosition([.. b.Paths], new GeoPoint(49.0, 16.0));
+
+            gps.ShowFolderOnMapCommand.Execute(null);
+            var move = Assert.Single(moves);
+            Assert.NotNull(move.Bounds);
+            Assert.True(move.Bounds!.South < 49.0 && move.Bounds.North > 50.0);
+            Assert.True(move.Bounds.West < 14.0 && move.Bounds.East > 16.0);
+
+            gps.SelectWithoutPositionCommand.Execute(null);
+            var missing = Assert.Single(requested);
+            Assert.Equal(["c.jpg", "d.jpg"], missing.Select(i => i.Name).Order());
+            Assert.Contains("2 file(s)", gps.StatusText, StringComparison.Ordinal);
+
+            Assert.Equal(2, gps.Markers.Count);
+            gps.SelectMarker(gps.Markers.Single(m => m.Location.Latitude > 49.5));
+            Assert.Equal([a], requested[^1]);
+
+            gps.AssignPosition([.. browser.Items.SelectMany(i => i.Paths)], new GeoPoint(48.0, 17.0));
+            requested.Clear();
+            gps.SelectWithoutPositionCommand.Execute(null);
+            Assert.Empty(requested);
+            Assert.Equal("All files in this folder have a position.", gps.StatusText);
+        });
+    }
+
+    [Fact]
+    public Task Selecting_files_without_gps_selects_them_in_the_filmstrip()
+    {
+        return Ui.RunAsync(async () =>
+        {
+            Loc.Instance.SetCulture(UiLanguage.English);
+            _folder.Create("a.jpg", "b.jpg", "c.jpg");
+            using var settings = new TempSettings(new AppSettings { BrowserFolder = _folder.Root, SelectedToolId = "gps", ExifToolPath = "phototools-no-exiftool" });
+            using var vm = new MainWindowViewModel(settings.Store, new AppearanceService());
+            var window = new MainWindow { DataContext = vm, Width = 1400, Height = 900 };
+            window.Show();
+            try
+            {
+                await TestFolder.WaitForAsync(() => vm.Browser.Items.Count == 3);
+                var a = vm.Browser.Items.Single(i => i.Name == "a.jpg");
+                vm.Gps.AssignPosition([.. a.Paths], new GeoPoint(50.08, 14.42));
+
+                vm.Gps.SelectWithoutPositionCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+
+                var filmstrip = window.GetVisualDescendants().OfType<ListBox>().Single(l => l.Name == "Filmstrip");
+                Assert.Equal(["b.jpg", "c.jpg"], filmstrip.SelectedItems!.OfType<MediaItemViewModel>().Select(i => i.Name).Order());
+                Assert.Equal(["b.jpg", "c.jpg"], vm.Browser.Selection.Select(i => i.Name).Order());
+                Assert.Equal(2, vm.Gps.SelectedPaths.Count);
+                Screenshots.Save(window, "gps-folder-map.png");
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+    }
+
     private (BrowserViewModel Browser, GpsViewModel Gps) Create()
     {
         var settings = new AppSettings { BrowserFolder = _folder.Root, ExifToolPath = "phototools-no-exiftool" };

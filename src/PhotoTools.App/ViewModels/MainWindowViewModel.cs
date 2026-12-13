@@ -48,6 +48,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         TimeZone = new TimeZoneToolViewModel(_settings, SaveSettings, Log, zones, () => Browser.CurrentFolder);
         Gps = new GpsViewModel(_settings, Log);
+        Gps.SelectItemsRequested += (_, items) => Browser.RequestSelection(items);
         TimeShift = new TimeShiftToolViewModel(_settings, Log, () => Browser.CurrentFolder);
         Keywords = new KeywordsViewModel(_settings, SaveSettings, Log);
         Backups = new BackupsViewModel(_settings, Log, () => Browser.CurrentFolder);

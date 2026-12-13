@@ -28,6 +28,7 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
     private IReadOnlyList<MediaItemViewModel> _items = [];
     private IReadOnlyList<MediaItemViewModel> _selected = [];
     private int _readGeneration;
+    private bool _zoomAfterRead = true;
     private bool _active;
 
     public GpsViewModel(AppSettings settings, LogViewModel log)
@@ -159,6 +160,7 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
     {
         _items = items;
         _selected = [];
+        _zoomAfterRead = true;
         RefreshItems();
         SetSelectionCore([]);
         if (_active)
@@ -319,22 +321,64 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void ZoomToSelection()
     {
-        var points = _selected.Select(EffectivePosition).OfType<GeoPoint>().ToList();
-        if (points.Count == 0)
+        if (!ZoomTo(_selected))
         {
             StatusText = Loc.Instance["GpsNoPositionSelected"];
-            return;
+        }
+    }
+
+    /// <summary>Shows all files of the folder that have a position.</summary>
+    [RelayCommand]
+    private void ShowFolderOnMap()
+    {
+        if (!ZoomTo(_items))
+        {
+            StatusText = Loc.Instance["GpsFolderNoPositions"];
+        }
+    }
+
+    /// <summary>Selects the items without a position in the filmstrip, ready to be dragged onto the map.</summary>
+    [RelayCommand]
+    private void SelectWithoutPosition()
+    {
+        var missing = _items.Where(i => EffectivePosition(i) is null).ToList();
+        StatusText = missing.Count == 0 ? Loc.Instance["GpsAllHavePositions"] : Loc.Format("GpsSelectedWithout", missing.Count);
+        if (missing.Count > 0)
+        {
+            SelectItemsRequested?.Invoke(this, missing);
+        }
+    }
+
+    /// <summary>A pin was clicked: its files become the filmstrip selection.</summary>
+    public void SelectMarker(GpsMarkerViewModel? marker)
+    {
+        if (marker is not null && marker.Items.Count > 0)
+        {
+            SelectItemsRequested?.Invoke(this, marker.Items);
+        }
+    }
+
+    /// <summary>Asks the shell to select these items in the filmstrip.</summary>
+    public event EventHandler<IReadOnlyList<MediaItemViewModel>>? SelectItemsRequested;
+
+    private bool ZoomTo(IEnumerable<MediaItemViewModel> items)
+    {
+        var points = items.Select(EffectivePosition).OfType<GeoPoint>().ToList();
+        if (points.Count == 0)
+        {
+            return false;
         }
 
-        if (points.Count == 1)
+        if (points.Select(p => (p.Latitude, p.Longitude)).Distinct().Count() == 1)
         {
             MoveRequested?.Invoke(this, new MapMoveRequest(new Location(points[0].Latitude, points[0].Longitude), 15, null));
-            return;
+            return true;
         }
 
         const double pad = 0.002;
         MoveRequested?.Invoke(this, new MapMoveRequest(null, null, new BoundingBox(
             points.Min(p => p.Latitude) - pad, points.Min(p => p.Longitude) - pad, points.Max(p => p.Latitude) + pad, points.Max(p => p.Longitude) + pad)));
+        return true;
     }
 
     [RelayCommand(CanExecute = nameof(CanRequestSave))]
@@ -433,6 +477,7 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         if (paths.Count == 0)
         {
             UpdateFolderInfo(0);
+            ZoomToNewFolder();
             return;
         }
 
@@ -447,15 +492,26 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
 
             _session.SetReadings(readings);
             UpdateFolderInfo(readings.Count(r => r.Error is not null));
+            ZoomToNewFolder();
         }
         catch (ExifToolNotFoundException ex) { FolderInfo = Loc.Format("GpsExifToolNotFound", ex.Message); }
         catch (Exception ex) when (ex is InvalidOperationException or IOException) { FolderInfo = Loc.Format("GpsReadFailed", ex.Message); }
     }
 
+    private void ZoomToNewFolder()
+    {
+        if (_zoomAfterRead)
+        {
+            // A newly opened folder: show where its photos were taken.
+            _zoomAfterRead = false;
+            ZoomTo(_items);
+        }
+    }
+
     private void UpdateFolderInfo(int errors)
     {
         var withPosition = _items.Count(i => EffectivePosition(i) is not null);
-        FolderInfo = Loc.Format("GpsFolderPositions", _items.Count, withPosition) + (errors > 0 ? Loc.Format("GpsFolderUnreadable", errors) : string.Empty);
+        FolderInfo = Loc.Format("GpsFolderPositions", _items.Count, withPosition, _items.Count - withPosition) + (errors > 0 ? Loc.Format("GpsFolderUnreadable", errors) : string.Empty);
     }
 
     private void OnSessionChanged()
@@ -532,7 +588,8 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
                 names.Count.ToString(System.Globalization.CultureInfo.CurrentCulture),
                 tip,
                 group.Key.Pending,
-                group.Any(x => selected.Contains(x.Item))));
+                group.Any(x => selected.Contains(x.Item)),
+                [.. group.Select(x => x.Item)]));
         }
     }
 
