@@ -178,7 +178,7 @@ Code style rules are in `.editorconfig`: English code and comments, braces on ev
 
 ## Release
 
-Pushing a tag `v*` runs `.github/workflows/release.yml`:
+Pushing a version tag (`v1.0.0` or `1.0.0`) runs `.github/workflows/release.yml`:
 
 ```bash
 git tag v1.0.0
@@ -189,7 +189,8 @@ git push origin v1.0.0
 ```
 
 Alternatively create the release on GitHub (*Releases → Draft a new release*, new tag `v1.0.0`): creating the tag starts
-the same workflow, which then attaches the packages to that release.
+the same workflow, which then attaches the packages to that release. For a tag that already exists, run the workflow by
+hand (*Actions → release → Run workflow*, enter the tag); it builds that tag and attaches the packages.
 
 The workflow runs the tests, then publishes a self-contained single-file build for **win-x64** (`.zip`) and
 **linux-x64** (`.tar.gz`) with the version taken from the tag. It then creates a GitHub Release with both files
