@@ -64,7 +64,7 @@ jobs:
       - name: Publish
         shell: bash
         run: >
-          dotnet publish src/ExifOffsetTool.App/ExifOffsetTool.App.csproj
+          dotnet publish src/PhotoTools.App/PhotoTools.App.csproj
           --configuration Release
           --runtime ${{ matrix.rid }}
           -p:Version=${{ steps.version.outputs.version }}
@@ -75,7 +75,7 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item README.md, LICENSE publish/${{ matrix.rid }}/
-          $name = "ExifOffsetTool-${{ steps.version.outputs.version }}-${{ matrix.rid }}.zip"
+          $name = "PhotoTools-${{ steps.version.outputs.version }}-${{ matrix.rid }}.zip"
           Compress-Archive -Path publish/${{ matrix.rid }}/* -DestinationPath $name
           "ASSET=$name" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
@@ -84,8 +84,8 @@ jobs:
         shell: bash
         run: |
           cp README.md LICENSE "publish/${{ matrix.rid }}/"
-          chmod +x "publish/${{ matrix.rid }}/ExifOffsetTool"
-          name="ExifOffsetTool-${{ steps.version.outputs.version }}-${{ matrix.rid }}.tar.gz"
+          chmod +x "publish/${{ matrix.rid }}/PhotoTools"
+          name="PhotoTools-${{ steps.version.outputs.version }}-${{ matrix.rid }}.tar.gz"
           tar -czf "$name" -C "publish/${{ matrix.rid }}" .
           echo "ASSET=$name" >> "$GITHUB_ENV"
 
@@ -125,6 +125,6 @@ jobs:
             if [[ "$RELEASE_TAG" == *-* ]]; then prerelease="--prerelease"; fi
             gh release create "$RELEASE_TAG" dist/* \
               --repo "$GITHUB_REPOSITORY" \
-              --title "ExifOffsetTool ${RELEASE_TAG}" \
+              --title "PhotoTools ${RELEASE_TAG}" \
               --generate-notes $prerelease
           fi

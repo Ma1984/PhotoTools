@@ -1,12 +1,12 @@
-# ExifOffsetTool
+# PhotoTools
 
 A cross-platform desktop tool (Windows primary, Linux supported) that adds the **missing EXIF time-zone offset tags**
 (`OffsetTimeOriginal`, `OffsetTime`, `OffsetTimeDigitized`) to photos, using [ExifTool](https://exiftool.org/).
 
-![ExifOffsetTool main window](docs/screenshot.png)
+![PhotoTools main window](docs/screenshot.png)
 
 Most cameras store the capture time (`DateTimeOriginal`) as local time without a time zone. Software that needs the
-real instant (Lightroom, photo libraries, sorting photos from several cameras or trips) then has to guess. ExifOffsetTool
+real instant (Lightroom, photo libraries, sorting photos from several cameras or trips) then has to guess. PhotoTools
 writes the offset that was in force when each photo was taken, based on a time zone **you** choose per folder.
 
 ## What it does
@@ -131,8 +131,11 @@ enum and are cast. To include them, mark the folder "Always keep on this device"
 
 Settings and per-folder zones are stored as JSON in the user's app data directory:
 
-- Windows: `%APPDATA%\ExifOffsetTool\settings.json`
-- Linux: `~/.config/ExifOffsetTool/settings.json`
+- Windows: `%APPDATA%\PhotoTools\settings.json`
+- Linux: `~/.config/PhotoTools/settings.json`
+
+The app was called ExifOffsetTool before. Settings saved under the old `ExifOffsetTool` folder are not read any more:
+PhotoTools starts with default settings, and the old folder can be deleted.
 
 Changing a folder zone, the default zone or the ambiguous-time policy re-plans immediately from the last scan without
 re-reading the files.
@@ -149,7 +152,7 @@ dotnet build
 ```
 
 ```bash
-dotnet run --project src/ExifOffsetTool.App
+dotnet run --project src/PhotoTools.App
 ```
 
 ```bash
@@ -166,10 +169,10 @@ directory (including a folder with diacritics) and run scan → plan → write �
 global.json                      SDK pin (11.0.1xx) and test runner
 Directory.Build.props            net11.0, nullable, warnings as errors, analyzers
 Directory.Packages.props         central package versions
-ExifOffsetTool.slnx
-src/ExifOffsetTool.Core/         no UI dependency: ExifTool runner, arg builders, JSON parser, planner, settings
-src/ExifOffsetTool.App/          Avalonia UI (MVVM with CommunityToolkit.Mvvm)
-tests/ExifOffsetTool.Core.Tests/ unit + integration tests
+PhotoTools.slnx
+src/PhotoTools.Core/         no UI dependency: ExifTool runner, arg builders, JSON parser, planner, settings
+src/PhotoTools.App/          Avalonia UI (MVVM with CommunityToolkit.Mvvm)
+tests/PhotoTools.Core.Tests/ unit + integration tests
 .github/workflows/               build-test.yml, release.yml
 ```
 
@@ -198,7 +201,7 @@ attached; tags with a suffix such as `v1.1.0-rc.1` become pre-releases. The publ
 so the same build can be made locally:
 
 ```bash
-dotnet publish src/ExifOffsetTool.App -c Release -r win-x64 -p:Version=1.0.0
+dotnet publish src/PhotoTools.App -c Release -r win-x64 -p:Version=1.0.0
 ```
 
 The `build-test` workflow runs on every push and pull request on Windows and Ubuntu. Ubuntu installs

@@ -10,9 +10,9 @@
     <!-- Needed so IDE0005 (unused usings) is enforced on build; missing XML docs are not an error. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591</NoWarn>
-    <Authors>ExifOffsetTool contributors</Authors>
-    <Product>ExifOffsetTool</Product>
-    <Copyright>Copyright (c) ExifOffsetTool contributors</Copyright>
+    <Authors>PhotoTools contributors</Authors>
+    <Product>PhotoTools</Product>
+    <Copyright>Copyright (c) PhotoTools contributors</Copyright>
     <!-- Overridden by the release workflow with the version from the git tag. -->
     <Version>0.1.0</Version>
   </PropertyGroup>

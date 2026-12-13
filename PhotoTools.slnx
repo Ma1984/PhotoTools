@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PhotoTools.Core/PhotoTools.Core.csproj" />
+    <Project Path="src/PhotoTools.App/PhotoTools.App.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PhotoTools.Core.Tests/PhotoTools.Core.Tests.csproj" />
+  </Folder>
+</Solution>
