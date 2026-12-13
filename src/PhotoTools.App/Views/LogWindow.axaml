@@ -1,0 +1,35 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PhotoTools.App.ViewModels"
+        xmlns:l="using:PhotoTools.App.Localization"
+        x:Class="PhotoTools.App.Views.LogWindow"
+        x:DataType="vm:LogViewModel"
+        Title="{l:Tr LogTitle}"
+        Width="900" Height="420" MinWidth="400" MinHeight="200">
+
+  <!-- The application log: ExifTool output and what the tools did. Ctrl+L in the main window shows or hides it. -->
+
+  <Window.Styles>
+    <Style Selector="ListBox.compact ListBoxItem">
+      <Setter Property="Padding" Value="8,1" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+  </Window.Styles>
+
+  <DockPanel Margin="8">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+        <Button Content="{l:Tr ButtonCopyAll}" Click="OnCopyAll" />
+        <Button Content="{l:Tr ButtonClear}" Command="{Binding ClearCommand}" />
+      </StackPanel>
+      <TextBlock Text="{l:Tr HeaderLog}" FontWeight="SemiBold" VerticalAlignment="Center" />
+    </DockPanel>
+    <ListBox x:Name="LogList" Classes="compact" ItemsSource="{Binding Lines}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" FontSize="12">
+      <ListBox.ItemTemplate>
+        <DataTemplate x:DataType="x:String">
+          <SelectableTextBlock Text="{Binding}" />
+        </DataTemplate>
+      </ListBox.ItemTemplate>
+    </ListBox>
+  </DockPanel>
+</Window>

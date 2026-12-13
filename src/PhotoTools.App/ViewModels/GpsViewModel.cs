@@ -1,118 +1,54 @@
 using System.Collections.ObjectModel;
-using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapControl;
+using PhotoTools.App.Localization;
 using PhotoTools.App.Services;
 using PhotoTools.Core.ExifTool;
 using PhotoTools.Core.Files;
 using PhotoTools.Core.Gps;
 using PhotoTools.Core.Media;
 using PhotoTools.Core.Settings;
-using PhotoTools.App.Localization;
 
 namespace PhotoTools.App.ViewModels;
 
 /// <summary>
-/// GPS mode: folder tree and file list on the left, map in the center. Files dropped on the map (or given typed
-/// coordinates) get an unsaved position; Save writes all unsaved positions through ExifTool after a confirmation.
+/// GPS tool: the map. Items selected in the filmstrip are dragged onto the map (or given typed coordinates) and get an
+/// unsaved position; Save writes all unsaved positions through ExifTool after a confirmation. A RAW+JPEG item gets the
+/// position in both files (the raw file through its XMP sidecar).
 /// </summary>
-public sealed partial class GpsViewModel : ObservableObject, IDisposable
+public sealed partial class GpsViewModel : ObservableObject, ITool
 {
     private readonly AppSettings _settings;
-    private readonly Action _saveSettings;
-    private readonly Action<string> _log;
-    private readonly TreeState _treeState = new(new Dictionary<string, string>(), []);
+    private readonly LogViewModel _log;
     private readonly GpsEditSession _session = new();
-    private readonly bool _initialized;
     private IUiServices? _ui;
     private CancellationTokenSource? _cts;
-    private IReadOnlyList<GpsFileViewModel> _selected = [];
-    private int _loadGeneration;
+    private IReadOnlyList<MediaItemViewModel> _items = [];
+    private IReadOnlyList<MediaItemViewModel> _selected = [];
+    private int _readGeneration;
+    private bool _active;
 
-    public GpsViewModel(AppSettings settings, Action saveSettings, Action<string> log)
+    public GpsViewModel(AppSettings settings, LogViewModel log)
     {
         ArgumentNullException.ThrowIfNull(settings);
-        ArgumentNullException.ThrowIfNull(saveSettings);
         ArgumentNullException.ThrowIfNull(log);
         _settings = settings;
-        _saveSettings = saveSettings;
         _log = log;
         _session.Changed += (_, _) => OnSessionChanged();
-
-        RootFolder = string.IsNullOrWhiteSpace(settings.GpsRootFolder) ? settings.RootFolder : settings.GpsRootFolder;
-        Filter = settings.GpsMediaFilter;
-        SelectedProvider = ProviderOptions.FirstOrDefault(o => string.Equals(o.Id, settings.MapProviderId, StringComparison.OrdinalIgnoreCase))
-            ?? ProviderOptions[0];
-        CustomTemplate = settings.MapCustomUrlTemplate;
-        CustomAttribution = settings.MapCustomAttribution;
         InitialCenter = new Location(Math.Clamp(settings.MapLatitude, -85, 85), GeoPoint.NormalizeLongitude(settings.MapLongitude));
         InitialZoom = Math.Clamp(settings.MapZoom, 1, 19);
         ApplyProvider();
-        LoadTree();
-        _initialized = true;
         Loc.Instance.CultureChanged += OnCultureChanged;
     }
 
-    /// <summary>
-    /// Refreshes texts built in code after a language change. Status lines that report a past action
-    /// (FolderInfo, StatusText) keep their language until the next action.
-    /// </summary>
-    private void OnCultureChanged(object? sender, EventArgs e)
-    {
-        foreach (var file in Files)
-        {
-            file.RefreshTexts();
-        }
+    public string Id => "gps";
 
-        OnPropertyChanged(nameof(PendingText));
-        OnPropertyChanged(nameof(SaveButtonText));
-        SetSelection(_selected);
-        ApplyProvider();
-    }
+    public string TitleKey => "ToolGps";
 
-    /// <summary>Provider choices: the built-in key-free providers and "Custom".</summary>
-    public static IReadOnlyList<MapProviderOption> ProviderOptions { get; } =
-        [.. MapProviders.BuiltIn.Select(p => new MapProviderOption(p.Id, p.Name)), new MapProviderOption(MapProviders.CustomId, "Custom URL", "GpsCustomUrl")];
+    public bool UsesBrowser => true;
 
-    public static IReadOnlyList<LocalizedOption<MediaFilter>> Filters { get; } =
-    [
-        new(MediaFilter.All, "FilterAll"),
-        new(MediaFilter.Photos, "FilterPhotos"),
-        new(MediaFilter.Videos, "FilterVideos"),
-    ];
-
-    // ---- Folder tree and files ------------------------------------------------------------------
-
-    [ObservableProperty]
-    public partial string RootFolder { get; set; } = string.Empty;
-
-    public ObservableCollection<FolderNodeViewModel> RootNodes { get; } = [];
-
-    [ObservableProperty]
-    public partial FolderNodeViewModel? SelectedFolder { get; set; }
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedFilter))]
-    public partial MediaFilter Filter { get; set; }
-
-    /// <summary>The filter combo's item for <see cref="Filter"/>.</summary>
-    public LocalizedOption<MediaFilter> SelectedFilter
-    {
-        get => Filters.First(o => o.Value == Filter);
-        set
-        {
-            if (value is not null)
-            {
-                Filter = value.Value;
-            }
-        }
-    }
-
-    public ObservableCollection<GpsFileViewModel> Files { get; } = [];
-
-    [ObservableProperty]
-    public partial string FolderInfo { get; set; } = Loc.Instance["GpsPickFolder"];
+    public bool HasUnsavedChanges => HasPending;
 
     // ---- Map ------------------------------------------------------------------------------------
 
@@ -133,22 +69,11 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
     }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsCustomProvider))]
-    public partial MapProviderOption SelectedProvider { get; set; }
-
-    public bool IsCustomProvider => SelectedProvider.Id == MapProviders.CustomId;
-
-    [ObservableProperty]
-    public partial string CustomTemplate { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string CustomAttribution { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string ProviderError { get; set; } = string.Empty;
-
-    [ObservableProperty]
     public partial TileSource? TileSource { get; set; }
+
+    /// <summary>Changes with the provider so the tile layer drops cached tiles of the previous one.</summary>
+    [ObservableProperty]
+    public partial string TileSourceName { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string Attribution { get; set; } = string.Empty;
@@ -162,6 +87,9 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial string SelectionInfo { get; set; } = Loc.Instance["GpsSelectHint"];
+
+    [ObservableProperty]
+    public partial string FolderInfo { get; set; } = string.Empty;
 
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AssignTypedCommand))]
@@ -192,6 +120,9 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
 
     public bool HasSelection => _selected.Count > 0;
 
+    /// <summary>Paths of every file of the selected items (a RAW+JPEG item gives both), for a drag or typed coordinates.</summary>
+    public IReadOnlyList<string> SelectedPaths => [.. _selected.SelectMany(i => i.Paths)];
+
     public void AttachUi(IUiServices ui)
     {
         _ui = ui;
@@ -205,26 +136,58 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
         _cts = null;
     }
 
-    /// <summary>Called by the view when the list selection changes.</summary>
-    public void SetSelection(IReadOnlyList<GpsFileViewModel> selected)
+    // ---- ITool ----------------------------------------------------------------------------------
+
+    public void Activate(IReadOnlyList<MediaItemViewModel> items, IReadOnlyList<MediaItemViewModel> selection)
     {
-        _selected = selected;
-        var positions = selected.Select(f => f.Pending ?? f.Saved).ToList();
-        SelectionInfo = selected.Count switch
-        {
-            0 => Loc.Instance["GpsSelectHint"],
-            1 => Loc.Format("GpsSelectionOne", selected[0].Name, selected[0].PositionText),
-            _ => Loc.Format("GpsSelectionMany", selected.Count, positions.Count(p => p is not null)),
-        };
-        OnPropertyChanged(nameof(HasSelection));
-        AssignTypedCommand.NotifyCanExecuteChanged();
-        ZoomToSelectionCommand.NotifyCanExecuteChanged();
-        RevertSelectedCommand.NotifyCanExecuteChanged();
-        RebuildMarkers();
+        _active = true;
+        _items = items;
+        _selected = selection;
+        RefreshItems();
+        SetSelectionCore(selection);
+        _ = ReadPositionsAsync();
     }
 
+    public void Deactivate()
+    {
+        _active = false;
+    }
+
+    public void OnItemsChanged(IReadOnlyList<MediaItemViewModel> items)
+    {
+        _items = items;
+        _selected = [];
+        RefreshItems();
+        SetSelectionCore([]);
+        if (_active)
+        {
+            _ = ReadPositionsAsync();
+        }
+    }
+
+    public void OnSelectionChanged(IReadOnlyList<MediaItemViewModel> selection)
+    {
+        SetSelectionCore(selection);
+    }
+
+    public void OnSettingsChanged()
+    {
+        ApplyProvider();
+        RefreshItems();
+    }
+
+    public void RequestSave()
+    {
+        if (RequestSaveCommand.CanExecute(null))
+        {
+            RequestSaveCommand.Execute(null);
+        }
+    }
+
+    // ---- Assigning positions --------------------------------------------------------------------
+
     /// <summary>
-    /// Gives the files an unsaved position (drop on the map). Paths may come from the list or from the file manager;
+    /// Gives the files an unsaved position (drop on the map). Paths may come from the filmstrip or from the file manager;
     /// files whose format cannot be written are reported and left out. Returns how many were marked.
     /// </summary>
     public int AssignPosition(IReadOnlyList<string> paths, GeoPoint point)
@@ -242,89 +205,24 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
         var marked = _session.Assign(writable, point);
         StatusText = Loc.Format("GpsPlaced", marked, point)
             + (rejected > 0 ? " " + Loc.Format("GpsPlacedRejected", rejected) : string.Empty);
-        _log(Loc.Format("GpsLogPlaced", marked, point));
+        _log.Add(Loc.Format("GpsLogPlaced", marked, point));
         return marked;
     }
 
-    /// <summary>Paths of the selected files, for a drag.</summary>
-    public IReadOnlyList<string> SelectedPaths => _selected.Select(f => f.FullPath).ToList();
-
-    public void DropFolder(string path)
+    /// <summary>The position an item shows: unsaved first, then the saved one of its first file that has one.</summary>
+    public GeoPoint? EffectivePosition(MediaItemViewModel item)
     {
-        if (Directory.Exists(path))
-        {
-            RootFolder = path;
-        }
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Paths.Select(_session.Effective).FirstOrDefault(p => p is not null);
     }
 
-    // ---- Property change hooks ------------------------------------------------------------------
-
-    partial void OnRootFolderChanged(string value)
+    public bool IsItemPending(MediaItemViewModel item)
     {
-        if (!_initialized)
-        {
-            return;
-        }
-
-        _settings.GpsRootFolder = value;
-        _saveSettings();
-        LoadTree();
-    }
-
-    partial void OnSelectedFolderChanged(FolderNodeViewModel? value)
-    {
-        if (value is { IsPlaceholder: false })
-        {
-            _settings.GpsFolder = value.Path;
-        }
-
-        _ = LoadFilesAsync();
-    }
-
-    partial void OnFilterChanged(MediaFilter value)
-    {
-        _settings.GpsMediaFilter = value;
-        if (_initialized)
-        {
-            _saveSettings();
-            _ = LoadFilesAsync();
-        }
-    }
-
-    partial void OnSelectedProviderChanged(MapProviderOption value)
-    {
-        if (_initialized)
-        {
-            ApplyProvider();
-        }
-    }
-
-    partial void OnCustomTemplateChanged(string value)
-    {
-        if (_initialized)
-        {
-            ApplyProvider();
-        }
-    }
-
-    partial void OnCustomAttributionChanged(string value)
-    {
-        if (_initialized)
-        {
-            ApplyProvider();
-        }
+        ArgumentNullException.ThrowIfNull(item);
+        return item.Paths.Any(_session.IsPending);
     }
 
     // ---- Commands -------------------------------------------------------------------------------
-
-    [RelayCommand]
-    private async Task BrowseRootAsync()
-    {
-        if (_ui is not null && await _ui.PickFolderAsync(Loc.Instance["GpsPickRoot"]) is { } path)
-        {
-            RootFolder = path;
-        }
-    }
 
     [RelayCommand(CanExecute = nameof(CanAssignTyped))]
     private void AssignTyped()
@@ -362,7 +260,7 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void ZoomToSelection()
     {
-        var points = _selected.Select(f => f.Pending ?? f.Saved).OfType<GeoPoint>().ToList();
+        var points = _selected.Select(EffectivePosition).OfType<GeoPoint>().ToList();
         if (points.Count == 0)
         {
             StatusText = Loc.Instance["GpsNoPositionSelected"];
@@ -381,7 +279,7 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand(CanExecute = nameof(CanRequestSave))]
-    private void RequestSave()
+    private void RequestSaveDialog()
     {
         var plan = _session.BuildPlan(VideoExtensions());
         var options = _settings.ToWriteOptions();
@@ -399,6 +297,9 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
             + " " + (_settings.KeepBackups ? Loc.Instance["ConfirmBackupsKept"] : Loc.Instance["ConfirmNoBackups"]);
         IsConfirmingSave = true;
     }
+
+    /// <summary>The Save button and Ctrl+S.</summary>
+    public IRelayCommand RequestSaveCommand => RequestSaveDialogCommand;
 
     private bool CanRequestSave()
     {
@@ -421,11 +322,11 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
         {
             var runner = new ExifToolRunner(_settings.ExifToolPath);
             var service = new GpsService(runner);
-            _log(Loc.Format("GpsLogSaving", plan.FileCount, plan.Groups.Count));
-            var results = await service.WriteAsync(plan, _settings.ToWriteOptions(), LogFromWorker, ct);
+            _log.Add(Loc.Format("GpsLogSaving", plan.FileCount, plan.Groups.Count));
+            var results = await service.WriteAsync(plan, _settings.ToWriteOptions(), _log.AddFromWorker, ct);
             foreach (var (group, result) in results)
             {
-                _log(Loc.Format("GpsLogExitCode", GpsArgs.TargetTitle(group.Target), group.Point, result.ExitCode, group.Files.Count));
+                _log.Add(Loc.Format("GpsLogExitCode", GpsArgs.TargetTitle(group.Target), group.Point, result.ExitCode, group.Files.Count));
             }
 
             var written = _session.PendingFiles.ToList();
@@ -436,7 +337,7 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
                 : Loc.Format("GpsNotVerified", failed.Count);
             foreach (var path in failed)
             {
-                _log(Loc.Format("GpsLogNotVerified", path));
+                _log.Add(Loc.Format("GpsLogNotVerified", path));
             }
         });
         SavePreviews.Clear();
@@ -449,83 +350,30 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
 
     // ---- Internals ------------------------------------------------------------------------------
 
-    private void LoadTree()
+    private void SetSelectionCore(IReadOnlyList<MediaItemViewModel> selection)
     {
-        RootNodes.Clear();
-        SelectedFolder = null;
-        if (string.IsNullOrWhiteSpace(RootFolder) || !Directory.Exists(RootFolder))
+        _selected = selection;
+        var positions = selection.Select(EffectivePosition).ToList();
+        SelectionInfo = selection.Count switch
         {
-            FolderInfo = Loc.Instance["GpsChooseRoot"];
-            return;
-        }
-
-        var root = new FolderNodeViewModel(RootFolder, null, _treeState);
-        RootNodes.Add(root);
-        root.IsExpanded = true;
-        SelectedFolder = FindLoaded(root, _settings.GpsFolder) ?? root;
-    }
-
-    /// <summary>Expands the tree down to the last used folder.</summary>
-    private static FolderNodeViewModel? FindLoaded(FolderNodeViewModel node, string path)
-    {
-        if (string.IsNullOrWhiteSpace(path) || !PathUtil.IsSameOrUnder(path, node.Path))
-        {
-            return null;
-        }
-
-        if (PathUtil.Comparer.Equals(PathUtil.Normalize(path), node.Path))
-        {
-            return node;
-        }
-
-        node.IsExpanded = true;
-        foreach (var child in node.Children)
-        {
-            if (FindLoaded(child, path) is { } found)
-            {
-                return found;
-            }
-        }
-
-        return null;
-    }
-
-    private async Task LoadFilesAsync()
-    {
-        var generation = ++_loadGeneration;
-        Files.Clear();
-        _selected = [];
+            0 => Loc.Instance["GpsSelectHint"],
+            1 => Loc.Format("GpsSelectionOne", selection[0].Name, PositionText(selection[0])),
+            _ => Loc.Format("GpsSelectionMany", selection.Count, positions.Count(p => p is not null)),
+        };
         OnPropertyChanged(nameof(HasSelection));
-        if (SelectedFolder is not { IsPlaceholder: false } folder)
-        {
-            RebuildMarkers();
-            return;
-        }
-
-        var videos = VideoExtensions();
-        var filter = Filter;
-        var media = await Task.Run(() => MediaFolder.List(folder.Path, filter, videos));
-        if (generation != _loadGeneration)
-        {
-            return;
-        }
-
-        foreach (var file in media)
-        {
-            var row = new GpsFileViewModel(file, GpsWritePlan.CanWrite(file.FullPath, videos));
-            ApplySession(row);
-            Files.Add(row);
-        }
-
-        FolderInfo = Loc.Format("GpsFolderFiles", media.Count, folder.Name);
+        AssignTypedCommand.NotifyCanExecuteChanged();
+        ZoomToSelectionCommand.NotifyCanExecuteChanged();
+        RevertSelectedCommand.NotifyCanExecuteChanged();
         RebuildMarkers();
-        await ReadPositionsAsync(generation, media.Select(m => m.FullPath).ToList());
     }
 
-    private async Task ReadPositionsAsync(int generation, List<string> paths)
+    private async Task ReadPositionsAsync()
     {
+        var generation = ++_readGeneration;
+        var paths = _items.SelectMany(i => i.Paths).Where(p => _session.Reading(p) is null).ToList();
         if (paths.Count == 0)
         {
+            UpdateFolderInfo(0);
             return;
         }
 
@@ -533,90 +381,118 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
         {
             var service = new GpsService(new ExifToolRunner(_settings.ExifToolPath));
             var readings = await service.ReadAsync(paths);
-            if (generation != _loadGeneration)
+            if (generation != _readGeneration)
             {
                 return;
             }
 
             _session.SetReadings(readings);
-            var errors = readings.Count(r => r.Error is not null);
-            FolderInfo = Loc.Format("GpsFolderPositions", paths.Count, readings.Count(r => r.HasPosition)) + (errors > 0 ? Loc.Format("GpsFolderUnreadable", errors) : string.Empty);
+            UpdateFolderInfo(readings.Count(r => r.Error is not null));
         }
         catch (ExifToolNotFoundException ex) { FolderInfo = Loc.Format("GpsExifToolNotFound", ex.Message); }
         catch (Exception ex) when (ex is InvalidOperationException or IOException) { FolderInfo = Loc.Format("GpsReadFailed", ex.Message); }
-        finally
-        {
-            foreach (var row in Files)
-            {
-                row.IsRead = true;
-            }
-        }
+    }
+
+    private void UpdateFolderInfo(int errors)
+    {
+        var withPosition = _items.Count(i => EffectivePosition(i) is not null);
+        FolderInfo = Loc.Format("GpsFolderPositions", _items.Count, withPosition) + (errors > 0 ? Loc.Format("GpsFolderUnreadable", errors) : string.Empty);
     }
 
     private void OnSessionChanged()
     {
-        foreach (var row in Files)
-        {
-            ApplySession(row);
-        }
-
+        RefreshItems();
         OnPropertyChanged(nameof(PendingCount));
         OnPropertyChanged(nameof(HasPending));
+        OnPropertyChanged(nameof(HasUnsavedChanges));
         OnPropertyChanged(nameof(PendingText));
         OnPropertyChanged(nameof(SaveButtonText));
         RequestSaveCommand.NotifyCanExecuteChanged();
         ConfirmSaveCommand.NotifyCanExecuteChanged();
         RevertAllCommand.NotifyCanExecuteChanged();
-        SetSelection(_selected);
+        SetSelectionCore(_selected);
     }
 
-    private void ApplySession(GpsFileViewModel row)
+    /// <summary>Shows the position state on the filmstrip items (only while this tool is active).</summary>
+    private void RefreshItems()
     {
-        var reading = _session.Reading(row.FullPath);
-        row.Source = reading?.Source ?? GpsSource.None;
-        row.Saved = reading?.Point;
-        row.Pending = _session.Pending(row.FullPath);
+        if (!_active)
+        {
+            return;
+        }
+
+        foreach (var item in _items)
+        {
+            item.ToolStatus = PositionText(item);
+            item.IsUnsaved = IsItemPending(item);
+            item.ToolMark = EffectivePosition(item) is null ? string.Empty : "📍";
+        }
+    }
+
+    /// <summary>"● 50.087465, 14.421253" for unsaved, the saved position otherwise, or why there is none.</summary>
+    public string PositionText(MediaItemViewModel item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        var pending = item.Paths.Select(_session.Pending).FirstOrDefault(p => p is not null);
+        if (pending is { } p)
+        {
+            return $"● {p}";
+        }
+
+        var videos = VideoExtensions();
+        var reading = item.Paths.Select(_session.Reading).FirstOrDefault(r => r?.Point is not null) ?? _session.Reading(item.FullPath);
+        var canWrite = item.Paths.Any(path => GpsWritePlan.CanWrite(path, videos));
+        if (!canWrite)
+        {
+            return reading?.Point is { } readOnly ? Loc.Format("GpsReadOnlyWithPosition", readOnly) : Loc.Instance["GpsReadOnlyFormat"];
+        }
+
+        if (reading?.Point is { } saved)
+        {
+            return reading.Source == GpsSource.Sidecar ? Loc.Format("GpsSidecar", saved) : saved.ToString();
+        }
+
+        return reading is null ? "…" : Loc.Instance["GpsNoPosition"];
     }
 
     private void RebuildMarkers()
     {
         Markers.Clear();
-        var selected = new HashSet<string>(_selected.Select(f => f.FullPath), PathUtil.Comparer);
-        var groups = Files
-            .Select(f => (File: f, Point: f.Pending ?? f.Saved))
+        var selected = new HashSet<MediaItemViewModel>(_selected);
+        var groups = _items
+            .Select(i => (Item: i, Point: EffectivePosition(i), Pending: IsItemPending(i)))
             .Where(x => x.Point is not null)
-            .GroupBy(x => (x.Point!.Value, x.File.IsPending));
+            .GroupBy(x => (x.Point!.Value, x.Pending));
         foreach (var group in groups)
         {
-            var names = group.Select(x => x.File.Name).ToList();
+            var names = group.Select(x => x.Item.Name).ToList();
             var tip = string.Join(Environment.NewLine, names.Take(10)) + (names.Count > 10 ? Environment.NewLine + Loc.Format("GpsMoreFiles", names.Count - 10) : string.Empty);
             var point = group.Key.Value;
             Markers.Add(new GpsMarkerViewModel(
                 new Location(point.Latitude, point.Longitude),
                 names.Count.ToString(System.Globalization.CultureInfo.CurrentCulture),
                 tip,
-                group.Key.IsPending,
-                group.Any(x => selected.Contains(x.File.FullPath))));
+                group.Key.Pending,
+                group.Any(x => selected.Contains(x.Item))));
         }
     }
 
     private void ApplyProvider()
     {
-        var provider = MapProviders.Resolve(SelectedProvider.Id, CustomTemplate, CustomAttribution);
-        ProviderError = IsCustomProvider && provider.Id != MapProviders.CustomId
-            ? Loc.Instance["GpsProviderError"]
-            : string.Empty;
+        var provider = MapProviders.Resolve(_settings.MapProviderId, _settings.MapCustomUrlTemplate, _settings.MapCustomAttribution);
         TileSource = new UriTileSource { UriTemplate = provider.UrlTemplate, Subdomains = [.. provider.Subdomains] };
+        TileSourceName = provider.Id == MapProviders.CustomId ? $"custom-{provider.UrlTemplate.GetHashCode(StringComparison.Ordinal):x8}" : provider.Id;
         Attribution = provider.Attribution;
         MaxZoom = provider.MaxZoom;
+    }
 
-        _settings.MapProviderId = SelectedProvider.Id;
-        _settings.MapCustomUrlTemplate = CustomTemplate;
-        _settings.MapCustomAttribution = CustomAttribution;
-        if (_initialized)
-        {
-            _saveSettings();
-        }
+    private void OnCultureChanged(object? sender, EventArgs e)
+    {
+        OnPropertyChanged(nameof(PendingText));
+        OnPropertyChanged(nameof(SaveButtonText));
+        RefreshItems();
+        SetSelectionCore(_selected);
+        UpdateFolderInfo(0);
     }
 
     private IReadOnlySet<string> VideoExtensions()
@@ -633,19 +509,13 @@ public sealed partial class GpsViewModel : ObservableObject, IDisposable
         {
             await action(_cts.Token);
         }
-        catch (OperationCanceledException) { _log(Loc.Instance["LogCancelled"]); }
-        catch (ExifToolNotFoundException ex) { StatusText = Loc.Format("GpsExifToolNotFoundStatus", ex.Message); _log(Loc.Format("LogError", ex.Message)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { StatusText = ex.Message; _log(Loc.Format("LogError", ex.Message)); }
+        catch (OperationCanceledException) { _log.Add(Loc.Instance["LogCancelled"]); }
+        catch (ExifToolNotFoundException ex) { StatusText = Loc.Format("GpsExifToolNotFoundStatus", ex.Message); _log.Add(Loc.Format("LogError", ex.Message)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { StatusText = ex.Message; _log.Add(Loc.Format("LogError", ex.Message)); }
         finally
         {
             IsBusy = false;
         }
-    }
-
-    private void LogFromWorker(OutputKind kind, string line)
-    {
-        var text = kind == OutputKind.StandardError ? $"[stderr] {line}" : line;
-        Dispatcher.UIThread.Post(() => _log(text));
     }
 
     private Task CopyAsync(string text)

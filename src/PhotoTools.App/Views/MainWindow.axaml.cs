@@ -1,21 +1,50 @@
-using System.Collections.Specialized;
+using System.ComponentModel;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
-using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PhotoTools.App.Services;
 using PhotoTools.App.ViewModels;
 
 namespace PhotoTools.App.Views;
 
+/// <summary>
+/// The shell window. Code-behind handles what XAML cannot: dragging filmstrip items (to the map), double-click to open,
+/// the filmstrip size, hiding the browser for tools that bring their own tree, and the settings/log windows.
+/// </summary>
 public sealed partial class MainWindow : Window, IUiServices
 {
+    private const double DragThreshold = 4;
+
+    private PointerPressedEventArgs? _press;
+    private Point _pressPoint;
+    private ListBoxItem? _keepSelectionItem;
+    private bool _dragging;
+    private bool _closeConfirmed;
+    private MainWindowViewModel? _subscribed;
+    private LogWindow? _logWindow;
+    private SettingsWindow? _settingsWindow;
+
     public MainWindow()
     {
         InitializeComponent();
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
+        Filmstrip.AddHandler(PointerPressedEvent, OnFilmstripPointerPressed, RoutingStrategies.Tunnel);
+        Filmstrip.AddHandler(PointerMovedEvent, OnFilmstripPointerMoved, RoutingStrategies.Tunnel);
+        Filmstrip.AddHandler(PointerReleasedEvent, OnFilmstripPointerReleased, RoutingStrategies.Tunnel);
+        Filmstrip.DoubleTapped += OnFilmstripDoubleTapped;
+        Filmstrip.SelectionChanged += (_, _) => ViewModel?.Browser.SetSelection(Filmstrip.SelectedItems?.OfType<MediaItemViewModel>().ToList() ?? []);
+        FilmstripPane.PropertyChanged += (_, e) =>
+        {
+            if (e.Property == BoundsProperty && ViewModel is { } vm)
+            {
+                vm.Browser.FitThumbnails(FilmstripPane.Bounds.Height);
+            }
+        };
     }
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
@@ -23,17 +52,49 @@ public sealed partial class MainWindow : Window, IUiServices
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (ViewModel is { } vm)
+        if (_subscribed is not null)
+        {
+            _subscribed.PropertyChanged -= OnViewModelPropertyChanged;
+            _subscribed.SettingsRequested -= OnSettingsRequested;
+            _subscribed.LogRequested -= OnLogRequested;
+        }
+
+        _subscribed = ViewModel;
+        if (_subscribed is { } vm)
         {
             vm.AttachUi(this);
-            vm.LogLines.CollectionChanged += OnLogChanged;
+            vm.PropertyChanged += OnViewModelPropertyChanged;
+            vm.SettingsRequested += OnSettingsRequested;
+            vm.LogRequested += OnLogRequested;
+            ShellGrid.RowDefinitions[2].Height = new GridLength(vm.FilmstripHeight);
+            ApplyBrowserVisibility();
         }
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
-        ViewModel?.SaveSettings();
+        if (ViewModel is { } vm)
+        {
+            if (vm.HasUnsavedChanges && !_closeConfirmed)
+            {
+                e.Cancel = true;
+                vm.IsConfirmingClose = true;
+                return;
+            }
+
+            vm.FilmstripHeight = ShellGrid.RowDefinitions[2].ActualHeight;
+            vm.SaveSettings();
+        }
+
+        _logWindow?.Close();
+        _settingsWindow?.Close();
         base.OnClosing(e);
+    }
+
+    private void OnCloseWithoutSaving(object? sender, RoutedEventArgs e)
+    {
+        _closeConfirmed = true;
+        Close();
     }
 
     public async Task<string?> PickFolderAsync(string title)
@@ -56,13 +117,86 @@ public sealed partial class MainWindow : Window, IUiServices
         }
     }
 
+    // ---- Windows --------------------------------------------------------------------------------
+
+    private void OnSettingsRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        if (_settingsWindow is null)
+        {
+            _settingsWindow = new SettingsWindow { DataContext = vm.Settings };
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+            _settingsWindow.Show(this);
+        }
+        else
+        {
+            _settingsWindow.Activate();
+        }
+    }
+
+    private void OnLogRequested(object? sender, EventArgs e)
+    {
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        if (_logWindow is null)
+        {
+            _logWindow = new LogWindow { DataContext = vm.Log };
+            _logWindow.Closed += (_, _) => _logWindow = null;
+            _logWindow.Show(this);
+        }
+        else
+        {
+            _logWindow.Close();
+        }
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainWindowViewModel.ShowBrowser))
+        {
+            ApplyBrowserVisibility();
+        }
+    }
+
+    /// <summary>A tool with its own folder tree (time zone, for now) gets the whole area.</summary>
+    private void ApplyBrowserVisibility()
+    {
+        var show = ViewModel?.ShowBrowser ?? true;
+        TreePane.IsVisible = show;
+        TreeSplitter.IsVisible = show;
+        FilmstripPane.IsVisible = show;
+        FilmstripSplitter.IsVisible = show;
+        Grid.SetColumn(ToolHost, show ? 2 : 0);
+        Grid.SetColumnSpan(ToolHost, show ? 1 : 3);
+        Grid.SetRowSpan(ToolHost, show ? 1 : 3);
+    }
+
+    // ---- Dropping folders on the window ---------------------------------------------------------
+
     private void OnDragOver(object? sender, DragEventArgs e)
     {
+        if (e.Handled)
+        {
+            return;
+        }
+
         e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Link : DragDropEffects.None;
     }
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
+        if (e.Handled)
+        {
+            return;
+        }
+
         var items = e.DataTransfer.TryGetFiles();
         var path = items?.Select(i => i.TryGetLocalPath()).FirstOrDefault(p => p is not null);
         if (path is not null)
@@ -71,14 +205,87 @@ public sealed partial class MainWindow : Window, IUiServices
         }
     }
 
-    private void OnLogChanged(object? sender, NotifyCollectionChangedEventArgs e)
+    // ---- Filmstrip: drag source and double-click ------------------------------------------------
+
+    private void OnFilmstripDoubleTapped(object? sender, TappedEventArgs e)
     {
-        if (e.Action != NotifyCollectionChangedAction.Add || e.NewItems is not { Count: > 0 } added)
+        var item = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if (item?.DataContext is MediaItemViewModel media)
+        {
+            ViewModel?.Browser.OpenCommand.Execute(media);
+        }
+    }
+
+    private void OnFilmstripPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _press = null;
+        _keepSelectionItem = null;
+        if (!e.GetCurrentPoint(Filmstrip).Properties.IsLeftButtonPressed || e.ClickCount > 1)
         {
             return;
         }
 
-        var last = added[^1];
-        Dispatcher.UIThread.Post(() => LogList.ScrollIntoView(last!), DispatcherPriority.Background);
+        var item = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>(includeSelf: true);
+        if (item is null)
+        {
+            return;
+        }
+
+        _press = e;
+        _pressPoint = e.GetPosition(Filmstrip);
+        // Pressing an already selected item of a multi-selection must not collapse the selection, or several items
+        // could never be dragged together. The click without drag selects just that item on release.
+        if (item.IsSelected && e.KeyModifiers == KeyModifiers.None && Filmstrip.SelectedItems?.Count > 1)
+        {
+            _keepSelectionItem = item;
+            e.Handled = true;
+        }
+    }
+
+    private async void OnFilmstripPointerMoved(object? sender, PointerEventArgs e)
+    {
+        if (_press is null || _dragging || ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        var delta = e.GetPosition(Filmstrip) - _pressPoint;
+        if (Math.Abs(delta.X) < DragThreshold && Math.Abs(delta.Y) < DragThreshold)
+        {
+            return;
+        }
+
+        var paths = vm.Browser.Selection.SelectMany(i => i.Paths).ToList();
+        var press = _press;
+        _press = null;
+        _keepSelectionItem = null;
+        if (paths.Count == 0)
+        {
+            return;
+        }
+
+        _dragging = true;
+        try
+        {
+            var data = new DataTransfer();
+            data.Add(DataTransferItem.Create(DragFormats.Files, string.Join('\n', paths)));
+            await DragDrop.DoDragDropAsync(press, data, DragDropEffects.Link);
+        }
+        finally
+        {
+            _dragging = false;
+        }
+    }
+
+    private void OnFilmstripPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (_keepSelectionItem is { } item && !_dragging)
+        {
+            Filmstrip.SelectedItems?.Clear();
+            item.IsSelected = true;
+        }
+
+        _press = null;
+        _keepSelectionItem = null;
     }
 }

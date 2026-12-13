@@ -1,0 +1,82 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PhotoTools.App.ViewModels"
+        xmlns:l="using:PhotoTools.App.Localization"
+        x:Class="PhotoTools.App.Views.SettingsWindow"
+        x:DataType="vm:SettingsViewModel"
+        Title="{l:Tr SettingsTitle}"
+        Width="640" Height="680" MinWidth="520" MinHeight="420"
+        WindowStartupLocation="CenterOwner">
+
+  <!-- Settings that apply to all tools. Every change applies and is saved immediately. -->
+
+  <Window.Resources>
+    <DataTemplate x:Key="OptionTemplate" DataType="l:LocalizedOption">
+      <TextBlock Text="{Binding Label}" />
+    </DataTemplate>
+  </Window.Resources>
+
+  <Window.Styles>
+    <Style Selector="TextBlock.header">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Margin" Value="0,14,0,4" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="Margin" Value="0,0,8,0" />
+    </Style>
+  </Window.Styles>
+
+  <ScrollViewer>
+    <StackPanel Margin="16" Spacing="6">
+
+      <TextBlock Classes="header" Text="{l:Tr HeaderAppearance}" Margin="0,0,0,4" />
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="6">
+        <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{l:Tr LabelLanguage}" />
+        <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" x:Name="LanguageCombo"
+                  ItemsSource="{x:Static vm:SettingsViewModel.LanguageOptions}" SelectedItem="{Binding SelectedLanguage}"
+                  ItemTemplate="{StaticResource OptionTemplate}" />
+        <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{l:Tr LabelTheme}" />
+        <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" x:Name="ThemeCombo"
+                  ItemsSource="{x:Static vm:SettingsViewModel.ThemeOptions}" SelectedItem="{Binding SelectedTheme}"
+                  ItemTemplate="{StaticResource OptionTemplate}" />
+      </Grid>
+
+      <TextBlock Classes="header" Text="{l:Tr HeaderExifTool}" />
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="{l:Tr ButtonBrowse}" Command="{Binding BrowseExifToolCommand}" />
+        <TextBox Text="{Binding ExifToolPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="{l:Tr PlaceholderExifToolPath}" />
+      </DockPanel>
+      <TextBlock Text="{Binding ExifToolStatus}" Classes="muted" />
+
+      <TextBlock Classes="header" Text="{l:Tr HeaderWriting}" />
+      <CheckBox Content="{l:Tr CheckKeepBackups}" IsChecked="{Binding KeepBackups}" ToolTip.Tip="{l:Tr TipKeepBackups}" />
+      <CheckBox Content="{l:Tr CheckPreserveModificationTime}" IsChecked="{Binding PreserveModificationTime}" />
+      <CheckBox Content="{l:Tr CheckSkipCloudOnly}" IsChecked="{Binding SkipCloudOnly}" IsVisible="{x:Static vm:SettingsViewModel.IsWindows}"
+                ToolTip.Tip="{l:Tr TipSkipCloudOnly}" />
+
+      <TextBlock Classes="header" Text="{l:Tr HeaderBrowser}" />
+      <CheckBox Content="{l:Tr CheckShowRawJpgSeparately}" IsChecked="{Binding ShowRawJpgSeparately}" ToolTip.Tip="{l:Tr TipShowRawJpgSeparately}" />
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Left" Classes="label" Text="{l:Tr LabelVideoExtensions}" />
+        <TextBox Text="{Binding VideoExtensions, UpdateSourceTrigger=LostFocus}" ToolTip.Tip="{l:Tr TipVideoExtensions}" />
+      </DockPanel>
+
+      <TextBlock Classes="header" Text="{l:Tr GpsMapProvider}" />
+      <ComboBox ItemsSource="{x:Static vm:SettingsViewModel.ProviderOptions}" SelectedItem="{Binding SelectedProvider}" HorizontalAlignment="Stretch" />
+      <StackPanel Spacing="6" IsVisible="{Binding IsCustomProvider}">
+        <TextBox Text="{Binding CustomTemplate, UpdateSourceTrigger=LostFocus}"
+                 PlaceholderText="https://{s}.tiles.example.com/{z}/{x}/{y}.png?key=…" />
+        <TextBox Text="{Binding CustomAttribution, UpdateSourceTrigger=LostFocus}" PlaceholderText="{l:Tr GpsPlaceholderAttribution}" />
+        <TextBlock Text="{Binding ProviderError}" Foreground="OrangeRed" TextWrapping="Wrap" />
+      </StackPanel>
+
+      <TextBlock Classes="header" Text="{l:Tr HeaderSettingsFile}" />
+      <SelectableTextBlock Text="{Binding SettingsFile}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
+    </StackPanel>
+  </ScrollViewer>
+</Window>

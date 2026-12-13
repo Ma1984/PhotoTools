@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
+using PhotoTools.Core.Browse;
 using PhotoTools.Core.Files;
 
 namespace PhotoTools.App.ViewModels;
@@ -32,6 +33,14 @@ public sealed partial class FolderNodeViewModel : ObservableObject
         }
     }
 
+    /// <summary>A top-level node of the shell's folder tree (favorite, user folder or drive).</summary>
+    public FolderNodeViewModel(FolderRoot root, TreeState state)
+        : this(root?.Path ?? throw new ArgumentNullException(nameof(root)), null, state)
+    {
+        Name = root.Name;
+        RootKind = root.Kind;
+    }
+
     private FolderNodeViewModel(FolderNodeViewModel parent, TreeState state)
     {
         Path = string.Empty;
@@ -47,6 +56,22 @@ public sealed partial class FolderNodeViewModel : ObservableObject
     public string Name { get; private set; }
 
     public FolderNodeViewModel? Parent { get; }
+
+    /// <summary>Set on top-level nodes of the shell's tree.</summary>
+    public FolderRootKind? RootKind { get; }
+
+    public bool IsFavorite => RootKind == FolderRootKind.Favorite;
+
+    /// <summary>Icon in front of a top-level node.</summary>
+    public string Glyph => RootKind switch
+    {
+        FolderRootKind.Favorite => "★",
+        FolderRootKind.Drive => "🖴",
+        FolderRootKind.UserFolder => "📁",
+        _ => string.Empty,
+    };
+
+    public bool HasGlyph => RootKind is not null;
 
     public bool IsPlaceholder { get; }
 
@@ -157,6 +182,32 @@ public sealed partial class FolderNodeViewModel : ObservableObject
         {
             EnsureChildrenLoaded();
         }
+    }
+
+    /// <summary>Expands the nodes down to <paramref name="path"/> and returns its node, or null when it is not below this node.</summary>
+    public FolderNodeViewModel? ExpandTo(string path)
+    {
+        if (IsPlaceholder || string.IsNullOrWhiteSpace(path) || !PathUtil.IsSameOrUnder(path, Path))
+        {
+            return null;
+        }
+
+        if (PathUtil.Comparer.Equals(PathUtil.Normalize(path), Path))
+        {
+            return this;
+        }
+
+        IsExpanded = true;
+        EnsureChildrenLoaded();
+        foreach (var child in Children)
+        {
+            if (child.ExpandTo(path) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Loads real children, replacing the placeholder.</summary>

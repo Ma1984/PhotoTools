@@ -2,7 +2,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:PhotoTools.App.ViewModels"
         xmlns:l="using:PhotoTools.App.Localization"
-        xmlns:et="using:PhotoTools.Core.ExifTool"
         xmlns:views="using:PhotoTools.App.Views"
         x:Class="PhotoTools.App.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
@@ -10,98 +9,115 @@
         Width="1400" Height="900" MinWidth="1000" MinHeight="650"
         DragDrop.AllowDrop="True">
 
+  <!-- The shell: tool switch on top, folder tree on the left, the active tool in the middle, the filmstrip at the bottom.
+       Settings and log open in their own windows. -->
+
   <Window.Resources>
     <DataTemplate x:Key="OptionTemplate" DataType="l:LocalizedOption">
       <TextBlock Text="{Binding Label}" />
     </DataTemplate>
-    <DataTemplate x:Key="CommandPreviewTemplate" DataType="vm:CommandPreviewViewModel">
-      <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8">
-        <StackPanel Spacing="6">
-          <DockPanel>
-            <Button DockPanel.Dock="Right" Content="{l:Tr ButtonCopyArgFile}" Command="{Binding CopyArgFileCommand}" />
-            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
-          </DockPanel>
-          <SelectableTextBlock Text="{Binding Invocation}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
-          <ItemsControl ItemsSource="{Binding Arguments}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="et:ExifToolArgument">
-                <Grid ColumnDefinitions="260,*" Margin="0,1">
-                  <SelectableTextBlock Grid.Column="0" Text="{Binding Display}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
-                  <TextBlock Grid.Column="1" Text="{Binding Explanation}" TextWrapping="Wrap" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Text="{l:Tr LabelFiles}" Classes="muted" />
-          <SelectableTextBlock Text="{Binding FilesPreview}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" TextWrapping="Wrap" />
-        </StackPanel>
-      </Border>
-    </DataTemplate>
   </Window.Resources>
 
   <Window.Styles>
-    <Style Selector="TextBlock.label">
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Margin" Value="0,0,6,0" />
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Opacity" Value="0.7" />
     </Style>
     <Style Selector="TextBlock.header">
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Margin" Value="0,8,0,4" />
     </Style>
-    <Style Selector="ListBox.compact ListBoxItem">
-      <Setter Property="Padding" Value="8,2" />
-      <Setter Property="MinHeight" Value="0" />
+    <Style Selector="Button.flat">
+      <Setter Property="Background" Value="Transparent" />
+      <Setter Property="Padding" Value="8,3" />
     </Style>
-    <Style Selector="DataGridCell">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="MinHeight" Value="26" />
+    <Style Selector="ListBox#Filmstrip ListBoxItem">
+      <Setter Property="Padding" Value="3" />
+      <Setter Property="Margin" Value="2,0" />
+      <Setter Property="VerticalContentAlignment" Value="Top" />
     </Style>
-    <Style Selector="TextBlock.muted">
-      <Setter Property="Opacity" Value="0.7" />
+    <Style Selector="Border.thumb">
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BorderBrush" Value="Transparent" />
+      <Setter Property="CornerRadius" Value="3" />
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+    </Style>
+    <Style Selector="Border.thumb.unsaved">
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+    <Style Selector="Border.badge">
+      <Setter Property="Background" Value="#B0000000" />
+      <Setter Property="CornerRadius" Value="2" />
+      <Setter Property="Padding" Value="3,0" />
+      <Setter Property="Margin" Value="3" />
+    </Style>
+    <Style Selector="TabStrip#ToolSwitch TabStripItem">
+      <Setter Property="FontSize" Value="15" />
+      <Setter Property="Padding" Value="12,4" />
+      <Setter Property="MinHeight" Value="34" />
     </Style>
   </Window.Styles>
 
   <Window.KeyBindings>
     <KeyBinding Gesture="Ctrl+S" Command="{Binding SaveShortcutCommand}" />
+    <KeyBinding Gesture="Ctrl+L" Command="{Binding ToggleLogCommand}" />
+    <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding OpenSettingsCommand}" />
+    <KeyBinding Gesture="F5" Command="{Binding Browser.RefreshCommand}" />
   </Window.KeyBindings>
 
-  <Grid RowDefinitions="*,Auto,160" Margin="8">
+  <DockPanel Margin="6">
 
-    <!-- Tool switch. The time zone tool's markup below keeps its original indentation to keep this change reviewable;
-         the shell phase replaces this TabControl. -->
-    <TabControl Grid.Row="0" SelectedIndex="{Binding SelectedToolIndex}" Padding="0,6,0,0">
-    <TabItem Header="{l:Tr TabTimeZone}">
-    <Grid RowDefinitions="Auto,*">
-
-    <!-- Top: exiftool path, root folder, extensions, default zone -->
-    <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,0,0,8">
-      <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{l:Tr LabelExifTool}" />
-      <TextBox Grid.Row="0" Grid.Column="1" Text="{Binding ExifToolPath, UpdateSourceTrigger=LostFocus}" PlaceholderText="{l:Tr PlaceholderExifToolPath}" />
-      <Button Grid.Row="0" Grid.Column="2" Margin="6,0" Content="{l:Tr ButtonBrowse}" Command="{Binding BrowseExifToolCommand}" />
-      <TextBlock Grid.Row="0" Grid.Column="3" Classes="label muted" MinWidth="160" Text="{Binding ExifToolStatus}" />
-
-      <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{l:Tr LabelRootFolder}" />
-      <TextBox Grid.Row="1" Grid.Column="1" Margin="0,4" Text="{Binding RootFolder, UpdateSourceTrigger=LostFocus}" PlaceholderText="{l:Tr PlaceholderRootFolder}" />
-      <Button Grid.Row="1" Grid.Column="2" Margin="6,0" Content="{l:Tr ButtonBrowse}" Command="{Binding BrowseRootCommand}" />
-
-      <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="4" Orientation="Horizontal" Spacing="6">
-        <TextBlock Classes="label" Text="{l:Tr LabelExtensions}" />
-        <TextBox Width="220" Text="{Binding Extensions, UpdateSourceTrigger=LostFocus}" ToolTip.Tip="{l:Tr TipExtensions}" />
-        <TextBlock Classes="label" Margin="18,0,6,0" Text="{l:Tr LabelDefaultZone}" />
-        <AutoCompleteBox Width="260" ItemsSource="{x:Static vm:MainWindowViewModel.AllZones}" Text="{Binding DefaultZoneId, Mode=TwoWay}"
-                         FilterMode="ContainsOrdinal" MinimumPrefixLength="1" MaxDropDownHeight="300" />
-        <TextBlock Classes="label" Foreground="OrangeRed" Text="{Binding DefaultZoneError}" />
+    <!-- Top: tool switch, log and settings -->
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <Button Classes="flat" Content="{l:Tr ButtonLog}" Command="{Binding ToggleLogCommand}" ToolTip.Tip="{l:Tr TipLog}" />
+        <Button Classes="flat" Content="{l:Tr ButtonSettings}" Command="{Binding OpenSettingsCommand}" ToolTip.Tip="{l:Tr TipSettings}" />
       </StackPanel>
-    </Grid>
+      <TabStrip x:Name="ToolSwitch" ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}">
+        <TabStrip.ItemTemplate>
+          <DataTemplate DataType="vm:ToolEntry">
+            <TextBlock Text="{Binding Label}" />
+          </DataTemplate>
+        </TabStrip.ItemTemplate>
+      </TabStrip>
+    </DockPanel>
 
-    <!-- Middle: tree | tabs | right panel -->
-    <Grid Grid.Row="1" ColumnDefinitions="280,4,*,4,320">
+    <!-- Bottom: status bar -->
+    <Border DockPanel.Dock="Bottom" Padding="4,3,4,0">
+      <DockPanel>
+        <Button DockPanel.Dock="Right" Classes="flat" Padding="6,0" Command="{Binding OpenSettingsCommand}"
+                Content="{Binding Settings.ExifToolStatusLine}" ToolTip.Tip="{l:Tr TipExifToolStatus}"
+                Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"
+                Classes.missing="{Binding !Settings.ExifToolFound}" />
+        <Button Classes="flat" Padding="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Command="{Binding ToggleLogCommand}"
+                ToolTip.Tip="{l:Tr TipLog}">
+          <TextBlock Text="{Binding Log.LastLine}" Classes="muted" TextTrimming="CharacterEllipsis" FontSize="12" />
+        </Button>
+      </DockPanel>
+    </Border>
+
+    <!-- Unsaved changes when closing -->
+    <Border DockPanel.Dock="Top" IsVisible="{Binding IsConfirmingClose}" BorderBrush="OrangeRed" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,0,0,6">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <Button Content="{l:Tr ButtonCloseWithoutSaving}" Click="OnCloseWithoutSaving" />
+          <Button Content="{l:Tr ButtonCancel}" Command="{Binding CancelCloseCommand}" Classes="accent" />
+        </StackPanel>
+        <TextBlock Text="{l:Tr ConfirmCloseUnsaved}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </DockPanel>
+    </Border>
+
+    <Grid x:Name="ShellGrid" ColumnDefinitions="260,4,*" RowDefinitions="*,4,170">
 
       <!-- Left: folder tree -->
-      <Border Grid.Column="0" BorderBrush="Gray" BorderThickness="1" CornerRadius="4">
+      <Border x:Name="TreePane" Grid.Column="0" Grid.RowSpan="3" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
         <DockPanel>
-          <TextBlock DockPanel.Dock="Top" Classes="header" Margin="8,6" Text="{l:Tr HeaderFolders}" />
-          <TreeView ItemsSource="{Binding RootNodes}" SelectedItem="{Binding SelectedFolder}" SelectionMode="Single">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="2" Margin="4">
+            <Button Classes="flat" Content="{l:Tr ButtonBrowse}" Command="{Binding Browser.BrowseCommand}" ToolTip.Tip="{l:Tr TipBrowseFolder}" />
+            <ToggleButton Classes="flat" Content="★" IsChecked="{Binding Browser.IsCurrentFavorite, Mode=OneWay}" Command="{Binding Browser.PinCurrentCommand}"
+                          ToolTip.Tip="{l:Tr TipPinFolder}" Background="Transparent" Padding="8,3" />
+            <Button Classes="flat" Content="⟳" Command="{Binding Browser.RefreshCommand}" ToolTip.Tip="{l:Tr TipRefresh}" />
+          </StackPanel>
+          <TreeView x:Name="FolderTree" ItemsSource="{Binding Browser.Roots}" SelectedItem="{Binding Browser.SelectedFolder}" SelectionMode="Single">
             <TreeView.Styles>
               <Style Selector="TreeViewItem" x:DataType="vm:FolderNodeViewModel">
                 <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
@@ -109,11 +125,9 @@
             </TreeView.Styles>
             <TreeView.ItemTemplate>
               <TreeDataTemplate DataType="vm:FolderNodeViewModel" ItemsSource="{Binding Children}">
-                <StackPanel Orientation="Horizontal" Spacing="4">
-                  <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding IsCheckEnabled}" IsVisible="{Binding !IsPlaceholder}"
-                            MinWidth="0" Padding="0" VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" Spacing="5" ToolTip.Tip="{Binding Path}">
+                  <TextBlock Text="{Binding Glyph}" IsVisible="{Binding HasGlyph}" VerticalAlignment="Center" Opacity="0.8" />
                   <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                  <TextBlock Text="{Binding ZoneLabel}" Foreground="DodgerBlue" VerticalAlignment="Center" />
                 </StackPanel>
               </TreeDataTemplate>
             </TreeView.ItemTemplate>
@@ -121,136 +135,63 @@
         </DockPanel>
       </Border>
 
-      <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+      <GridSplitter x:Name="TreeSplitter" Grid.Column="1" Grid.RowSpan="3" ResizeDirection="Columns" />
 
-      <!-- Center: tabs -->
-      <TabControl Grid.Column="2">
-        <TabItem Header="{l:Tr TabFiles}">
-          <DockPanel>
-            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,6">
-              <CheckBox Content="{l:Tr CheckHideSkipped}" IsChecked="{Binding HideSkipped}" />
-              <TextBlock Classes="label muted" Text="{Binding RowCountText}" />
-              <TextBlock Classes="label" Text="{Binding ShortSummary}" />
-            </StackPanel>
-            <DataGrid ItemsSource="{Binding VisibleRows}" IsReadOnly="True" CanUserSortColumns="True" CanUserResizeColumns="True"
-                      GridLinesVisibility="Horizontal" HeadersVisibility="Column">
-              <DataGrid.Columns>
-                <DataGridTextColumn Header="{l:Tr ColumnFile}" Binding="{Binding File}" x:DataType="vm:FileRowViewModel" Width="*" MinWidth="120" />
-                <DataGridTextColumn Header="{l:Tr ColumnTaken}" Binding="{Binding Taken}" x:DataType="vm:FileRowViewModel" Width="135" />
-                <DataGridTextColumn Header="{l:Tr ColumnExisting}" Binding="{Binding ExistingOffset}" x:DataType="vm:FileRowViewModel" Width="100" />
-                <DataGridTextColumn Header="{l:Tr ColumnZone}" Binding="{Binding Zone}" x:DataType="vm:FileRowViewModel" Width="170" />
-                <DataGridTextColumn Header="{l:Tr ColumnNew}" Binding="{Binding NewOffset}" x:DataType="vm:FileRowViewModel" Width="72" />
-                <DataGridTextColumn Header="{l:Tr ColumnStatus}" Binding="{Binding Status}" x:DataType="vm:FileRowViewModel" Width="180" />
-              </DataGrid.Columns>
-            </DataGrid>
-          </DockPanel>
-        </TabItem>
-
-        <TabItem Header="{l:Tr TabCommand}">
-          <ScrollViewer>
-            <StackPanel Spacing="10" Margin="0,0,12,0">
-              <TextBlock TextWrapping="Wrap" Classes="muted" Text="{l:Tr CommandIntro}" />
-              <TextBlock Classes="header" Text="{l:Tr HeaderWriteCommands}" />
-              <TextBlock Classes="muted" Text="{l:Tr NothingToWrite}" IsVisible="{Binding !WritePreviews.Count}" />
-              <ItemsControl ItemsSource="{Binding WritePreviews}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate DataType="vm:CommandPreviewViewModel">
-                    <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CommandPreviewTemplate}" Margin="0,0,0,10" />
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <TextBlock Classes="header" Text="{l:Tr HeaderScanCommand}" />
-              <ContentControl Content="{Binding ScanPreview}" ContentTemplate="{StaticResource CommandPreviewTemplate}" />
-            </StackPanel>
-          </ScrollViewer>
-        </TabItem>
-      </TabControl>
-
-      <GridSplitter Grid.Column="3" ResizeDirection="Columns" />
-
-      <!-- Right: zone picker, options, actions, summary -->
-      <ScrollViewer Grid.Column="4">
-        <StackPanel Margin="8,0,4,0" Spacing="4">
-          <TextBlock Classes="header" Text="{l:Tr HeaderSelectedFolder}" Margin="0,0,0,4" />
-          <TextBlock Text="{Binding SelectedFolderInfo}" TextWrapping="Wrap" Height="72" TextTrimming="CharacterEllipsis" />
-          <StackPanel IsEnabled="{Binding HasSelectedFolder}" Spacing="4">
-            <TextBox PlaceholderText="{l:Tr PlaceholderZoneSearch}" Text="{Binding ZoneFilter}" />
-            <ListBox Classes="compact" Height="130" ItemsSource="{Binding FilteredZones}" SelectedItem="{Binding SelectedZone}" />
-            <Button Content="{l:Tr ButtonResetZone}" Command="{Binding ResetZoneCommand}" />
-          </StackPanel>
-
-          <TextBlock Classes="header" Text="{l:Tr HeaderOptions}" />
-          <!-- Label above the combo: the Czech label is too long to share a line in the 320 px panel. -->
-          <TextBlock Classes="label" Text="{l:Tr LabelAmbiguousPolicy}" TextWrapping="Wrap" />
-          <ComboBox ItemsSource="{x:Static vm:MainWindowViewModel.AmbiguousPolicies}" SelectedItem="{Binding SelectedAmbiguousPolicy}" MinWidth="140"
-                    ItemTemplate="{StaticResource OptionTemplate}" />
-          <CheckBox Content="{l:Tr CheckKeepBackups}" IsChecked="{Binding KeepBackups}"
-                    ToolTip.Tip="{l:Tr TipKeepBackups}" />
-          <CheckBox Content="{l:Tr CheckPreserveModificationTime}" IsChecked="{Binding PreserveModificationTime}" />
-          <CheckBox Content="{l:Tr CheckSkipCloudOnly}" IsChecked="{Binding SkipCloudOnly}" IsVisible="{x:Static vm:MainWindowViewModel.IsWindows}"
-                    ToolTip.Tip="{l:Tr TipSkipCloudOnly}" />
-
-          <TextBlock Classes="header" Text="{l:Tr HeaderAppearance}" />
-          <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" RowSpacing="4">
-            <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{l:Tr LabelLanguage}" />
-            <ComboBox Grid.Row="0" Grid.Column="1" HorizontalAlignment="Stretch" x:Name="LanguageCombo"
-                      ItemsSource="{x:Static vm:MainWindowViewModel.LanguageOptions}" SelectedItem="{Binding SelectedLanguage}"
-                      ItemTemplate="{StaticResource OptionTemplate}" />
-            <TextBlock Grid.Row="1" Grid.Column="0" Classes="label" Text="{l:Tr LabelTheme}" />
-            <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" x:Name="ThemeCombo"
-                      ItemsSource="{x:Static vm:MainWindowViewModel.ThemeOptions}" SelectedItem="{Binding SelectedTheme}"
-                      ItemTemplate="{StaticResource OptionTemplate}" />
-          </Grid>
-
-          <TextBlock Classes="header" Text="{l:Tr HeaderActions}" />
-          <Button Content="{l:Tr ButtonScan}" Command="{Binding ScanCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-          <Button Content="{Binding ApplyButtonText}" Command="{Binding RequestApplyCommand}" HorizontalAlignment="Stretch"
-                  HorizontalContentAlignment="Center" Classes="accent" />
-          <Border IsVisible="{Binding IsConfirmingApply}" BorderBrush="OrangeRed" BorderThickness="1" CornerRadius="4" Padding="8">
-            <StackPanel Spacing="6">
-              <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" />
-              <StackPanel Orientation="Horizontal" Spacing="6">
-                <Button Content="{l:Tr ButtonConfirmWrite}" Command="{Binding ConfirmApplyCommand}" Classes="accent" />
-                <Button Content="{l:Tr ButtonCancel}" Command="{Binding CancelApplyCommand}" />
-              </StackPanel>
-            </StackPanel>
-          </Border>
-          <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsBusy}">
-            <ProgressBar IsIndeterminate="True" Width="120" />
-            <Button Content="{l:Tr ButtonCancel}" Command="{Binding CancelCommand}" />
-          </StackPanel>
-          <TextBlock Text="{Binding ProgressText}" Classes="muted" />
-          <TextBlock Text="{Binding VerificationText}" TextWrapping="Wrap" FontWeight="SemiBold" />
-
-          <TextBlock Classes="header" Text="{l:Tr HeaderSummary}" />
-          <TextBlock Text="{Binding SummaryText}" />
-        </StackPanel>
-      </ScrollViewer>
-    </Grid>
-
-    </Grid>
-    </TabItem>
-    <TabItem Header="{l:Tr TabGps}">
-      <views:GpsView DataContext="{Binding Gps}" />
-    </TabItem>
-    </TabControl>
-
-    <GridSplitter Grid.Row="1" ResizeDirection="Rows" Height="4" />
-
-    <!-- Bottom: log (shared by all tools) -->
-    <DockPanel Grid.Row="2">
-      <DockPanel DockPanel.Dock="Top">
-        <Button DockPanel.Dock="Right" Content="{l:Tr ButtonClear}" Command="{Binding ClearLogCommand}" Padding="8,2" />
-        <TextBlock Classes="header" Margin="0,2" Text="{l:Tr HeaderLog}" />
-      </DockPanel>
-      <ListBox x:Name="LogList" Classes="compact" ItemsSource="{Binding LogLines}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" FontSize="12">
-        <ListBox.ItemTemplate>
-          <DataTemplate x:DataType="x:String">
-            <SelectableTextBlock Text="{Binding}" />
+      <!-- Center: the active tool -->
+      <ContentControl x:Name="ToolHost" Grid.Column="2" Grid.Row="0" Content="{Binding CurrentTool}">
+        <ContentControl.DataTemplates>
+          <DataTemplate DataType="vm:GpsViewModel">
+            <views:GpsView />
           </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-    </DockPanel>
-  </Grid>
+          <DataTemplate DataType="vm:TimeZoneToolViewModel">
+            <views:TimeZoneView />
+          </DataTemplate>
+        </ContentControl.DataTemplates>
+      </ContentControl>
 
+      <GridSplitter x:Name="FilmstripSplitter" Grid.Column="2" Grid.Row="1" ResizeDirection="Rows" />
+
+      <!-- Bottom: filmstrip -->
+      <Border x:Name="FilmstripPane" Grid.Column="2" Grid.Row="2" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="6,3">
+            <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:BrowserViewModel.Filters}" SelectedItem="{Binding Browser.SelectedFilter}"
+                      ItemTemplate="{StaticResource OptionTemplate}" MinWidth="110" ToolTip.Tip="{l:Tr GpsTipFilter}" />
+            <TextBlock Text="{Binding Browser.CurrentFolder}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis"
+                       MaxWidth="700" Margin="0,0,10,0" />
+            <TextBlock Text="{Binding Browser.InfoText}" Classes="muted" VerticalAlignment="Center" />
+          </DockPanel>
+          <ListBox x:Name="Filmstrip" ItemsSource="{Binding Browser.Items}" SelectionMode="Multiple"
+                   ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                   Background="Transparent">
+            <ListBox.ItemsPanel>
+              <ItemsPanelTemplate>
+                <VirtualizingStackPanel Orientation="Horizontal" />
+              </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="vm:MediaItemViewModel">
+                <StackPanel Width="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).Browser.ThumbnailWidth}" ToolTip.Tip="{Binding ToolTip}">
+                  <Border Classes="thumb" Classes.unsaved="{Binding IsUnsaved}"
+                          Height="{Binding $parent[ListBox].((vm:MainWindowViewModel)DataContext).Browser.ThumbnailHeight}">
+                    <Panel>
+                      <Image Source="{Binding Thumbnail}" Stretch="Uniform" />
+                      <TextBlock Text="{Binding PlaceholderGlyph}" IsVisible="{Binding ShowPlaceholder}" FontSize="28" Opacity="0.5"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      <Border Classes="badge" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                        <TextBlock Text="{Binding Badge}" Foreground="White" FontSize="9" />
+                      </Border>
+                      <TextBlock Text="{Binding ToolMark}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="3" FontSize="12" />
+                    </Panel>
+                  </Border>
+                  <TextBlock Text="{Binding Name}" FontSize="11" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Margin="0,2,0,0" />
+                  <TextBlock Text="{Binding ToolStatus}" FontSize="10" Opacity="0.7" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
 </Window>

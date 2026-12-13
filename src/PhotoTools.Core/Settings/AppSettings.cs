@@ -42,21 +42,30 @@ public sealed class AppSettings
     /// <summary>Checked folders (absolute paths) of the last session.</summary>
     public List<string> CheckedFolders { get; set; } = [];
 
-    // ---- GPS mode ---------------------------------------------------------------------------------
+    // ---- Shell ------------------------------------------------------------------------------------
 
-    /// <summary>0 = time zone tool, 1 = GPS tool. Replaced by the shell's tool switch later.</summary>
-    public int SelectedTool { get; set; }
+    /// <summary>The active tool: "timezone", "gps", … (see the shell's tool list).</summary>
+    public string SelectedToolId { get; set; } = "gps";
 
-    /// <summary>Root of the GPS mode folder tree (empty: same as <see cref="RootFolder"/>).</summary>
-    public string GpsRootFolder { get; set; } = string.Empty;
+    /// <summary>Folder shown in the browser (filmstrip).</summary>
+    public string BrowserFolder { get; set; } = string.Empty;
 
-    /// <summary>Folder whose files the GPS mode shows.</summary>
-    public string GpsFolder { get; set; } = string.Empty;
+    /// <summary>Folders pinned at the top of the folder tree, in order.</summary>
+    public List<string> FavoriteFolders { get; set; } = [];
 
-    public MediaFilter GpsMediaFilter { get; set; } = MediaFilter.All;
+    /// <summary>All / Photos / Videos.</summary>
+    public MediaFilter MediaFilter { get; set; } = MediaFilter.All;
+
+    /// <summary>Show a raw file and the JPEG with the same name as two filmstrip items (default: one item, like Lightroom).</summary>
+    public bool ShowRawJpgSeparately { get; set; }
+
+    /// <summary>Filmstrip height in pixels (thumbnail size follows it).</summary>
+    public double FilmstripHeight { get; set; } = 170;
 
     /// <summary>Video extensions, comma separated.</summary>
     public string VideoExtensions { get; set; } = MediaTypes.DefaultVideoExtensions;
+
+    // ---- GPS tool ---------------------------------------------------------------------------------
 
     /// <summary>Map provider id: one of <see cref="MapProviders.BuiltIn"/> or <see cref="MapProviders.CustomId"/>.</summary>
     public string MapProviderId { get; set; } = MapProviders.OpenStreetMapId;
