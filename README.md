@@ -91,6 +91,17 @@ changes of the **GPS**, **Rating & caption** and **Keywords** tools (their tabs 
 usual confirmation. Keywords are added to the ones the files already have; title and caption are pasted only when
 checked.
 
+## Smart filter
+
+The **Filter** button above the filmstrip (next to All/Photos/Videos) opens a small panel: minimum
+rating, color label (or no label), part of a keyword (case and accents ignored, hierarchy paths
+included, so `praha` finds `Místa|Praha`), with/without position, camera and lens (choices come from
+the current folder). When a filter is active, its summary with a ✕ stands next to the button and the
+filmstrip says "2 of 3 items (filtered)"; the filter stays when you switch folders. Metadata is read
+with one ExifTool call when the filter is first used and re-read only for files that changed on
+disk; a raw file's XMP sidecar gives its rating, label and keywords (as in Lightroom). Tools work on
+the filtered items.
+
 ## Import tool
 
 The **Import** tool copies photos and videos from a memory card (or any folder) into the photo library, sorted by capture

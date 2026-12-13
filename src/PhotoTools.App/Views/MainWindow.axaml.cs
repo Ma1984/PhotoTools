@@ -39,6 +39,7 @@ public sealed partial class MainWindow : Window, IUiServices
         Filmstrip.AddHandler(PointerMovedEvent, OnFilmstripPointerMoved, RoutingStrategies.Tunnel);
         Filmstrip.AddHandler(PointerReleasedEvent, OnFilmstripPointerReleased, RoutingStrategies.Tunnel);
         Filmstrip.DoubleTapped += OnFilmstripDoubleTapped;
+        ((Avalonia.Controls.Primitives.PopupFlyoutBase)SmartFilterButton.Flyout!).Opening += (_, _) => _ = ViewModel?.Browser.PrepareFilterAsync();
         Filmstrip.SelectionChanged += (_, _) =>
         {
             if (!_syncingSelection)

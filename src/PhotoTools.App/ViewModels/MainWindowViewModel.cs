@@ -3,6 +3,8 @@ using CommunityToolkit.Mvvm.Input;
 using PhotoTools.App.Localization;
 using PhotoTools.App.Services;
 using PhotoTools.Core.Address;
+using PhotoTools.Core.ExifTool;
+using PhotoTools.Core.Library;
 using PhotoTools.Core.Settings;
 
 namespace PhotoTools.App.ViewModels;
@@ -42,7 +44,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Settings.Changed += OnSettingsChanged;
         thumbnails?.UseExifTool(() => _settings.ExifToolPath);
         var zones = new TreeState(_settings.FolderZones, []);
-        Browser = new BrowserViewModel(_settings, SaveSettings, Log, thumbnails, zones);
+        var index = new PhotoIndex((files, ct) => PhotoFactsReader.ReadAsync(new ExifToolRunner(_settings.ExifToolPath), files, cancellationToken: ct));
+        Browser = new BrowserViewModel(_settings, SaveSettings, Log, thumbnails, zones, index);
         Browser.ItemsChanged += (_, _) => SelectedTool?.Tool.OnItemsChanged(Browser.Items);
         Browser.SelectionChanged += (_, _) => SelectedTool?.Tool.OnSelectionChanged(Browser.Selection);
 

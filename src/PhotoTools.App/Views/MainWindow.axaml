@@ -222,6 +222,50 @@
           <DockPanel DockPanel.Dock="Top" Margin="6,3">
             <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:BrowserViewModel.Filters}" SelectedItem="{Binding Browser.SelectedFilter}"
                       ItemTemplate="{StaticResource OptionTemplate}" MinWidth="110" ToolTip.Tip="{l:Tr GpsTipFilter}" />
+            <Button x:Name="SmartFilterButton" DockPanel.Dock="Right" Margin="0,0,6,0" IsVisible="{Binding Browser.CanFilter}"
+                    Classes.accent="{Binding Browser.SmartFilter.IsActive}" ToolTip.Tip="{l:Tr FltTip}">
+              <TextBlock Text="{l:Tr FltButton}" />
+              <Button.Flyout>
+                <Flyout Placement="TopEdgeAlignedRight">
+                  <Grid x:Name="SmartFilterPanel" ColumnDefinitions="Auto,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto" Width="360"
+                        DataContext="{Binding Browser.SmartFilter}">
+                    <Grid.Styles>
+                      <Style Selector="TextBlock.caption">
+                        <Setter Property="VerticalAlignment" Value="Center" />
+                        <Setter Property="Margin" Value="0,0,10,6" />
+                      </Style>
+                      <Style Selector="ComboBox, TextBox">
+                        <Setter Property="Margin" Value="0,0,0,6" />
+                        <Setter Property="Width" Value="250" />
+                      </Style>
+                    </Grid.Styles>
+                    <TextBlock Classes="caption" Grid.Row="0" Text="{l:Tr FltRating}" />
+                    <ComboBox x:Name="FilterRating" Grid.Row="0" Grid.Column="1" ItemsSource="{x:Static vm:SmartFilterViewModel.Ratings}"
+                              SelectedItem="{Binding SelectedRating}" ItemTemplate="{StaticResource OptionTemplate}" />
+                    <TextBlock Classes="caption" Grid.Row="1" Text="{l:Tr FltLabel}" />
+                    <ComboBox x:Name="FilterLabel" Grid.Row="1" Grid.Column="1" ItemsSource="{x:Static vm:SmartFilterViewModel.LabelChoices}"
+                              SelectedItem="{Binding SelectedLabel}" ItemTemplate="{StaticResource OptionTemplate}" />
+                    <TextBlock Classes="caption" Grid.Row="2" Text="{l:Tr FltKeyword}" />
+                    <TextBox x:Name="FilterKeyword" Grid.Row="2" Grid.Column="1" Text="{Binding Keyword}" Watermark="{l:Tr FltKeywordHint}" />
+                    <TextBlock Classes="caption" Grid.Row="3" Text="{l:Tr FltPosition}" />
+                    <ComboBox x:Name="FilterPosition" Grid.Row="3" Grid.Column="1" ItemsSource="{x:Static vm:SmartFilterViewModel.Positions}"
+                              SelectedItem="{Binding SelectedPosition}" ItemTemplate="{StaticResource OptionTemplate}" />
+                    <TextBlock Classes="caption" Grid.Row="4" Text="{l:Tr FltCamera}" />
+                    <ComboBox x:Name="FilterCamera" Grid.Row="4" Grid.Column="1" ItemsSource="{Binding Cameras}" SelectedItem="{Binding SelectedCamera}"
+                              PlaceholderText="{l:Tr FltAny}" />
+                    <TextBlock Classes="caption" Grid.Row="5" Text="{l:Tr FltLens}" />
+                    <ComboBox x:Name="FilterLens" Grid.Row="5" Grid.Column="1" ItemsSource="{Binding Lenses}" SelectedItem="{Binding SelectedLens}"
+                              PlaceholderText="{l:Tr FltAny}" />
+                    <Button Grid.Row="6" Grid.Column="1" HorizontalAlignment="Right" Command="{Binding ClearCommand}" Content="{l:Tr FltClear}" />
+                  </Grid>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="4" Margin="0,0,8,0" IsVisible="{Binding Browser.SmartFilter.IsActive}">
+              <TextBlock x:Name="SmartFilterSummary" Text="{Binding Browser.SmartFilter.Summary}" VerticalAlignment="Center" FontSize="12"
+                         MaxWidth="380" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Browser.SmartFilter.Summary}" />
+              <Button Background="Transparent" BorderThickness="0" Padding="4,0" Content="✕" Command="{Binding Browser.SmartFilter.ClearCommand}" ToolTip.Tip="{l:Tr FltClear}" />
+            </StackPanel>
             <TextBlock Text="{Binding Browser.CurrentFolder}" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="PathSegmentEllipsis"
                        MaxWidth="700" Margin="0,0,10,0" />
             <TextBlock Text="{Binding Browser.InfoText}" Classes="muted" VerticalAlignment="Center" />
