@@ -61,7 +61,7 @@ the offset appended (`2026:07:15 12:00:00+05:30`), which is how Lightroom stores
 
 ## Window layout (shell)
 
-PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, **Keywords**, **Rating**, **Address**, **Duplicates**, **Backups**).
+PhotoTools is one window with several tools, switched at the top (**Import**, **GPS**, **Time zone**, **Time shift**, **Keywords**, **Rating**, **Address**, **Duplicates**, **Backups**).
 
 - **Folder tree** (left): favorites (★) on top, then Pictures, Videos, OneDrive, Desktop, the home folder and the
   drives, like the file manager. **★** pins the current folder to the favorites (click again to unpin), **⟳** (F5)
@@ -89,6 +89,20 @@ Each tool works on the folder open in the tree and on the filmstrip selection.
 pastes them into the selection after asking which of them to use. Pasting writes nothing: the values become unsaved
 changes of the **GPS**, **Rating** and **Keywords** tools (their tabs show a dot), saved there with Ctrl+S and the
 usual confirmation. Keywords are added to the ones the files already have.
+
+## Import tool
+
+The **Import** tool copies photos and videos from a memory card (or any folder) into the photo library, sorted by capture
+date: `DEST/2026/2026-07-14/P1010001.JPG` with the default pattern `yyyy/yyyy-MM-dd` (a .NET date format, `/` between
+folders; the destination defaults to Pictures).
+
+- **Preview** reads the capture times (photos: `DateTimeOriginal`, videos: QuickTime `CreateDate`; without one the
+  file date is used and marked `*`) and lists where each file goes. A raw file and its JPEG stay together.
+- Nothing is overwritten and the card is only read: a name already taken gets `_1`, `_2` …; a file already imported
+  (same content, or same name and capture time, e.g. after its time zone was written) is skipped.
+- **Import** asks first, copies (keeping the modification time, checking the size), gives the new date folders the chosen
+  time zone (as in the **Time zone** tool) and, when checked, writes the offsets into the photos right away.
+  **Open imported folder** shows them in the filmstrip.
 
 ## GPS tool
 

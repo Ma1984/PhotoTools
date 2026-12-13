@@ -70,6 +70,23 @@ public sealed class AppSettings
     /// <summary>The keyword library: hierarchical paths "Places|Europe|Norway" (ancestors implied).</summary>
     public List<string> Keywords { get; set; } = [];
 
+    // ---- Import tool -------------------------------------------------------------------------------
+
+    /// <summary>Last card folder imported from.</summary>
+    public string ImportSource { get; set; } = string.Empty;
+
+    /// <summary>Root the imported files go below; empty means the Pictures folder.</summary>
+    public string ImportDestination { get; set; } = string.Empty;
+
+    /// <summary>Folders below the destination, a date format with "/" between folders.</summary>
+    public string ImportPattern { get; set; } = Import.ImportPlanner.DefaultPattern;
+
+    /// <summary>Time zone the photos of the import were taken in.</summary>
+    public string ImportZoneId { get; set; } = DefaultZone;
+
+    /// <summary>Write the time zone offsets into the imported photos right after copying.</summary>
+    public bool ImportWriteZone { get; set; } = true;
+
     // ---- GPS tool ---------------------------------------------------------------------------------
 
     /// <summary>Map provider id: one of <see cref="MapProviders.BuiltIn"/> or <see cref="MapProviders.CustomId"/>.</summary>
