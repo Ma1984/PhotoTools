@@ -188,6 +188,9 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
+Alternatively create the release on GitHub (*Releases → Draft a new release*, new tag `v1.0.0`): creating the tag starts
+the same workflow, which then attaches the packages to that release.
+
 The workflow runs the tests, then publishes a self-contained single-file build for **win-x64** (`.zip`) and
 **linux-x64** (`.tar.gz`) with the version taken from the tag. It then creates a GitHub Release with both files
 attached; tags with a suffix such as `v1.1.0-rc.1` become pre-releases. The publish settings live in the App project,

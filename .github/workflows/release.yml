@@ -100,14 +100,20 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Create release
+      # Works both for a pushed tag and for a release created by hand on GitHub (which creates the tag):
+      # an existing release only gets the packages attached.
+      - name: Create release or attach packages
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           ls -la dist
-          prerelease=""
-          if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease="--prerelease"; fi
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "ExifOffsetTool ${GITHUB_REF_NAME}" \
-            --generate-notes $prerelease
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            prerelease=""
+            if [[ "$GITHUB_REF_NAME" == *-* ]]; then prerelease="--prerelease"; fi
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "ExifOffsetTool ${GITHUB_REF_NAME}" \
+              --generate-notes $prerelease
+          fi
