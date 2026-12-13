@@ -1,4 +1,3 @@
-using System.Globalization;
 using Avalonia;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
@@ -13,11 +12,9 @@ namespace PhotoTools.App.Services;
 public sealed class AppearanceService : IAppearance
 {
     // The OS language, captured before the app changes CurrentUICulture.
-    private static readonly CultureInfo SystemUiCulture = CultureInfo.CurrentUICulture;
-
     public void ApplyLanguage(AppLanguage language)
     {
-        Loc.Instance.SetCulture(UiLanguage.Resolve(language, SystemUiCulture));
+        Loc.Instance.SetCulture(UiLanguage.Resolve(language, Loc.SystemUICulture));
     }
 
     public void ApplyTheme(AppTheme theme)

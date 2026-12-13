@@ -14,6 +14,12 @@ public sealed class Loc : INotifyPropertyChanged
     {
     }
 
+    /// <summary>
+    /// The operating system's UI culture, captured before the app (or a test) changes the culture: every change goes
+    /// through <see cref="SetCulture"/>, which first initializes this class.
+    /// </summary>
+    public static CultureInfo SystemUICulture { get; } = CultureInfo.CurrentUICulture;
+
     public static Loc Instance { get; } = new();
 
     public event PropertyChangedEventHandler? PropertyChanged;
