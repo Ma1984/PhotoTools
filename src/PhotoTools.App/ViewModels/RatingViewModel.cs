@@ -27,12 +27,21 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
     private int _readGeneration;
     private bool _active;
 
-    public RatingViewModel(AppSettings settings, LogViewModel log)
+    private readonly Action _saveSettings;
+
+    public RatingViewModel(AppSettings settings, LogViewModel log, Action? saveSettings = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(log);
         _settings = settings;
         _log = log;
+        _saveSettings = saveSettings ?? (() => { });
+        foreach (var template in settings.MetadataTemplates)
+        {
+            Templates.Add(template);
+        }
+
+        SelectedTemplate = Templates.FirstOrDefault();
         _session.Changed += (_, _) => OnSessionChanged();
         Loc.Instance.CultureChanged += OnCultureChanged;
         UpdateSelection();
@@ -265,6 +274,119 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
         return HasSelection && (TitleText != _shownTitle || CaptionText != _shownCaption);
     }
 
+    // ---- Templates (author, copyright, contact) ---------------------------------------------------
+
+    public ObservableCollection<MetadataTemplate> Templates { get; } = [];
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyTemplateCommand), nameof(EditTemplateCommand), nameof(DeleteTemplateCommand))]
+    public partial MetadataTemplate? SelectedTemplate { get; set; }
+
+    /// <summary>Author and copyright of the selection: the common values or a note that they differ.</summary>
+    [ObservableProperty]
+    public partial string SelectionAuthor { get; set; } = string.Empty;
+
+    /// <summary>The template editor is open (a copy is edited; Save stores it).</summary>
+    [ObservableProperty]
+    public partial bool IsEditingTemplate { get; set; }
+
+    /// <summary>The template being edited.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveTemplateCommand))]
+    public partial MetadataTemplate? EditedTemplate { get; set; }
+
+    private MetadataTemplate? _editOriginal;
+
+    /// <summary>Year used for "{year}" in a template's copyright (tests set it).</summary>
+    public Func<int> CurrentYear { get; init; } = () => DateTime.Now.Year;
+
+    [RelayCommand(CanExecute = nameof(CanApplyTemplate))]
+    private void ApplyTemplate()
+    {
+        if (IsBusy || IsConfirmingSave)
+        {
+            StatusText = Loc.Instance["GpsFinishSaveFirst"];
+            return;
+        }
+
+        var files = SelectedFiles;
+        var values = SelectedTemplate!.Values(CurrentYear());
+        var count = files.Count(f => values.Any(v => _session.Effective(f, v.Key) != v.Value));
+        foreach (var (field, value) in values)
+        {
+            _session.Set(files, field, value);
+        }
+
+        StatusText = Loc.Format("TplApplied", SelectedTemplate.Name, count);
+    }
+
+    private bool CanApplyTemplate() => HasSelection && SelectedTemplate is not null;
+
+    [RelayCommand]
+    private void NewTemplate()
+    {
+        _editOriginal = null;
+        EditedTemplate = new MetadataTemplate { Name = Loc.Instance["TplNewName"] };
+        IsEditingTemplate = true;
+    }
+
+    [RelayCommand(CanExecute = nameof(HasTemplate))]
+    private void EditTemplate()
+    {
+        _editOriginal = SelectedTemplate;
+        EditedTemplate = SelectedTemplate!.Copy();
+        IsEditingTemplate = true;
+    }
+
+    private bool HasTemplate() => SelectedTemplate is not null;
+
+    [RelayCommand(CanExecute = nameof(CanSaveTemplate))]
+    private void SaveTemplate()
+    {
+        var edited = EditedTemplate!;
+        edited.Name = edited.Name.Trim();
+        var index = _editOriginal is null ? -1 : Templates.IndexOf(_editOriginal);
+        if (index >= 0)
+        {
+            Templates[index] = edited;
+        }
+        else
+        {
+            Templates.Add(edited);
+        }
+
+        StoreTemplates();
+        SelectedTemplate = edited;
+        IsEditingTemplate = false;
+        EditedTemplate = null;
+        StatusText = Loc.Format("TplSaved", edited.Name);
+    }
+
+    private bool CanSaveTemplate() => EditedTemplate is not null;
+
+    [RelayCommand]
+    private void CancelTemplate()
+    {
+        IsEditingTemplate = false;
+        EditedTemplate = null;
+    }
+
+    [RelayCommand(CanExecute = nameof(HasTemplate))]
+    private void DeleteTemplate()
+    {
+        var template = SelectedTemplate!;
+        Templates.Remove(template);
+        StoreTemplates();
+        SelectedTemplate = Templates.FirstOrDefault();
+        StatusText = Loc.Format("TplDeleted", template.Name);
+    }
+
+    private void StoreTemplates()
+    {
+        _settings.MetadataTemplates = [.. Templates];
+        _saveSettings();
+    }
+
     [RelayCommand]
     private void ClearLabel()
     {
@@ -370,6 +492,7 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
             SelectionInfo = _selected.Count == 0 ? Loc.Instance["RatingSelectHint"] : Loc.Instance["RatingNotRead"];
             SelectionRating = string.Empty;
             SelectionLabel = string.Empty;
+            SelectionAuthor = string.Empty;
             CurrentRating = 0;
             ShowText(string.Empty, string.Empty, string.Empty, string.Empty);
         }
@@ -381,6 +504,7 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
             SelectionRating = ratings.Count > 1 ? Loc.Instance["RatingMixed"] : MetadataValues.Stars(ratings[0]) is { Length: > 0 } stars ? stars : Loc.Instance["RatingNone"];
             SelectionLabel = labels.Count > 1 ? Loc.Instance["RatingMixed"] : labels[0].Length > 0 ? LabelName(labels[0]) : Loc.Instance["RatingNone"];
             CurrentRating = ratings.Count == 1 && int.TryParse(ratings[0], out var r) && r > 0 ? r : 0;
+            SelectionAuthor = Common(files, MetadataField.Creator) + "  ·  " + Common(files, MetadataField.Rights);
             var titles = files.Select(f => _session.Effective(f, MetadataField.Title)).Distinct(StringComparer.Ordinal).ToList();
             var captions = files.Select(f => _session.Effective(f, MetadataField.Caption)).Distinct(StringComparer.Ordinal).ToList();
             ShowText(
@@ -392,6 +516,13 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
 
         OnPropertyChanged(nameof(HasSelection));
         ApplyTextCommand.NotifyCanExecuteChanged();
+        ApplyTemplateCommand.NotifyCanExecuteChanged();
+    }
+
+    private string Common(IReadOnlyList<string> files, MetadataField field)
+    {
+        var values = files.Select(f => _session.Effective(f, field)).Distinct(StringComparer.Ordinal).ToList();
+        return values.Count > 1 ? Loc.Instance["RatingMixed"] : values[0].Length > 0 ? values[0] : Loc.Instance["TplNoValue" + field];
     }
 
     private void ShowText(string title, string titlePlaceholder, string caption, string captionPlaceholder)

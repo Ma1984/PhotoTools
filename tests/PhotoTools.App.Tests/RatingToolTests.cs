@@ -104,6 +104,107 @@ public sealed class RatingToolTests : IDisposable
     }
 
     [Fact]
+    public Task Templates_are_created_applied_and_kept_in_settings()
+    {
+        return Ui.RunAsync(async () =>
+        {
+            Loc.Instance.SetCulture(UiLanguage.English);
+            _folder.Create("a.jpg", "b.jpg");
+            var settings = new AppSettings { BrowserFolder = _folder.Root, ExifToolPath = "phototools-no-exiftool" };
+            var saves = 0;
+            var log = new LogViewModel();
+            var browser = new BrowserViewModel(settings, () => { }, log, null);
+            using var tool = new RatingViewModel(settings, log, () => saves++) { CurrentYear = () => 2026 };
+            browser.ItemsChanged += (_, _) => tool.OnItemsChanged(browser.Items);
+            browser.SelectionChanged += (_, _) => tool.OnSelectionChanged(browser.Selection);
+            await TestFolder.WaitForAsync(() => browser.Items.Count == 2);
+            tool.Activate(browser.Items, browser.Selection);
+            tool.SetReadings(browser.Items.Select(i => new MetadataReading(i.FullPath, new Dictionary<MetadataField, string>
+            {
+                [MetadataField.Creator] = i.Name == "a.jpg" ? "Someone" : string.Empty,
+            })));
+
+            Assert.Empty(tool.Templates);
+            Assert.False(tool.ApplyTemplateCommand.CanExecute(null));
+            tool.NewTemplateCommand.Execute(null);
+            Assert.True(tool.IsEditingTemplate);
+            tool.EditedTemplate!.Name = " Martin ";
+            tool.EditedTemplate.Creator = "Jan Novák";
+            tool.EditedTemplate.Rights = "© {year} Jan Novák";
+            tool.EditedTemplate.Email = "jan@example.com";
+            tool.SaveTemplateCommand.Execute(null);
+            Assert.False(tool.IsEditingTemplate);
+            Assert.Equal("Martin", Assert.Single(settings.MetadataTemplates).Name);
+            Assert.Equal(1, saves);
+            Assert.Same(tool.Templates[0], tool.SelectedTemplate);
+
+            var a = browser.Items.Single(i => i.Name == "a.jpg");
+            browser.SetSelection([.. browser.Items]);
+            Assert.Equal("differs  ·  no copyright", tool.SelectionAuthor);
+            tool.ApplyTemplateCommand.Execute(null);
+            Assert.Equal("Template Martin applied to 2 file(s); save with Ctrl+S.", tool.StatusText);
+            Assert.Equal("Jan Novák  ·  © 2026 Jan Novák", tool.SelectionAuthor);
+            Assert.Equal("jan@example.com", tool.Effective(a.FullPath, MetadataField.Email));
+            Assert.Equal(string.Empty, tool.Effective(a.FullPath, MetadataField.Phone));
+            Assert.True(a.IsUnsaved);
+
+            // Editing works on a copy until saved; Cancel keeps the old values.
+            tool.EditTemplateCommand.Execute(null);
+            tool.EditedTemplate!.Creator = "Changed";
+            tool.CancelTemplateCommand.Execute(null);
+            Assert.Equal("Jan Novák", tool.SelectedTemplate!.Creator);
+            tool.EditTemplateCommand.Execute(null);
+            tool.EditedTemplate!.Phone = "+420 1";
+            tool.SaveTemplateCommand.Execute(null);
+            Assert.Equal("+420 1", Assert.Single(settings.MetadataTemplates).Phone);
+
+            tool.RequestSave();
+            Assert.Contains(tool.SavePreviews.SelectMany(p => p.Arguments), x => x.Display == "-XMP-dc:Creator=Jan Novák");
+            tool.CancelSaveCommand.Execute(null);
+
+            tool.DeleteTemplateCommand.Execute(null);
+            Assert.Empty(settings.MetadataTemplates);
+            Assert.Null(tool.SelectedTemplate);
+            Assert.Equal(3, saves);
+        });
+    }
+
+    [Fact]
+    public Task Template_editor_in_the_window()
+    {
+        return Ui.RunAsync(async () =>
+        {
+            Loc.Instance.SetCulture(UiLanguage.Czech);
+            _folder.Create("a.jpg");
+            using var settings = new TempSettings(new AppSettings
+            {
+                BrowserFolder = _folder.Root, ExifToolPath = "phototools-no-exiftool", SelectedToolId = "rating", Language = AppLanguage.Czech,
+                MetadataTemplates = [new MetadataTemplate { Name = "Martin", Creator = "Jan Novák", Rights = "© {year} Jan Novák" }],
+            });
+            using var vm = new MainWindowViewModel(settings.Store, new AppearanceService());
+            var window = new MainWindow { DataContext = vm, Width = 1300, Height = 900 };
+            window.Show();
+            try
+            {
+                await TestFolder.WaitForAsync(() => vm.Browser.Items.Count == 1);
+                Assert.Equal("Martin", vm.Rating.SelectedTemplate?.Name);
+                vm.Rating.EditTemplateCommand.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                var name = window.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().Single(t => t.Name == "TemplateName");
+                Assert.True(name.IsEffectivelyVisible);
+                Assert.Equal("Martin", name.Text);
+                Screenshots.Save(window, "rating-templates.png");
+                vm.Rating.CancelTemplateCommand.Execute(null);
+            }
+            finally
+            {
+                window.Close();
+                Loc.Instance.SetCulture(UiLanguage.English);
+            }
+        });
+    }
+
+    [Fact]
     public Task Digit_keys_rate_the_filmstrip_selection_and_save_writes_xmp()
     {
         var exiftool = Environment.GetEnvironmentVariable("PATH")?.Split(Path.PathSeparator)

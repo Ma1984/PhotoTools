@@ -543,4 +543,26 @@
   <data name="InfoHideAll" xml:space="preserve"><value>Hide all metadata</value></data>
   <data name="InfoSearchHint" xml:space="preserve"><value>Search tags, e.g. lens</value></data>
   <data name="InfoError" xml:space="preserve"><value>Error</value></data>
+  <data name="TplHeader" xml:space="preserve"><value>Author and copyright</value></data>
+  <data name="TplNone" xml:space="preserve"><value>No template yet – create one with New</value></data>
+  <data name="TplApply" xml:space="preserve"><value>Apply to selection</value></data>
+  <data name="TplEdit" xml:space="preserve"><value>Edit</value></data>
+  <data name="TplNew" xml:space="preserve"><value>New</value></data>
+  <data name="TplDelete" xml:space="preserve"><value>Delete</value></data>
+  <data name="TplName" xml:space="preserve"><value>Template name</value></data>
+  <data name="TplCreator" xml:space="preserve"><value>Author</value></data>
+  <data name="TplCreatorHint" xml:space="preserve"><value>e.g. Jan Novák</value></data>
+  <data name="TplRights" xml:space="preserve"><value>Copyright</value></data>
+  <data name="TplRightsHint" xml:space="preserve"><value>e.g. © {year} Jan Novák</value></data>
+  <data name="TplEmail" xml:space="preserve"><value>E-mail</value></data>
+  <data name="TplWebsite" xml:space="preserve"><value>Website</value></data>
+  <data name="TplPhone" xml:space="preserve"><value>Phone</value></data>
+  <data name="TplHint" xml:space="preserve"><value>Empty fields are not applied. {year} becomes the current year. Written to XMP (dc:creator, dc:rights, IPTC contact info) and to IPTC By-line / Copyright Notice when the photo has IPTC.</value></data>
+  <data name="TplSave" xml:space="preserve"><value>Save template</value></data>
+  <data name="TplNewName" xml:space="preserve"><value>My template</value></data>
+  <data name="TplApplied" xml:space="preserve"><value>Template {0} applied to {1} file(s); save with Ctrl+S.</value></data>
+  <data name="TplSaved" xml:space="preserve"><value>Template {0} saved.</value></data>
+  <data name="TplDeleted" xml:space="preserve"><value>Template {0} deleted.</value></data>
+  <data name="TplNoValueCreator" xml:space="preserve"><value>no author</value></data>
+  <data name="TplNoValueRights" xml:space="preserve"><value>no copyright</value></data>
 </root>

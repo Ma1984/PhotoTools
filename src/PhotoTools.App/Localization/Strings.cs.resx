@@ -543,4 +543,26 @@
   <data name="InfoHideAll" xml:space="preserve"><value>Skrýt všechna metadata</value></data>
   <data name="InfoSearchHint" xml:space="preserve"><value>Hledat, např. lens</value></data>
   <data name="InfoError" xml:space="preserve"><value>Chyba</value></data>
+  <data name="TplHeader" xml:space="preserve"><value>Autor a autorská práva</value></data>
+  <data name="TplNone" xml:space="preserve"><value>Zatím žádná šablona – vytvořte ji tlačítkem Nová</value></data>
+  <data name="TplApply" xml:space="preserve"><value>Použít na výběr</value></data>
+  <data name="TplEdit" xml:space="preserve"><value>Upravit</value></data>
+  <data name="TplNew" xml:space="preserve"><value>Nová</value></data>
+  <data name="TplDelete" xml:space="preserve"><value>Smazat</value></data>
+  <data name="TplName" xml:space="preserve"><value>Název šablony</value></data>
+  <data name="TplCreator" xml:space="preserve"><value>Autor</value></data>
+  <data name="TplCreatorHint" xml:space="preserve"><value>např. Jan Novák</value></data>
+  <data name="TplRights" xml:space="preserve"><value>Autorská práva</value></data>
+  <data name="TplRightsHint" xml:space="preserve"><value>např. © {year} Jan Novák</value></data>
+  <data name="TplEmail" xml:space="preserve"><value>E-mail</value></data>
+  <data name="TplWebsite" xml:space="preserve"><value>Web</value></data>
+  <data name="TplPhone" xml:space="preserve"><value>Telefon</value></data>
+  <data name="TplHint" xml:space="preserve"><value>Prázdná pole se nepoužijí. {year} se nahradí aktuálním rokem. Zapisuje se do XMP (dc:creator, dc:rights, kontakt IPTC) a do IPTC By-line / Copyright Notice, pokud fotka IPTC má.</value></data>
+  <data name="TplSave" xml:space="preserve"><value>Uložit šablonu</value></data>
+  <data name="TplNewName" xml:space="preserve"><value>Moje šablona</value></data>
+  <data name="TplApplied" xml:space="preserve"><value>Šablona {0} nastavena u {1} souborů; uložte Ctrl+S.</value></data>
+  <data name="TplSaved" xml:space="preserve"><value>Šablona {0} uložena.</value></data>
+  <data name="TplDeleted" xml:space="preserve"><value>Šablona {0} smazána.</value></data>
+  <data name="TplNoValueCreator" xml:space="preserve"><value>bez autora</value></data>
+  <data name="TplNoValueRights" xml:space="preserve"><value>bez autorských práv</value></data>
 </root>
