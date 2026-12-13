@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Deterministic>true</Deterministic>
+    <Authors>ExifOffsetTool contributors</Authors>
+    <Product>ExifOffsetTool</Product>
+    <Copyright>Copyright (c) ExifOffsetTool contributors</Copyright>
+    <!-- Overridden by the release workflow with the version from the git tag. -->
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>
