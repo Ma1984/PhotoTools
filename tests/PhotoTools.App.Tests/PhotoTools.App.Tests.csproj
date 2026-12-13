@@ -22,6 +22,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="..\PhotoTools.Core.Tests\TestData\**" LinkBase="TestData" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\PhotoTools.App\PhotoTools.App.csproj" />
   </ItemGroup>
 

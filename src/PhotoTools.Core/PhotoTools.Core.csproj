@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <RootNamespace>PhotoTools.Core</RootNamespace>
+    <!-- Windows shell thumbnails (video frames) call IShellItemImageFactory through a function pointer. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>

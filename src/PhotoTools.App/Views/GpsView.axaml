@@ -47,83 +47,13 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid ColumnDefinitions="340,4,*">
-
-    <!-- Left: folder tree (no checkboxes) and the file list -->
-    <Grid Grid.Column="0" RowDefinitions="Auto,*,4,2*,Auto">
-      <DockPanel Grid.Row="0" Margin="0,0,0,6">
-        <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="{l:Tr ButtonBrowse}" Command="{Binding BrowseRootCommand}" />
-        <TextBox Text="{Binding RootFolder, UpdateSourceTrigger=LostFocus}" PlaceholderText="{l:Tr GpsPlaceholderRoot}" />
-      </DockPanel>
-
-      <Border Grid.Row="1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
-        <TreeView ItemsSource="{Binding RootNodes}" SelectedItem="{Binding SelectedFolder}" SelectionMode="Single">
-          <TreeView.Styles>
-            <Style Selector="TreeViewItem" x:DataType="vm:FolderNodeViewModel">
-              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-            </Style>
-          </TreeView.Styles>
-          <TreeView.ItemTemplate>
-            <TreeDataTemplate DataType="vm:FolderNodeViewModel" ItemsSource="{Binding Children}">
-              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-            </TreeDataTemplate>
-          </TreeView.ItemTemplate>
-        </TreeView>
-      </Border>
-
-      <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
-
-      <Border Grid.Row="3" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
-        <DockPanel>
-          <DockPanel DockPanel.Dock="Top" Margin="8,6">
-            <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:GpsViewModel.Filters}" SelectedItem="{Binding SelectedFilter}" MinWidth="100"
-                      ToolTip.Tip="{l:Tr GpsTipFilter}">
-              <ComboBox.ItemTemplate>
-                <DataTemplate DataType="l:LocalizedOption">
-                  <TextBlock Text="{Binding Label}" />
-                </DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock Text="{Binding FolderInfo}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-          </DockPanel>
-          <ListBox x:Name="FileList" Classes="files" ItemsSource="{Binding Files}" SelectionMode="Multiple">
-            <ListBox.ItemTemplate>
-              <DataTemplate DataType="vm:GpsFileViewModel">
-                <Grid ColumnDefinitions="52,*" ToolTip.Tip="{Binding FullPath}">
-                  <TextBlock Grid.Column="0" Text="{Binding KindLabel}" FontSize="10" Opacity="0.6" VerticalAlignment="Center" />
-                  <StackPanel Grid.Column="1">
-                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Classes.pending="{Binding IsPending}" />
-                    <TextBlock Text="{Binding PositionText}" FontSize="11" Opacity="0.7" />
-                  </StackPanel>
-                </Grid>
-              </DataTemplate>
-            </ListBox.ItemTemplate>
-          </ListBox>
-        </DockPanel>
-      </Border>
-
-      <!-- Selection actions -->
-      <StackPanel Grid.Row="4" Spacing="6" Margin="0,8,0,0">
-        <TextBlock Text="{Binding SelectionInfo}" TextWrapping="Wrap" />
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="{l:Tr GpsButtonSet}" Command="{Binding AssignTypedCommand}" />
-          <TextBox Text="{Binding CoordinateText}" PlaceholderText="{l:Tr GpsPlaceholderCoordinates}"
-                   ToolTip.Tip="{l:Tr GpsTipCoordinates}" />
-        </DockPanel>
-        <StackPanel Orientation="Horizontal" Spacing="6">
-          <Button Content="{l:Tr GpsButtonShowOnMap}" Command="{Binding ZoomToSelectionCommand}" />
-          <Button Content="{l:Tr GpsButtonUndoSelection}" Command="{Binding RevertSelectedCommand}" />
-        </StackPanel>
-      </StackPanel>
-    </Grid>
-
-    <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+  <Grid ColumnDefinitions="*,4,300">
 
     <!-- Center: map -->
-    <Panel Grid.Column="2" ClipToBounds="True">
+    <Panel Grid.Column="0" ClipToBounds="True">
       <map:Map x:Name="Map" MinZoomLevel="2" MaxZoomLevel="{Binding MaxZoom}" DragDrop.AllowDrop="True">
         <map:Map.MapLayer>
-          <map:MapTileLayer TileSource="{Binding TileSource}" SourceName="{Binding SelectedProvider.Id}" />
+          <map:MapTileLayer TileSource="{Binding TileSource}" SourceName="{Binding TileSourceName}" />
         </map:Map.MapLayer>
         <map:MapItemsControl ItemsSource="{Binding Markers}" LocationMemberPath="Location" SelectionMode="Single">
           <map:MapItemsControl.ItemTemplate>
@@ -147,22 +77,6 @@
             <Button Content="{Binding SaveButtonText}" Command="{Binding RequestSaveCommand}" Classes="accent" />
             <Button Content="{l:Tr GpsButtonDiscardAll}" Command="{Binding RevertAllCommand}" />
             <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
-            <Button Content="{l:Tr GpsButtonMap}" ToolTip.Tip="{l:Tr GpsMapProvider}">
-              <Button.Flyout>
-                <Flyout Placement="BottomEdgeAlignedLeft">
-                  <StackPanel Width="420" Spacing="6">
-                    <TextBlock Text="{l:Tr GpsMapProvider}" FontWeight="SemiBold" />
-                    <ComboBox ItemsSource="{x:Static vm:GpsViewModel.ProviderOptions}" SelectedItem="{Binding SelectedProvider}" HorizontalAlignment="Stretch" />
-                    <StackPanel Spacing="6" IsVisible="{Binding IsCustomProvider}">
-                      <TextBox Text="{Binding CustomTemplate, UpdateSourceTrigger=LostFocus}"
-                               PlaceholderText="https://{s}.tiles.example.com/{z}/{x}/{y}.png?key=…" />
-                      <TextBox Text="{Binding CustomAttribution, UpdateSourceTrigger=LostFocus}" PlaceholderText="{l:Tr GpsPlaceholderAttribution}" />
-                      <TextBlock Text="{Binding ProviderError}" Foreground="OrangeRed" TextWrapping="Wrap" />
-                    </StackPanel>
-                  </StackPanel>
-                </Flyout>
-              </Button.Flyout>
-            </Button>
           </StackPanel>
         </Border>
 
@@ -216,5 +130,27 @@
         <TextBlock Text="{Binding Attribution}" Foreground="#333333" FontSize="11" />
       </Border>
     </Panel>
+
+    <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+
+    <!-- Right: what is selected in the filmstrip and what to do with it -->
+    <ScrollViewer Grid.Column="2">
+      <StackPanel Spacing="8" Margin="8,0,4,0">
+        <TextBlock Classes="header" Text="{l:Tr GpsHeaderSelection}" Margin="0,0,0,0" />
+        <TextBlock Text="{Binding SelectionInfo}" TextWrapping="Wrap" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="{l:Tr GpsButtonSet}" Command="{Binding AssignTypedCommand}" />
+          <TextBox Text="{Binding CoordinateText}" PlaceholderText="{l:Tr GpsPlaceholderCoordinates}"
+                   ToolTip.Tip="{l:Tr GpsTipCoordinates}" />
+        </DockPanel>
+        <WrapPanel ItemSpacing="6" LineSpacing="6">
+          <Button Content="{l:Tr GpsButtonShowOnMap}" Command="{Binding ZoomToSelectionCommand}" />
+          <Button Content="{l:Tr GpsButtonUndoSelection}" Command="{Binding RevertSelectedCommand}" />
+        </WrapPanel>
+        <TextBlock Text="{l:Tr GpsDragHint}" TextWrapping="Wrap" Classes="muted" />
+        <TextBlock Classes="header" Text="{l:Tr GpsHeaderFolder}" Margin="0,8,0,0" />
+        <TextBlock Text="{Binding FolderInfo}" TextWrapping="Wrap" Classes="muted" />
+      </StackPanel>
+    </ScrollViewer>
   </Grid>
 </UserControl>

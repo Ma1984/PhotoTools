@@ -48,18 +48,42 @@ writes the offset that was in force when each photo was taken, based on a time z
 - **Timestamps kept:** `-P` (on by default) preserves each file's modification time.
 - Scanning is read-only. Scan and apply run off the UI thread and can be cancelled.
 
+## Window layout (shell)
+
+PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, more follow).
+
+- **Folder tree** (left): favorites (★) on top, then Pictures, Videos, OneDrive, Desktop, the home folder and the
+  drives, like the file manager. **★** pins the current folder to the favorites (click again to unpin), **⟳** (F5)
+  reloads, **Browse…** opens any folder. Dropping a folder onto the window opens it. The last folder opens at start.
+- **Filmstrip** (bottom): the photos and videos of the folder with thumbnails, filtered to all / photos / videos.
+  A raw file and a photo with the same name (`P1010001.ORF` + `P1010001.JPG`) are **one item** (`ORF+JPG`) and both
+  files get the metadata; *Settings → Show RAW and JPEG separately* lists them as two items, like Lightroom Classic.
+  Double-click opens a file in the system's default application (videos in the default player). Drag the height of the
+  filmstrip to make the thumbnails bigger.
+- **Thumbnails** come from the preview the camera embedded (EXIF thumbnail, else `PreviewImage`/`JpgFromRaw`, many files
+  per ExifTool call), else from decoding the JPEG/PNG itself, rotated by the EXIF orientation. Videos use the Windows
+  Explorer thumbnail on Windows and `ffmpeg` on Linux when it is installed (nothing is bundled; without it a video
+  icon is shown). Thumbnails are cached in `Thumbnails` next to the settings file (at most about 300 MB).
+- **Settings** (top right, Ctrl+,): language and theme, ExifTool path, backups, `-P`, OneDrive, RAW+JPEG grouping, video
+  extensions, map provider. Changes apply and save immediately.
+- **Log** (top right or Ctrl+L): ExifTool output and what the tools did; the newest line is in the status bar.
+- **Ctrl+S** saves the active tool's unsaved changes (after a confirmation). Closing the window with unsaved changes
+  asks first.
+
+The time zone tool still has its own root folder and checked-folder tree; the next version moves it onto the shared
+folder tree and filmstrip.
+
 ## GPS tool
 
-The **GPS** tab places photos and videos on a map.
+The **GPS** tool places photos and videos on a map.
 
-- Left: a folder tree (no checkboxes) and the media of the selected folder, filtered to all / photos / videos.
-  Each file shows its current position, read with ExifTool.
-- Center: the map. OpenStreetMap by default (with its attribution); the **Map…** button picks another key-free
+- Select items in the filmstrip and drag them onto the map, or drag files straight from the file manager, or paste
+  coordinates (`50.087465, 14.421253`) in the right panel and press **Set**. Each item shows its current position
+  under the thumbnail. Positions are **not written yet**: items show `●` and an accent frame, and the map shows an
+  accent pin until you press **Save** (Ctrl+S), check the confirmation and the exact ExifTool commands, and confirm.
+  After writing, positions are read back to verify.
+- The map is OpenStreetMap by default (with its attribution); *Settings → Map provider* picks another key-free
   provider or a custom tile URL (`{z}`, `{x}`, `{y}`, optional `{s}`).
-- Select one or more files and drag them onto the map, or drag files straight from the file manager, or paste
-  coordinates (`50.087465, 14.421253`) and press **Set**. Positions are **not written yet**: files show `●` and the
-  map shows an accent pin until you press **Save** (Ctrl+S), check the confirmation and the exact ExifTool
-  commands, and confirm. After writing, positions are read back to verify.
 
 What is written where:
 
@@ -155,7 +179,7 @@ enum and are cast. To include them, mark the folder "Always keep on this device"
 
 ### Settings
 
-Settings and per-folder zones are stored as JSON in the user's app data directory:
+Settings, favorites and per-folder zones are stored as JSON in the user's app data directory:
 
 - Windows: `%APPDATA%\PhotoTools\settings.json`
 - Linux: `~/.config/PhotoTools/settings.json`
@@ -168,8 +192,8 @@ re-reading the files.
 
 ### Language and theme
 
-The UI is in English and Czech. *Language* and *Theme* are in the right panel of the time zone tool and apply
-immediately, without a restart:
+The UI is in English and Czech. *Language* and *Theme* are in the settings window and apply immediately, without a
+restart:
 
 - Language: *System default* (Czech when the operating system's UI language is Czech, otherwise English), English or
   Čeština. Saved as `Language` (`System`, `English`, `Czech`).

@@ -58,7 +58,7 @@
   <data name="PolicySkip" xml:space="preserve"><value>Přeskočit</value></data>
   <data name="PolicyEarlier" xml:space="preserve"><value>Dřívější</value></data>
   <data name="PolicyLater" xml:space="preserve"><value>Pozdější</value></data>
-  <data name="CheckKeepBackups" xml:space="preserve"><value>Ponechat zálohy (*_original)</value></data>
+  <data name="CheckKeepBackups" xml:space="preserve"><value>Ponechat zálohy (*__original)</value></data>
   <data name="TipKeepBackups" xml:space="preserve"><value>Vypnuto přidá -overwrite_original: soubory se přepíší na místě bez zálohy.</value></data>
   <data name="CheckPreserveModificationTime" xml:space="preserve"><value>Zachovat čas změny souboru (-P)</value></data>
   <data name="CheckSkipCloudOnly" xml:space="preserve"><value>Přeskočit soubory OneDrive dostupné jen online</value></data>
@@ -104,7 +104,7 @@
   <data name="LogExitCode" xml:space="preserve"><value>{0}: návratový kód {1} (souborů: {2})</value></data>
   <data name="LogRescanning" xml:space="preserve"><value>Ověřuji novým skenováním…</value></data>
   <data name="LogCancelled" xml:space="preserve"><value>Zrušeno.</value></data>
-  <data name="LogExifToolNotFound" xml:space="preserve"><value>CHYBA: {0}. Nastavte nahoře cestu k exiftool.</value></data>
+  <data name="LogExifToolNotFound" xml:space="preserve"><value>CHYBA: {0}. Nastavte cestu k ExifToolu v Nastavení.</value></data>
   <data name="LogError" xml:space="preserve"><value>CHYBA: {0}</value></data>
   <data name="LogNothingToScan" xml:space="preserve"><value>Není co skenovat: zaškrtněte ve stromu aspoň jednu složku.</value></data>
   <data name="LogFoundFiles" xml:space="preserve"><value>Souborů ke skenování: {0}{1}</value></data>
@@ -167,7 +167,7 @@
   <data name="GpsFolderFiles" xml:space="preserve"><value>Souborů ve složce {1}: {0}</value></data>
   <data name="GpsFolderPositions" xml:space="preserve"><value>Souborů: {0}, s polohou: {1}</value></data>
   <data name="GpsFolderUnreadable" xml:space="preserve"><value>, nečitelných: {0}</value></data>
-  <data name="GpsExifToolNotFound" xml:space="preserve"><value>ExifTool nenalezen ({0}). Nastavte cestu k němu v nástroji Časové pásmo.</value></data>
+  <data name="GpsExifToolNotFound" xml:space="preserve"><value>ExifTool nenalezen ({0}). Nastavte cestu k němu v Nastavení.</value></data>
   <data name="GpsReadFailed" xml:space="preserve"><value>Polohy nelze načíst: {0}</value></data>
   <data name="GpsMoreFiles" xml:space="preserve"><value>… a dalších {0}</value></data>
   <data name="GpsProviderError" xml:space="preserve"><value>Zadejte URL se {z}, {x} a {y} (a {s} pro subdomény). Do té doby se použije OpenStreetMap.</value></data>
@@ -176,4 +176,38 @@
   <data name="GpsReadOnlyWithPosition" xml:space="preserve"><value>{0} (formát jen pro čtení)</value></data>
   <data name="GpsSidecar" xml:space="preserve"><value>{0} (sidecar)</value></data>
   <data name="GpsNoPosition" xml:space="preserve"><value>bez polohy</value></data>
+  <data name="BrowserItems" xml:space="preserve"><value>Položek: {0}</value></data>
+  <data name="BrowserItemsFiles" xml:space="preserve"><value>Položek: {0} (souborů: {1})</value></data>
+  <data name="BrowserPickFolder" xml:space="preserve"><value>Vyberte vlevo složku.</value></data>
+  <data name="ButtonCloseWithoutSaving" xml:space="preserve"><value>Zavřít bez uložení</value></data>
+  <data name="ButtonCopyAll" xml:space="preserve"><value>Kopírovat vše</value></data>
+  <data name="ButtonLog" xml:space="preserve"><value>Log</value></data>
+  <data name="ButtonSettings" xml:space="preserve"><value>Nastavení</value></data>
+  <data name="CheckShowRawJpgSeparately" xml:space="preserve"><value>Zobrazovat RAW a JPEG se stejným názvem odděleně</value></data>
+  <data name="ConfirmCloseUnsaved" xml:space="preserve"><value>Máte neuložené změny. Zavřít a zahodit je?</value></data>
+  <data name="GpsDragHint" xml:space="preserve"><value>Přetáhněte vybrané položky z filmového pásu na mapu, nebo zadejte souřadnice. Nic se nezapíše, dokud nestisknete Uložit.</value></data>
+  <data name="GpsHeaderFolder" xml:space="preserve"><value>Složka</value></data>
+  <data name="GpsHeaderSelection" xml:space="preserve"><value>Výběr</value></data>
+  <data name="HeaderBrowser" xml:space="preserve"><value>Prohlížeč</value></data>
+  <data name="HeaderExifTool" xml:space="preserve"><value>ExifTool</value></data>
+  <data name="HeaderSettingsFile" xml:space="preserve"><value>Soubor s nastavením</value></data>
+  <data name="HeaderWriting" xml:space="preserve"><value>Zápis do souborů</value></data>
+  <data name="LabelVideoExtensions" xml:space="preserve"><value>Přípony videí:</value></data>
+  <data name="LogOpenFailed" xml:space="preserve"><value>Nepodařilo se otevřít {0}: {1}</value></data>
+  <data name="LogPinned" xml:space="preserve"><value>Připnuto do oblíbených: {0}</value></data>
+  <data name="LogTitle" xml:space="preserve"><value>PhotoTools – log</value></data>
+  <data name="LogUnpinned" xml:space="preserve"><value>Odebráno z oblíbených: {0}</value></data>
+  <data name="PickBrowseFolder" xml:space="preserve"><value>Vyberte složku</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>PhotoTools – nastavení</value></data>
+  <data name="TipBrowseFolder" xml:space="preserve"><value>Otevřít libovolnou složku</value></data>
+  <data name="TipExifToolStatus" xml:space="preserve"><value>Stav ExifToolu – kliknutím otevřete nastavení</value></data>
+  <data name="TipLog" xml:space="preserve"><value>Zobrazit nebo skrýt log (Ctrl+L)</value></data>
+  <data name="TipPinFolder" xml:space="preserve"><value>Připnout aktuální složku do oblíbených nahoře ve stromu (dalším kliknutím odepnout)</value></data>
+  <data name="TipRefresh" xml:space="preserve"><value>Znovu načíst složky a soubory (F5)</value></data>
+  <data name="TipSettings" xml:space="preserve"><value>Nastavení (Ctrl+,)</value></data>
+  <data name="TipShowRawJpgSeparately" xml:space="preserve"><value>Vypnuto: IMG_0001.ORF a IMG_0001.JPG jsou ve filmovém pásu jedna položka a metadata dostanou oba, jako v Lightroomu Classic.</value></data>
+  <data name="TipVideoExtensions" xml:space="preserve"><value>Oddělené čárkou. Zapisovat lze do MP4, MOV a M4V, ostatní se jen zobrazí.</value></data>
+  <data name="ToolGps" xml:space="preserve"><value>GPS</value></data>
+  <data name="ToolTimeZone" xml:space="preserve"><value>Časové pásmo</value></data>
+  <data name="StatusExifTool" xml:space="preserve"><value>ExifTool: {0}</value></data>
 </root>

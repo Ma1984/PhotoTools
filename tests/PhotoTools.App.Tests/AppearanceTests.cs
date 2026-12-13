@@ -1,9 +1,12 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.LogicalTree;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
 using PhotoTools.App.Localization;
 using PhotoTools.App.Services;
 using PhotoTools.App.Theming;
@@ -75,9 +78,9 @@ public sealed class AppearanceTests : IAsyncDisposable
             var window = new MainWindow { DataContext = vm };
             window.Show();
 
-            vm.SelectedTheme = MainWindowViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Light);
+            vm.Settings.SelectedTheme = SettingsViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Light);
             var light = ((ISolidColorBrush)window.Background!).Color;
-            vm.SelectedTheme = MainWindowViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Lightroom);
+            vm.Settings.SelectedTheme = SettingsViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Lightroom);
             var lightroom = ((ISolidColorBrush)window.Background!).Color;
 
             Assert.NotEqual(light, lightroom);
@@ -96,16 +99,20 @@ public sealed class AppearanceTests : IAsyncDisposable
             using var vm = new MainWindowViewModel(settings.Store, new AppearanceService());
             var window = new MainWindow { DataContext = vm };
             window.Show();
-            Assert.Equal("Time zone", ((TabItem)window.GetLogicalDescendants().OfType<TabControl>().First().Items[0]!).Header);
+            vm.SelectedTool = vm.Tools.Single(t => t.Tool == vm.TimeZone);
+            Dispatcher.UIThread.RunJobs();
+            var toolSwitch = window.GetLogicalDescendants().OfType<TabStrip>().Single(t => t.Name == "ToolSwitch");
+            Assert.Equal("Time zone", vm.Tools.Single(t => t.Tool == vm.TimeZone).Label);
 
-            vm.SelectedLanguage = MainWindowViewModel.LanguageOptions.Single(o => o.Value == AppLanguage.Czech);
+            vm.Settings.SelectedLanguage = SettingsViewModel.LanguageOptions.Single(o => o.Value == AppLanguage.Czech);
+            Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal("Časové pásmo", ((TabItem)window.GetLogicalDescendants().OfType<TabControl>().First().Items[0]!).Header);
-            var scanButton = window.GetLogicalDescendants().OfType<Button>().First(b => Equals(b.Command, vm.ScanCommand));
+            Assert.Contains(toolSwitch.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Časové pásmo");
+            var scanButton = window.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Command, vm.TimeZone.ScanCommand));
             Assert.Equal("Skenovat zaškrtnuté složky", scanButton.Content);
-            Assert.Equal("Přeskočit", MainWindowViewModel.AmbiguousPolicies[0].Label);
-            Assert.Equal("Klikněte na název složky a nastavte jí časové pásmo.", vm.SelectedFolderInfo);
-            Assert.Contains("Skenování (jen čtení)", vm.ScanPreview!.Title, StringComparison.Ordinal);
+            Assert.Equal("Přeskočit", TimeZoneToolViewModel.AmbiguousPolicies[0].Label);
+            Assert.Equal("Klikněte na název složky a nastavte jí časové pásmo.", vm.TimeZone.SelectedFolderInfo);
+            Assert.Contains("Skenování (jen čtení)", vm.TimeZone.ScanPreview!.Title, StringComparison.Ordinal);
             window.Close();
         });
     }
@@ -119,8 +126,8 @@ public sealed class AppearanceTests : IAsyncDisposable
             using var settings = new TempSettings();
             using (var vm = new MainWindowViewModel(settings.Store, new AppearanceService()))
             {
-                vm.SelectedLanguage = MainWindowViewModel.LanguageOptions.Single(o => o.Value == AppLanguage.Czech);
-                vm.SelectedTheme = MainWindowViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Lightroom);
+                vm.Settings.SelectedLanguage = SettingsViewModel.LanguageOptions.Single(o => o.Value == AppLanguage.Czech);
+                vm.Settings.SelectedTheme = SettingsViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Lightroom);
             }
 
             var saved = settings.Store.Load();
@@ -129,8 +136,8 @@ public sealed class AppearanceTests : IAsyncDisposable
 
             Loc.Instance.SetCulture(UiLanguage.English);
             using var restored = new MainWindowViewModel(settings.Store, new AppearanceService());
-            Assert.Equal(AppLanguage.Czech, restored.SelectedLanguage!.Value);
-            Assert.Equal(AppTheme.Lightroom, restored.SelectedTheme!.Value);
+            Assert.Equal(AppLanguage.Czech, restored.Settings.SelectedLanguage.Value);
+            Assert.Equal(AppTheme.Lightroom, restored.Settings.SelectedTheme.Value);
             Assert.Equal("cs", Loc.Instance.Culture.Name);
             Assert.Equal(ThemeVariant.Dark, Application.Current!.ActualThemeVariant);
         });

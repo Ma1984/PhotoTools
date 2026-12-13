@@ -58,7 +58,7 @@
   <data name="PolicySkip" xml:space="preserve"><value>Skip</value></data>
   <data name="PolicyEarlier" xml:space="preserve"><value>Earlier</value></data>
   <data name="PolicyLater" xml:space="preserve"><value>Later</value></data>
-  <data name="CheckKeepBackups" xml:space="preserve"><value>Keep backups (*_original)</value></data>
+  <data name="CheckKeepBackups" xml:space="preserve"><value>Keep backups (*__original)</value></data>
   <data name="TipKeepBackups" xml:space="preserve"><value>Off adds -overwrite_original: files are replaced in place without backup.</value></data>
   <data name="CheckPreserveModificationTime" xml:space="preserve"><value>Preserve file modification time (-P)</value></data>
   <data name="CheckSkipCloudOnly" xml:space="preserve"><value>Skip OneDrive online-only files</value></data>
@@ -104,7 +104,7 @@
   <data name="LogExitCode" xml:space="preserve"><value>{0}: exit code {1} ({2} files)</value></data>
   <data name="LogRescanning" xml:space="preserve"><value>Re-scanning to verify…</value></data>
   <data name="LogCancelled" xml:space="preserve"><value>Cancelled.</value></data>
-  <data name="LogExifToolNotFound" xml:space="preserve"><value>ERROR: {0}. Set the exiftool path at the top.</value></data>
+  <data name="LogExifToolNotFound" xml:space="preserve"><value>ERROR: {0}. Set the ExifTool path in Settings.</value></data>
   <data name="LogError" xml:space="preserve"><value>ERROR: {0}</value></data>
   <data name="LogNothingToScan" xml:space="preserve"><value>Nothing to scan: check at least one folder in the tree.</value></data>
   <data name="LogFoundFiles" xml:space="preserve"><value>Found {0} file(s) to scan{1}</value></data>
@@ -167,7 +167,7 @@
   <data name="GpsFolderFiles" xml:space="preserve"><value>{0} file(s) in {1}</value></data>
   <data name="GpsFolderPositions" xml:space="preserve"><value>{0} file(s), {1} with a position</value></data>
   <data name="GpsFolderUnreadable" xml:space="preserve"><value>, {0} unreadable</value></data>
-  <data name="GpsExifToolNotFound" xml:space="preserve"><value>ExifTool not found ({0}). Set its path in the time zone tool.</value></data>
+  <data name="GpsExifToolNotFound" xml:space="preserve"><value>ExifTool not found ({0}). Set its path in Settings.</value></data>
   <data name="GpsReadFailed" xml:space="preserve"><value>Could not read positions: {0}</value></data>
   <data name="GpsMoreFiles" xml:space="preserve"><value>… and {0} more</value></data>
   <data name="GpsProviderError" xml:space="preserve"><value>Enter a URL with {z}, {x} and {y} (and {s} for subdomains). Using OpenStreetMap until then.</value></data>
@@ -176,4 +176,38 @@
   <data name="GpsReadOnlyWithPosition" xml:space="preserve"><value>{0} (read-only format)</value></data>
   <data name="GpsSidecar" xml:space="preserve"><value>{0} (sidecar)</value></data>
   <data name="GpsNoPosition" xml:space="preserve"><value>no position</value></data>
+  <data name="BrowserItems" xml:space="preserve"><value>{0} items</value></data>
+  <data name="BrowserItemsFiles" xml:space="preserve"><value>{0} items ({1} files)</value></data>
+  <data name="BrowserPickFolder" xml:space="preserve"><value>Pick a folder on the left.</value></data>
+  <data name="ButtonCloseWithoutSaving" xml:space="preserve"><value>Close without saving</value></data>
+  <data name="ButtonCopyAll" xml:space="preserve"><value>Copy all</value></data>
+  <data name="ButtonLog" xml:space="preserve"><value>Log</value></data>
+  <data name="ButtonSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="CheckShowRawJpgSeparately" xml:space="preserve"><value>Show RAW and JPEG with the same name separately</value></data>
+  <data name="ConfirmCloseUnsaved" xml:space="preserve"><value>There are unsaved changes. Close and lose them?</value></data>
+  <data name="GpsDragHint" xml:space="preserve"><value>Drag selected items from the filmstrip onto the map, or type coordinates. Nothing is written until you press Save.</value></data>
+  <data name="GpsHeaderFolder" xml:space="preserve"><value>Folder</value></data>
+  <data name="GpsHeaderSelection" xml:space="preserve"><value>Selection</value></data>
+  <data name="HeaderBrowser" xml:space="preserve"><value>Browser</value></data>
+  <data name="HeaderExifTool" xml:space="preserve"><value>ExifTool</value></data>
+  <data name="HeaderSettingsFile" xml:space="preserve"><value>Settings file</value></data>
+  <data name="HeaderWriting" xml:space="preserve"><value>Writing files</value></data>
+  <data name="LabelVideoExtensions" xml:space="preserve"><value>Video extensions:</value></data>
+  <data name="LogOpenFailed" xml:space="preserve"><value>Could not open {0}: {1}</value></data>
+  <data name="LogPinned" xml:space="preserve"><value>Pinned to favorites: {0}</value></data>
+  <data name="LogTitle" xml:space="preserve"><value>PhotoTools – log</value></data>
+  <data name="LogUnpinned" xml:space="preserve"><value>Removed from favorites: {0}</value></data>
+  <data name="PickBrowseFolder" xml:space="preserve"><value>Choose a folder</value></data>
+  <data name="SettingsTitle" xml:space="preserve"><value>PhotoTools – settings</value></data>
+  <data name="TipBrowseFolder" xml:space="preserve"><value>Open any folder</value></data>
+  <data name="TipExifToolStatus" xml:space="preserve"><value>ExifTool status – click to open the settings</value></data>
+  <data name="TipLog" xml:space="preserve"><value>Show or hide the log (Ctrl+L)</value></data>
+  <data name="TipPinFolder" xml:space="preserve"><value>Pin the current folder to the favorites at the top of the tree (click again to unpin)</value></data>
+  <data name="TipRefresh" xml:space="preserve"><value>Reload the folders and files (F5)</value></data>
+  <data name="TipSettings" xml:space="preserve"><value>Settings (Ctrl+,)</value></data>
+  <data name="TipShowRawJpgSeparately" xml:space="preserve"><value>Off: IMG_0001.ORF and IMG_0001.JPG are one filmstrip item and both get the metadata, like in Lightroom Classic.</value></data>
+  <data name="TipVideoExtensions" xml:space="preserve"><value>Comma separated. MP4, MOV and M4V can be written; the others are shown read-only.</value></data>
+  <data name="ToolGps" xml:space="preserve"><value>GPS</value></data>
+  <data name="ToolTimeZone" xml:space="preserve"><value>Time zone</value></data>
+  <data name="StatusExifTool" xml:space="preserve"><value>ExifTool: {0}</value></data>
 </root>
