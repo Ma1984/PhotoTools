@@ -1,4 +1,3 @@
-using System.Globalization;
 using PhotoTools.Core.ExifTool;
 using PhotoTools.Core.Localization;
 using PhotoTools.Core.Media;
@@ -47,6 +46,12 @@ public sealed record MetadataWriteGroup(MetadataTarget Target, IReadOnlyList<Exi
             }
         }
 
+        arguments.Add(new ExifToolArgument("-E", CoreStrings.MetaArgEscape));
+        if (Operations.Any(o => o.Tokens.Any(t => t.StartsWith("-IPTC:", StringComparison.Ordinal))))
+        {
+            arguments.Add(new ExifToolArgument("-codedcharacterset=utf8", CoreStrings.KwArgIptcUtf8));
+        }
+
         arguments.AddRange(Operations);
         return new ExifToolCommand(Text.Format(CoreStrings.MetaWriteTitle, Files.Count, MetadataWritePlan.TargetTitle(Target)), arguments, Files);
     }
@@ -85,7 +90,7 @@ public sealed class MetadataWritePlan
     }
 
     /// <summary>One file's change: the new value per changed field (empty = remove the tag).</summary>
-    public sealed record FileChange(string FullPath, IReadOnlyDictionary<MetadataField, string> Values, bool HasExifRating = false);
+    public sealed record FileChange(string FullPath, IReadOnlyDictionary<MetadataField, string> Values, bool HasExifRating = false, bool HasIptc = false);
 
     public static MetadataWritePlan Create(IEnumerable<FileChange> changes, IReadOnlySet<string>? videoExtensions = null, Func<string, bool>? fileExists = null)
     {
@@ -125,7 +130,7 @@ public sealed class MetadataWritePlan
                     continue;
             }
 
-            var ops = Operations(change, exifRating: change.HasExifRating && target == MetadataTarget.Photo);
+            var ops = Operations(change, exifRating: change.HasExifRating && target == MetadataTarget.Photo, iptc: change.HasIptc && target == MetadataTarget.Photo);
             var key = target + "\n" + string.Join("\n", ops.SelectMany(o => o.Tokens));
             if (!buckets.TryGetValue(key, out var bucket))
             {
@@ -141,7 +146,7 @@ public sealed class MetadataWritePlan
         return new MetadataWritePlan(groups, skipped, count);
     }
 
-    private static List<ExifToolArgument> Operations(FileChange change, bool exifRating)
+    private static List<ExifToolArgument> Operations(FileChange change, bool exifRating, bool iptc)
     {
         var ops = new List<ExifToolArgument>();
         foreach (var (field, raw) in change.Values.OrderBy(v => v.Key))
@@ -153,6 +158,12 @@ public sealed class MetadataWritePlan
             {
                 ops.Add(Assign("EXIF:Rating", value));
             }
+
+            if (iptc && MetadataValues.IptcTag(field) is { } iptcTag)
+            {
+                // IPTC fields are short: ObjectName 64 bytes, Caption-Abstract 2000 bytes (ExifTool truncates longer text).
+                ops.Add(Assign(iptcTag, value));
+            }
         }
 
         return ops;
@@ -162,6 +173,6 @@ public sealed class MetadataWritePlan
     {
         return value.Length == 0
             ? new ExifToolArgument($"-{tag}=", Text.Format(CoreStrings.MetaArgClear, tag))
-            : new ExifToolArgument($"-{tag}={value}", Text.Format(CoreStrings.MetaArgSet, tag, value.ToString(CultureInfo.InvariantCulture)));
+            : new ExifToolArgument($"-{tag}={MetadataValues.EscapeForArgFile(value)}", Text.Format(CoreStrings.MetaArgSet, tag, value.Replace("\n", " ⏎ ", StringComparison.Ordinal)));
     }
 }

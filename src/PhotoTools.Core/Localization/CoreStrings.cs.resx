@@ -83,9 +83,10 @@
   <data name="AddrReadTitle" xml:space="preserve"><value>Načtení polohy a adresy (jen čtení)</value></data>
   <data name="BackupArgRestore" xml:space="preserve"><value>Nahradit každý soubor jeho zálohou _original a zálohu smazat (vrátí všechny od té doby zapsané změny).</value></data>
   <data name="BackupRestoreTitle" xml:space="preserve"><value>Obnovit {0} souborů ze záloh</value></data>
-  <data name="MetaWriteTitle" xml:space="preserve"><value>Hodnocení a štítek pro {0} soubor(ů): {1}</value></data>
+  <data name="MetaWriteTitle" xml:space="preserve"><value>Hodnocení, štítek a text pro {0} soubor(ů): {1}</value></data>
   <data name="MetaArgClear" xml:space="preserve"><value>Odstranit {0}.</value></data>
   <data name="MetaArgSet" xml:space="preserve"><value>Nastavit {0} na „{1}“.</value></data>
-  <data name="MetaReadTitle" xml:space="preserve"><value>Načíst hodnocení a štítek (jen čtení)</value></data>
+  <data name="MetaReadTitle" xml:space="preserve"><value>Načíst hodnocení, štítek, titulek a popis (jen čtení)</value></data>
   <data name="DupReadTitle" xml:space="preserve"><value>Načíst časy pořízení (jen čtení)</value></data>
+  <data name="MetaArgEscape" xml:space="preserve"><value>Hodnoty používají HTML entity (&amp;amp; &amp;#xa; …), aby se text s konci řádků vešel na jeden řádek argfile.</value></data>
 </root>

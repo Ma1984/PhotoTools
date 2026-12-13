@@ -359,11 +359,11 @@
   <data name="GpsButtonSelectWithout" xml:space="preserve"><value>Vybrat soubory bez GPS</value></data>
   <data name="GpsTipSelectWithout" xml:space="preserve"><value>Vybere všechny soubory ve složce, které ještě nemají polohu</value></data>
   <data name="GpsPinHint" xml:space="preserve"><value>Mapa ukazuje všechny soubory ve složce, které mají polohu. Kliknutím na špendlík vyberete jeho soubory.</value></data>
-  <data name="ToolRating" xml:space="preserve"><value>Hodnocení</value></data>
-  <data name="RatingPendingCount" xml:space="preserve"><value>Neuložené hodnocení nebo štítek: {0} soubor(ů)</value></data>
+  <data name="ToolRating" xml:space="preserve"><value>Hodnocení a popis</value></data>
+  <data name="RatingPendingCount" xml:space="preserve"><value>Neuložené hodnocení, štítek nebo text: {0} soubor(ů)</value></data>
   <data name="RatingNoPending" xml:space="preserve"><value>Žádné neuložené změny</value></data>
-  <data name="RatingConfirm" xml:space="preserve"><value>Zapsat hodnocení a štítek do {0} soubor(ů) v {1} volání ExifToolu?</value></data>
-  <data name="RatingLogSaving" xml:space="preserve"><value>Ukládám hodnocení a štítek: {0} soubor(ů), {1} volání</value></data>
+  <data name="RatingConfirm" xml:space="preserve"><value>Zapsat hodnocení, štítek a text do {0} soubor(ů) v {1} volání ExifToolu?</value></data>
+  <data name="RatingLogSaving" xml:space="preserve"><value>Ukládám hodnocení, štítek a text: {0} soubor(ů), {1} volání</value></data>
   <data name="RatingSelectFirst" xml:space="preserve"><value>Nejdřív vyberte fotky ve filmovém pásu.</value></data>
   <data name="RatingChanged" xml:space="preserve"><value>Změněno souborů: {0}. Zapíše se až po Uložit.</value></data>
   <data name="RatingSelectHint" xml:space="preserve"><value>Vyberte fotky ve filmovém pásu a klikněte na hvězdičky nebo barvu, případně stiskněte 0–5 a 6–9.</value></data>
@@ -378,7 +378,7 @@
   <data name="RatingButtonNoStars" xml:space="preserve"><value>Bez hvězdiček</value></data>
   <data name="RatingButtonNoLabel" xml:space="preserve"><value>Bez štítku</value></data>
   <data name="RatingKeysHint" xml:space="preserve"><value>Klávesy jako v Lightroomu: 0–5 hvězdičky, 6 červená, 7 žlutá, 8 zelená, 9 modrá. Barva, kterou už mají všechny vybrané soubory, se odebere.</value></data>
-  <data name="RatingWhereHint" xml:space="preserve"><value>Zapisuje se do XMP (xmp:Rating, xmp:Label), které čte Lightroom; RAW soubory dostanou XMP sidecar. Štítky mají anglické názvy jako v Lightroomu (Red, Yellow …).</value></data>
+  <data name="RatingWhereHint" xml:space="preserve"><value>Zapisuje se do XMP (xmp:Rating, xmp:Label, dc:title, dc:description), které čte Lightroom; fotky, které už mají IPTC, dostanou i IPTC titulek a popis; RAW soubory dostanou XMP sidecar. Štítky mají anglické názvy jako v Lightroomu (Red, Yellow …).</value></data>
   <data name="LabelRed" xml:space="preserve"><value>Červená</value></data>
   <data name="LabelYellow" xml:space="preserve"><value>Žlutá</value></data>
   <data name="LabelGreen" xml:space="preserve"><value>Zelená</value></data>
@@ -418,7 +418,7 @@
   <data name="ClipRating" xml:space="preserve"><value>Hodnocení</value></data>
   <data name="ClipLabel" xml:space="preserve"><value>Barevný štítek</value></data>
   <data name="ClipKeywords" xml:space="preserve"><value>Klíčová slova (přidat)</value></data>
-  <data name="ClipPasteHint" xml:space="preserve"><value>Zatím se nic nezapisuje: hodnoty se stanou neuloženými změnami v nástrojích GPS, Hodnocení a Klíčová slova. Prázdné hodnocení nebo štítek, pokud je zaškrtnete, je smaže.</value></data>
+  <data name="ClipPasteHint" xml:space="preserve"><value>Zatím se nic nezapisuje: hodnoty se stanou neuloženými změnami v nástrojích GPS, Hodnocení a popis a Klíčová slova. Zaškrtnutá prázdná hodnota se smaže.</value></data>
   <data name="ClipButtonPaste" xml:space="preserve"><value>Vložit</value></data>
   <data name="ToolImport" xml:space="preserve"><value>Import</value></data>
   <data name="ImpPatternInvalid" xml:space="preserve"><value>Neplatný vzor složek</value></data>
@@ -457,4 +457,12 @@
   <data name="ImpButtonConfirm" xml:space="preserve"><value>Zkopírovat</value></data>
   <data name="ImpButtonOpen" xml:space="preserve"><value>Otevřít importovanou složku</value></data>
   <data name="ImpIntro" xml:space="preserve"><value>Fotky a videa se kopírují (nikdy nepřesouvají) podle data pořízení; RAW a jeho JPEG zůstanou spolu. Nic se nepřepíše: obsazené jméno dostane _1, _2 …, už importované soubory se přeskočí. Z karty se jen čte.</value></data>
+  <data name="RatingHeaderText" xml:space="preserve"><value>Titulek a popis</value></data>
+  <data name="RatingPlaceholderTitle" xml:space="preserve"><value>Titulek</value></data>
+  <data name="RatingPlaceholderCaption" xml:space="preserve"><value>Popis (může mít více řádků)</value></data>
+  <data name="RatingPlaceholderDiffers" xml:space="preserve"><value>(různé, napsáním nahradíte u všech)</value></data>
+  <data name="RatingButtonApplyText" xml:space="preserve"><value>Nastavit výběru</value></data>
+  <data name="RatingTextHint" xml:space="preserve"><value>Vyprázdněné pole text odstraní.</value></data>
+  <data name="ClipText" xml:space="preserve"><value>Titulek a popis</value></data>
+  <data name="ClipTipText" xml:space="preserve"><value>Nahradí titulek a popis výběru (výchozí vypnuto: bývají u každé fotky jiné)</value></data>
 </root>

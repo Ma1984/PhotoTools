@@ -77,6 +77,27 @@ public sealed class RatingToolTests : IDisposable
             Assert.Contains("1 file(s)", tool.ConfirmText, StringComparison.Ordinal);
             Assert.Equal(["-XMP-xmp:Rating=4"], Assert.Single(tool.SavePreviews).Arguments.Where(x => x.Display.StartsWith("-XMP", StringComparison.Ordinal)).Select(x => x.Display));
             tool.CancelSaveCommand.Execute(null);
+
+            // Title and caption: common values show, differing ones show a placeholder; only edited boxes are applied.
+            browser.SetSelection([a, b]);
+            Assert.False(tool.ApplyTextCommand.CanExecute(null));
+            tool.TitleText = "Old town";
+            tool.CaptionText = "Line 1\nLine 2";
+            tool.ApplyTextCommand.Execute(null);
+            Assert.Equal("Old town", tool.Effective(b.FullPath, MetadataField.Title));
+            Assert.Equal("★★★★  Old town", b.ToolStatus);
+            browser.SetSelection([a]);
+            tool.TitleText = "Castle";
+            tool.ApplyTextCommand.Execute(null);
+            browser.SetSelection([a, b]);
+            Assert.Equal(string.Empty, tool.TitleText);
+            Assert.Equal("(differs, type to replace for all)", tool.TitlePlaceholder);
+            Assert.Equal("Line 1\nLine 2", tool.CaptionText);
+            tool.CaptionText = string.Empty;
+            tool.ApplyTextCommand.Execute(null);
+            Assert.Equal("Castle", tool.Effective(a.FullPath, MetadataField.Title));
+            Assert.Equal(string.Empty, tool.Effective(a.FullPath, MetadataField.Caption));
+            tool.CancelSaveCommand.Execute(null);
             tool.RevertAllCommand.Execute(null);
             Assert.False(tool.HasUnsavedChanges);
         });

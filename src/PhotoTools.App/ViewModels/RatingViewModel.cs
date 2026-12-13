@@ -130,6 +130,24 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
 
     public bool HasSelection => SelectedFiles.Count > 0;
 
+    /// <summary>Title box: the common title of the selection (empty when they differ, see <see cref="TitlePlaceholder"/>).</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyTextCommand))]
+    public partial string TitleText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ApplyTextCommand))]
+    public partial string CaptionText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string TitlePlaceholder { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string CaptionPlaceholder { get; set; } = string.Empty;
+
+    private string _shownTitle = string.Empty;
+    private string _shownCaption = string.Empty;
+
     /// <summary>The files of the selected items that were read (RAW+JPEG items give both files).</summary>
     public IReadOnlyList<string> SelectedFiles => [.. _selected.SelectMany(i => i.Paths).Where(p => _session.Reading(p) is not null)];
 
@@ -212,6 +230,39 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
         var files = SelectedFiles;
         var all = files.Count > 0 && files.All(f => MetadataValues.ColorOf(_session.Effective(f, MetadataField.Label)) == label);
         Apply(MetadataField.Label, all ? string.Empty : value);
+    }
+
+    /// <summary>Sets the typed title and caption on the selection (only the boxes that were edited).</summary>
+    [RelayCommand(CanExecute = nameof(CanApplyText))]
+    private void ApplyText()
+    {
+        if (IsBusy || IsConfirmingSave)
+        {
+            StatusText = Loc.Instance["GpsFinishSaveFirst"];
+            return;
+        }
+
+        // Read both boxes first: setting the title refreshes the boxes from the session.
+        var files = SelectedFiles;
+        var (title, titleEdited) = (TitleText, TitleText != _shownTitle);
+        var (caption, captionEdited) = (CaptionText, CaptionText != _shownCaption);
+        var count = 0;
+        if (titleEdited)
+        {
+            count += _session.Set(files, MetadataField.Title, title);
+        }
+
+        if (captionEdited)
+        {
+            count += _session.Set(files, MetadataField.Caption, caption);
+        }
+
+        StatusText = Loc.Format("RatingChanged", count);
+    }
+
+    private bool CanApplyText()
+    {
+        return HasSelection && (TitleText != _shownTitle || CaptionText != _shownCaption);
     }
 
     [RelayCommand]
@@ -320,6 +371,7 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
             SelectionRating = string.Empty;
             SelectionLabel = string.Empty;
             CurrentRating = 0;
+            ShowText(string.Empty, string.Empty, string.Empty, string.Empty);
         }
         else
         {
@@ -329,9 +381,27 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
             SelectionRating = ratings.Count > 1 ? Loc.Instance["RatingMixed"] : MetadataValues.Stars(ratings[0]) is { Length: > 0 } stars ? stars : Loc.Instance["RatingNone"];
             SelectionLabel = labels.Count > 1 ? Loc.Instance["RatingMixed"] : labels[0].Length > 0 ? LabelName(labels[0]) : Loc.Instance["RatingNone"];
             CurrentRating = ratings.Count == 1 && int.TryParse(ratings[0], out var r) && r > 0 ? r : 0;
+            var titles = files.Select(f => _session.Effective(f, MetadataField.Title)).Distinct(StringComparer.Ordinal).ToList();
+            var captions = files.Select(f => _session.Effective(f, MetadataField.Caption)).Distinct(StringComparer.Ordinal).ToList();
+            ShowText(
+                titles.Count == 1 ? titles[0] : string.Empty,
+                titles.Count == 1 ? Loc.Instance["RatingPlaceholderTitle"] : Loc.Instance["RatingPlaceholderDiffers"],
+                captions.Count == 1 ? captions[0] : string.Empty,
+                captions.Count == 1 ? Loc.Instance["RatingPlaceholderCaption"] : Loc.Instance["RatingPlaceholderDiffers"]);
         }
 
         OnPropertyChanged(nameof(HasSelection));
+        ApplyTextCommand.NotifyCanExecuteChanged();
+    }
+
+    private void ShowText(string title, string titlePlaceholder, string caption, string captionPlaceholder)
+    {
+        _shownTitle = title;
+        _shownCaption = caption;
+        TitleText = title;
+        CaptionText = caption;
+        TitlePlaceholder = titlePlaceholder;
+        CaptionPlaceholder = captionPlaceholder;
     }
 
     /// <summary>The localized name of a known label, else the text as written.</summary>
@@ -406,7 +476,8 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
             var label = item.Paths.Select(p => _session.Effective(p, MetadataField.Label)).FirstOrDefault(v => v.Length > 0) ?? string.Empty;
             item.IsUnsaved = item.Paths.Any(_session.IsPending);
             item.ToolMark = label.Length > 0 ? LabelDot(MetadataValues.ColorOf(label)) : string.Empty;
-            item.ToolStatus = string.Join("  ", new[] { MetadataValues.Stars(rating), label.Length > 0 ? LabelName(label) : string.Empty }.Where(s => s.Length > 0));
+            var title = item.Paths.Select(p => _session.Effective(p, MetadataField.Title)).FirstOrDefault(v => v.Length > 0) ?? string.Empty;
+            item.ToolStatus = string.Join("  ", new[] { MetadataValues.Stars(rating), label.Length > 0 ? LabelName(label) : string.Empty, title }.Where(s => s.Length > 0));
         }
     }
 
