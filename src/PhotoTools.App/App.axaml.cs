@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using PhotoTools.App.Services;
 using PhotoTools.App.ViewModels;
 using PhotoTools.App.Views;
 
@@ -17,6 +18,7 @@ public sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
+            MapSetup.Configure();
             desktop.MainWindow = new MainWindow { DataContext = new MainWindowViewModel() };
         }
 

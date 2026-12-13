@@ -1,0 +1,213 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PhotoTools.App.ViewModels"
+             xmlns:map="using:MapControl"
+             xmlns:et="using:PhotoTools.Core.ExifTool"
+             x:Class="PhotoTools.App.Views.GpsView"
+             x:DataType="vm:GpsViewModel">
+
+  <!-- GPS tool. UI strings are plain English for now and move to resources with the localization work. -->
+  <UserControl.Styles>
+    <Style Selector="TextBlock.muted">
+      <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <Style Selector="TextBlock.header">
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Margin" Value="8,6" />
+    </Style>
+    <Style Selector="ListBox.files ListBoxItem">
+      <Setter Property="Padding" Value="8,3" />
+      <Setter Property="MinHeight" Value="0" />
+    </Style>
+    <Style Selector="TextBlock.pending">
+      <Setter Property="FontWeight" Value="Bold" />
+    </Style>
+    <Style Selector="Border.overlay">
+      <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
+      <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="4" />
+      <Setter Property="Padding" Value="8" />
+    </Style>
+    <Style Selector="Border.pin">
+      <Setter Property="Background" Value="#2D2D30" />
+      <Setter Property="BorderBrush" Value="White" />
+      <Setter Property="BorderThickness" Value="1.5" />
+      <Setter Property="CornerRadius" Value="9" />
+      <Setter Property="Padding" Value="6,1" />
+      <Setter Property="MinWidth" Value="18" />
+    </Style>
+    <Style Selector="Border.pin.pending">
+      <Setter Property="Background" Value="{DynamicResource SystemAccentColor}" />
+    </Style>
+    <Style Selector="Border.pin.selected">
+      <Setter Property="BorderBrush" Value="Gold" />
+      <Setter Property="BorderThickness" Value="2.5" />
+    </Style>
+  </UserControl.Styles>
+
+  <Grid ColumnDefinitions="340,4,*">
+
+    <!-- Left: folder tree (no checkboxes) and the file list -->
+    <Grid Grid.Column="0" RowDefinitions="Auto,*,4,2*,Auto">
+      <DockPanel Grid.Row="0" Margin="0,0,0,6">
+        <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="Browse…" Command="{Binding BrowseRootCommand}" />
+        <TextBox Text="{Binding RootFolder, UpdateSourceTrigger=LostFocus}" PlaceholderText="Root folder (browse or drop a folder)" />
+      </DockPanel>
+
+      <Border Grid.Row="1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
+        <TreeView ItemsSource="{Binding RootNodes}" SelectedItem="{Binding SelectedFolder}" SelectionMode="Single">
+          <TreeView.Styles>
+            <Style Selector="TreeViewItem" x:DataType="vm:FolderNodeViewModel">
+              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            </Style>
+          </TreeView.Styles>
+          <TreeView.ItemTemplate>
+            <TreeDataTemplate DataType="vm:FolderNodeViewModel" ItemsSource="{Binding Children}">
+              <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+            </TreeDataTemplate>
+          </TreeView.ItemTemplate>
+        </TreeView>
+      </Border>
+
+      <GridSplitter Grid.Row="2" ResizeDirection="Rows" />
+
+      <Border Grid.Row="3" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="1" CornerRadius="4">
+        <DockPanel>
+          <DockPanel DockPanel.Dock="Top" Margin="8,6">
+            <ComboBox DockPanel.Dock="Right" ItemsSource="{x:Static vm:GpsViewModel.Filters}" SelectedItem="{Binding Filter}" MinWidth="100"
+                      ToolTip.Tip="Show all media, only photos (including raw) or only videos" />
+            <TextBlock Text="{Binding FolderInfo}" Classes="muted" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+          </DockPanel>
+          <ListBox x:Name="FileList" Classes="files" ItemsSource="{Binding Files}" SelectionMode="Multiple">
+            <ListBox.ItemTemplate>
+              <DataTemplate DataType="vm:GpsFileViewModel">
+                <Grid ColumnDefinitions="52,*" ToolTip.Tip="{Binding FullPath}">
+                  <TextBlock Grid.Column="0" Text="{Binding KindLabel}" FontSize="10" Opacity="0.6" VerticalAlignment="Center" />
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Classes.pending="{Binding IsPending}" />
+                    <TextBlock Text="{Binding PositionText}" FontSize="11" Opacity="0.7" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </DockPanel>
+      </Border>
+
+      <!-- Selection actions -->
+      <StackPanel Grid.Row="4" Spacing="6" Margin="0,8,0,0">
+        <TextBlock Text="{Binding SelectionInfo}" TextWrapping="Wrap" />
+        <DockPanel>
+          <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="Set" Command="{Binding AssignTypedCommand}" />
+          <TextBox Text="{Binding CoordinateText}" PlaceholderText="Coordinates, e.g. 50.087465, 14.421253"
+                   ToolTip.Tip="Paste latitude, longitude in decimal degrees to give the selected files a position without dragging" />
+        </DockPanel>
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button Content="Show on map" Command="{Binding ZoomToSelectionCommand}" />
+          <Button Content="Undo for selection" Command="{Binding RevertSelectedCommand}" />
+        </StackPanel>
+      </StackPanel>
+    </Grid>
+
+    <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
+
+    <!-- Center: map -->
+    <Panel Grid.Column="2" ClipToBounds="True">
+      <map:Map x:Name="Map" MinZoomLevel="2" MaxZoomLevel="{Binding MaxZoom}" DragDrop.AllowDrop="True">
+        <map:Map.MapLayer>
+          <map:MapTileLayer TileSource="{Binding TileSource}" SourceName="{Binding SelectedProvider.Id}" />
+        </map:Map.MapLayer>
+        <map:MapItemsControl ItemsSource="{Binding Markers}" LocationMemberPath="Location" SelectionMode="Single">
+          <map:MapItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:GpsMarkerViewModel">
+              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" ToolTip.Tip="{Binding ToolTip}">
+                <Border Classes="pin" Classes.pending="{Binding IsPending}" Classes.selected="{Binding IsSelected}">
+                  <TextBlock Text="{Binding Label}" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                </Border>
+                <Path Data="M0,0 L10,0 L5,8 Z" Fill="#2D2D30" Stroke="White" StrokeThickness="1" HorizontalAlignment="Center" />
+              </StackPanel>
+            </DataTemplate>
+          </map:MapItemsControl.ItemTemplate>
+        </map:MapItemsControl>
+      </map:Map>
+
+      <!-- Top: unsaved changes, save, map settings -->
+      <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="8" MaxWidth="560">
+        <Border Classes="overlay">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <TextBlock Text="{Binding PendingText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+            <Button Content="{Binding SaveButtonText}" Command="{Binding RequestSaveCommand}" Classes="accent" />
+            <Button Content="Discard all" Command="{Binding RevertAllCommand}" />
+            <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
+            <Button Content="Map…" ToolTip.Tip="Map provider">
+              <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedLeft">
+                  <StackPanel Width="420" Spacing="6">
+                    <TextBlock Text="Map provider" FontWeight="SemiBold" />
+                    <ComboBox ItemsSource="{x:Static vm:GpsViewModel.ProviderOptions}" SelectedItem="{Binding SelectedProvider}" HorizontalAlignment="Stretch" />
+                    <StackPanel Spacing="6" IsVisible="{Binding IsCustomProvider}">
+                      <TextBox Text="{Binding CustomTemplate, UpdateSourceTrigger=LostFocus}"
+                               PlaceholderText="https://{s}.tiles.example.com/{z}/{x}/{y}.png?key=…" />
+                      <TextBox Text="{Binding CustomAttribution, UpdateSourceTrigger=LostFocus}" PlaceholderText="Attribution required by the provider" />
+                      <TextBlock Text="{Binding ProviderError}" Foreground="OrangeRed" TextWrapping="Wrap" />
+                    </StackPanel>
+                  </StackPanel>
+                </Flyout>
+              </Button.Flyout>
+            </Button>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="overlay" IsVisible="{Binding IsConfirmingSave}" BorderBrush="OrangeRed">
+          <StackPanel Spacing="6">
+            <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Spacing="6">
+              <Button Content="Confirm and write" Command="{Binding ConfirmSaveCommand}" Classes="accent" />
+              <Button Content="Cancel" Command="{Binding CancelSaveCommand}" />
+            </StackPanel>
+            <Expander Header="ExifTool commands">
+              <ScrollViewer MaxHeight="320">
+                <ItemsControl ItemsSource="{Binding SavePreviews}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:CommandPreviewViewModel">
+                      <StackPanel Spacing="2" Margin="0,0,0,8">
+                        <DockPanel>
+                          <Button DockPanel.Dock="Right" Content="Copy argfile" Command="{Binding CopyArgFileCommand}" Padding="6,1" />
+                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                        </DockPanel>
+                        <ItemsControl ItemsSource="{Binding Arguments}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="et:ExifToolArgument">
+                              <SelectableTextBlock Text="{Binding Display}" ToolTip.Tip="{Binding Explanation}"
+                                                   FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" FontSize="12" />
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <SelectableTextBlock Text="{Binding FilesPreview}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Expander>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="overlay" IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" />
+        </Border>
+      </StackPanel>
+
+      <!-- Drop hint while dragging over the map -->
+      <Border x:Name="DropHint" Classes="overlay" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,40">
+        <TextBlock Text="Drop to place the files here (not saved until you press Save)" />
+      </Border>
+
+      <!-- Attribution (required by the tile providers) -->
+      <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#B3FFFFFF" Padding="6,2" CornerRadius="3,0,0,0">
+        <TextBlock Text="{Binding Attribution}" Foreground="#333333" FontSize="11" />
+      </Border>
+    </Panel>
+  </Grid>
+</UserControl>

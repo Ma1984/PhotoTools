@@ -10,9 +10,12 @@
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.1" />
     <PackageVersion Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageVersion Include="XAML.MapControl.Avalonia" Version="17.5.0" />
     <!-- Core -->
     <PackageVersion Include="NodaTime" Version="3.3.7" />
     <!-- Tests -->
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
+    <PackageVersion Include="Avalonia.Skia" Version="12.2.1" />
   </ItemGroup>
 </Project>

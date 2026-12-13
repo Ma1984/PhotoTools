@@ -48,6 +48,32 @@ writes the offset that was in force when each photo was taken, based on a time z
 - **Timestamps kept:** `-P` (on by default) preserves each file's modification time.
 - Scanning is read-only. Scan and apply run off the UI thread and can be cancelled.
 
+## GPS tool
+
+The **GPS** tab places photos and videos on a map.
+
+- Left: a folder tree (no checkboxes) and the media of the selected folder, filtered to all / photos / videos.
+  Each file shows its current position, read with ExifTool.
+- Center: the map. OpenStreetMap by default (with its attribution); the **Map…** button picks another key-free
+  provider or a custom tile URL (`{z}`, `{x}`, `{y}`, optional `{s}`).
+- Select one or more files and drag them onto the map, or drag files straight from the file manager, or paste
+  coordinates (`50.087465, 14.421253`) and press **Set**. Positions are **not written yet**: files show `●` and the
+  map shows an accent pin until you press **Save** (Ctrl+S), check the confirmation and the exact ExifTool
+  commands, and confirm. After writing, positions are read back to verify.
+
+What is written where:
+
+| File | Where the position goes | Tags |
+|---|---|---|
+| JPEG, DNG, TIFF, HEIC, PNG | into the file | `EXIF:GPSLatitude/Ref`, `EXIF:GPSLongitude/Ref`; XMP GPS tags are refreshed only if the file already has them |
+| Raw (ORF, CR2, CR3, NEF, ARW, RW2, RAF, …) | XMP sidecar `NAME.xmp` next to it (Lightroom Classic convention); the raw file is never modified | `XMP-exif:GPSLatitude/Longitude` |
+| MP4, MOV, M4V, 3GP | into the file | `XMP-exif:GPSLatitude/Longitude`, `Keys:GPSCoordinates`, `UserData:GPSCoordinates` |
+| MTS, M2TS, AVI | not writable by ExifTool; listed but skipped | – |
+
+A new sidecar is created with `-o %d%f.xmp`, which copies the raw file's metadata into it (like Lightroom's own
+sidecars) and never overwrites an existing file; an existing sidecar is edited in place. `-P` and the backup setting
+apply as in the time zone tool. Map tiles are cached in `TileCache` next to the settings file.
+
 ## Requirements
 
 - **ExifTool** installed separately. Set its path at the top of the window (default: `exiftool` on `PATH`; on Windows
@@ -163,6 +189,17 @@ Tests use xUnit v3 on Microsoft.Testing.Platform (enabled in `global.json`). The
 directory (including a folder with diacritics) and run scan → plan → write → re-scan with the real ExifTool. They are
 **skipped** when `exiftool` is not on `PATH`.
 
+GPS integration tests write to small real containers in `tests/PhotoTools.Core.Tests/TestData` (a JPEG, an MP4 and a
+MOV made with ffmpeg, and a minimal ORF: an 8×8 TIFF with Olympus tags and the ORF header). To also test files from your
+own camera or phone, point `PHOTOTOOLS_SAMPLES` at a folder with them; copies are written, the originals are not touched:
+
+```bash
+PHOTOTOOLS_SAMPLES=~/Pictures/samples dotnet test
+```
+
+`tests/PhotoTools.App.Tests` runs view models and views on the Avalonia headless platform (no display needed). Set
+`PHOTOTOOLS_SCREENSHOTS` to a folder to save a screenshot of the GPS tool there.
+
 ### Project layout
 
 ```
@@ -173,6 +210,7 @@ PhotoTools.slnx
 src/PhotoTools.Core/         no UI dependency: ExifTool runner, arg builders, JSON parser, planner, settings
 src/PhotoTools.App/          Avalonia UI (MVVM with CommunityToolkit.Mvvm)
 tests/PhotoTools.Core.Tests/ unit + integration tests
+tests/PhotoTools.App.Tests/  view model and headless UI tests
 .github/workflows/               build-test.yml, release.yml
 ```
 

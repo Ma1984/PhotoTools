@@ -30,6 +30,7 @@
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Avalonia.Controls.DataGrid" />
     <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="XAML.MapControl.Avalonia" />
   </ItemGroup>
 
   <ItemGroup>
