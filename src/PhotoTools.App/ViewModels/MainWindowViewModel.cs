@@ -48,11 +48,13 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         TimeZone = new TimeZoneToolViewModel(_settings, SaveSettings, Log, zones, () => Browser.CurrentFolder);
         Gps = new GpsViewModel(_settings, Log);
         TimeShift = new TimeShiftToolViewModel(_settings, Log, () => Browser.CurrentFolder);
+        Keywords = new KeywordsViewModel(_settings, SaveSettings, Log);
         Tools =
         [
             new ToolEntry(Gps),
             new ToolEntry(TimeZone),
             new ToolEntry(TimeShift),
+            new ToolEntry(Keywords),
         ];
         SelectedTool = Tools.FirstOrDefault(t => t.Tool.Id == _settings.SelectedToolId) ?? Tools[0];
         _initialized = true;
@@ -70,6 +72,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public TimeZoneToolViewModel TimeZone { get; }
 
     public TimeShiftToolViewModel TimeShift { get; }
+
+    public KeywordsViewModel Keywords { get; }
 
     public IReadOnlyList<ToolEntry> Tools { get; }
 
@@ -96,6 +100,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Gps.AttachUi(ui);
         TimeZone.AttachUi(ui);
         TimeShift.AttachUi(ui);
+        Keywords.AttachUi(ui);
     }
 
     public void Dispose()

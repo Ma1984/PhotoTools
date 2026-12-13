@@ -61,7 +61,7 @@ the offset appended (`2026:07:15 12:00:00+05:30`), which is how Lightroom stores
 
 ## Window layout (shell)
 
-PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, more follow).
+PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, **Keywords**, more follow).
 
 - **Folder tree** (left): favorites (★) on top, then Pictures, Videos, OneDrive, Desktop, the home folder and the
   drives, like the file manager. **★** pins the current folder to the favorites (click again to unpin), **⟳** (F5)
@@ -128,6 +128,26 @@ their zone suffix. Raw files are not modified: their dates go to the XMP sidecar
 `-o NAME.xmp -tagsFromFile @ -all` when missing), where Lightroom reads them. One ExifTool call with an `-execute`
 block per file writes the absolute new values, so the preview shows exactly what is written. Time zone offsets are
 not changed, so a shift across a summer/winter time change keeps the old offset. Videos are not shifted.
+
+## Keywords tool
+
+Hierarchical keywords like Lightroom Classic, for photos, raw files and MP4/MOV videos.
+
+- **Keyword library** (center): your own list, kept in the settings. Search it, double-click a keyword (or *Assign to
+  selection*) to give it to the selected filmstrip items. ✓ means all selected files have it, – some of them; the
+  number counts the files of the folder. *Add keywords from this folder* collects the keywords the photos already have.
+  *Import from Lightroom…* / *Export for Lightroom…* use Lightroom's keyword text file (Metadata → Import/Export
+  Keywords: one keyword per line, one tab per level); synonyms (`{…}`) are skipped, `[…]` brackets removed.
+- **Keywords of the selection** (right): type a new keyword (`Places|Europe|Norway` or `Places > Norway`, also added to
+  the library) and *Add*, or remove one with ✕. Changes stay pending (bold) until **Save** (Ctrl+S) and its
+  confirmation; the written files are re-read and verified.
+
+What is written (Lightroom convention): the full path to `XMP-lr:HierarchicalSubject`, every level of it to
+`XMP-dc:Subject`. Each value is added as `-TAG-=value -TAG+=value`, so it is never listed twice. Removing a keyword
+removes its path, and from `dc:Subject` only the levels no other keyword of the file still uses. JPEG/TIFF files that
+already have IPTC keywords get the same changes in `IPTC:Keywords` (UTF-8). Raw files are not modified: keywords go to
+the XMP sidecar (created with `-o %d%f.xmp -tagsFromFile @ -all` when missing). MP4/MOV/M4V get XMP in the file;
+MTS/M2TS/AVI cannot be written.
 
 ## Requirements
 

@@ -109,6 +109,12 @@ public sealed partial class MainWindow : Window, IUiServices
         return result.Count > 0 ? result[0].TryGetLocalPath() : null;
     }
 
+    public async Task<string?> PickSaveFileAsync(string title, string suggestedName)
+    {
+        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions { Title = title, SuggestedFileName = suggestedName });
+        return file?.TryGetLocalPath();
+    }
+
     public async Task CopyToClipboardAsync(string text)
     {
         if (Clipboard is { } clipboard)

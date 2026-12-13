@@ -61,6 +61,9 @@ public sealed class AppSettings
     /// <summary>Time zone tool: scan the folder with its subfolders instead of the filmstrip items.</summary>
     public bool TimeZoneIncludeSubfolders { get; set; }
 
+    /// <summary>The keyword library: hierarchical paths "Places|Europe|Norway" (ancestors implied).</summary>
+    public List<string> Keywords { get; set; } = [];
+
     // ---- GPS tool ---------------------------------------------------------------------------------
 
     /// <summary>Map provider id: one of <see cref="MapProviders.BuiltIn"/> or <see cref="MapProviders.CustomId"/>.</summary>

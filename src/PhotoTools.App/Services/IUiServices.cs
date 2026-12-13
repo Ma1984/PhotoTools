@@ -7,5 +7,7 @@ public interface IUiServices
 
     Task<string?> PickFileAsync(string title);
 
+    Task<string?> PickSaveFileAsync(string title, string suggestedName);
+
     Task CopyToClipboardAsync(string text);
 }

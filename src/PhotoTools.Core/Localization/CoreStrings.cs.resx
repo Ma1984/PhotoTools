@@ -73,4 +73,9 @@
   <data name="ShiftArgPhoto" xml:space="preserve"><value>Fotka upravená přímo v souboru.</value></data>
   <data name="ShiftWriteTitle" xml:space="preserve"><value>Posun času u {0} souborů</value></data>
   <data name="ShiftArgDuplicates" xml:space="preserve"><value>Vypsat stejnojmenné značky ze všech skupin (CreateDate z EXIF i z XMP).</value></data>
+  <data name="KwArgIptcUtf8" xml:space="preserve"><value>Text v IPTC je v UTF-8 (nutné pro č, ř, ž …).</value></data>
+  <data name="KwWriteTitle" xml:space="preserve"><value>Klíčová slova pro {0} souborů: {1}</value></data>
+  <data name="KwArgRemove" xml:space="preserve"><value>Odebrat „{0}“ z {1}.</value></data>
+  <data name="KwArgAdd" xml:space="preserve"><value>Přidat „{0}“ do {1} (nejdřív se odebere, aby nebylo uvedené dvakrát).</value></data>
+  <data name="KwReadTitle" xml:space="preserve"><value>Načtení klíčových slov (jen čtení)</value></data>
 </root>

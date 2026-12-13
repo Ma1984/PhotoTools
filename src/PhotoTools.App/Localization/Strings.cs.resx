@@ -267,4 +267,40 @@
   <data name="ShiftColumnTarget" xml:space="preserve"><value>Zapisuje se do</value></data>
   <data name="ShiftNothingToWrite" xml:space="preserve"><value>Zatím není co zapsat – načtěte data a nastavte posun.</value></data>
   <data name="ShiftIntro" xml:space="preserve"><value>Posune DateTimeOriginal, CreateDate a ModifyDate (EXIF, a XMP pokud je). RAW soubory se nemění: data jdou do XMP sidecaru. Časová pásma zůstávají beze změny.</value></data>
+  <data name="ToolKeywords" xml:space="preserve"><value>Klíčová slova</value></data>
+  <data name="KwLibraryCount" xml:space="preserve"><value>{0} klíčových slov</value></data>
+  <data name="KwPendingCount" xml:space="preserve"><value>Neuložené změny klíčových slov: {0} souborů</value></data>
+  <data name="KwNoPending" xml:space="preserve"><value>Žádné neuložené změny</value></data>
+  <data name="KwRemoved" xml:space="preserve"><value>„{0}“ odebráno z {1} souborů (zatím neuloženo).</value></data>
+  <data name="KwAdded" xml:space="preserve"><value>„{0}“ přidáno k {1} souborům (zatím neuloženo).</value></data>
+  <data name="KwLibraryDeleted" xml:space="preserve"><value>„{0}“ smazáno z knihovny ({1} klíčových slov vč. podřízených). Fotky se nemění.</value></data>
+  <data name="KwImportedFromFolder" xml:space="preserve"><value>Do knihovny přidáno {0} klíčových slov nalezených v této složce.</value></data>
+  <data name="KwPickImport" xml:space="preserve"><value>Import souboru klíčových slov z Lightroomu</value></data>
+  <data name="KwPickExport" xml:space="preserve"><value>Export klíčových slov pro Lightroom</value></data>
+  <data name="KwImported" xml:space="preserve"><value>Importováno {0} nových klíčových slov z {1}.</value></data>
+  <data name="KwExported" xml:space="preserve"><value>Exportováno {0} klíčových slov do {1}.</value></data>
+  <data name="KwConfirm" xml:space="preserve"><value>Zapsat klíčová slova do {0} souborů pomocí {1} volání exiftool?</value></data>
+  <data name="KwConfirmSkipped" xml:space="preserve"><value>{0} souborů nemůže mít klíčová slova (formát) a vynechají se.</value></data>
+  <data name="KwLogSaving" xml:space="preserve"><value>Ukládám klíčová slova {0} souborů v {1} voláních…</value></data>
+  <data name="KwSavedVerified" xml:space="preserve"><value>Uloženo a ověřeno: {0} souborů.</value></data>
+  <data name="KwNotVerified" xml:space="preserve"><value>{0} souborů po uložení nemá očekávaná klíčová slova (viz log).</value></data>
+  <data name="KwSelectFirst" xml:space="preserve"><value>Nejdřív vyberte fotky nebo videa ve filmovém pásu.</value></data>
+  <data name="KwSelectHint" xml:space="preserve"><value>Vyberte fotky nebo videa ve filmovém pásu, uvidíte a změníte jejich klíčová slova.</value></data>
+  <data name="KwSelectionInfo" xml:space="preserve"><value>{0} vybraných položek, {1} klíčových slov.</value></data>
+  <data name="KwFolderInfo" xml:space="preserve"><value>{0} položek, {1} s klíčovými slovy.</value></data>
+  <data name="KwHeaderLibrary" xml:space="preserve"><value>Knihovna klíčových slov</value></data>
+  <data name="KwPlaceholderSearch" xml:space="preserve"><value>Hledat klíčová slova</value></data>
+  <data name="KwButtonAssign" xml:space="preserve"><value>Přiřadit výběru</value></data>
+  <data name="KwButtonDelete" xml:space="preserve"><value>Smazat z knihovny</value></data>
+  <data name="KwButtonFromFolder" xml:space="preserve"><value>Přidat klíčová slova z této složky</value></data>
+  <data name="KwTipFromFolder" xml:space="preserve"><value>Přidá do knihovny klíčová slova, která už fotky v této složce mají.</value></data>
+  <data name="KwButtonImport" xml:space="preserve"><value>Import z Lightroomu…</value></data>
+  <data name="KwButtonExport" xml:space="preserve"><value>Export pro Lightroom…</value></data>
+  <data name="KwTipLightroomFile" xml:space="preserve"><value>Lightroom Classic: Metadata → Import/Export Keywords (textový soubor, jeden tabulátor na úroveň). Synonyma se přeskočí.</value></data>
+  <data name="KwLibraryHint" xml:space="preserve"><value>Dvojklikem přiřadíte klíčové slovo vybraným fotkám. ✓ mají ho všechny vybrané, – jen některé; číslo je počet souborů v této složce.</value></data>
+  <data name="KwHeaderSelection" xml:space="preserve"><value>Klíčová slova výběru</value></data>
+  <data name="KwButtonAdd" xml:space="preserve"><value>Přidat</value></data>
+  <data name="KwPlaceholderNew" xml:space="preserve"><value>Nové klíčové slovo, např. Místa|Norsko</value></data>
+  <data name="KwTipNew" xml:space="preserve"><value>Úrovně oddělte | nebo &gt;. Nové klíčové slovo se přidá i do knihovny.</value></data>
+  <data name="KwTipRemove" xml:space="preserve"><value>Odebrat z vybraných souborů</value></data>
 </root>

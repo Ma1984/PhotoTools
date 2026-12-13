@@ -267,4 +267,40 @@
   <data name="ShiftColumnTarget" xml:space="preserve"><value>Written to</value></data>
   <data name="ShiftNothingToWrite" xml:space="preserve"><value>Nothing to write yet – read the dates and set a shift.</value></data>
   <data name="ShiftIntro" xml:space="preserve"><value>Moves DateTimeOriginal, CreateDate and ModifyDate (EXIF, and XMP where present). Raw files are not modified: their dates go to the XMP sidecar. Time zone offsets are kept as they are.</value></data>
+  <data name="ToolKeywords" xml:space="preserve"><value>Keywords</value></data>
+  <data name="KwLibraryCount" xml:space="preserve"><value>{0} keywords</value></data>
+  <data name="KwPendingCount" xml:space="preserve"><value>Unsaved keyword changes: {0} file(s)</value></data>
+  <data name="KwNoPending" xml:space="preserve"><value>No unsaved changes</value></data>
+  <data name="KwRemoved" xml:space="preserve"><value>Removed “{0}” from {1} file(s) (not saved yet).</value></data>
+  <data name="KwAdded" xml:space="preserve"><value>Added “{0}” to {1} file(s) (not saved yet).</value></data>
+  <data name="KwLibraryDeleted" xml:space="preserve"><value>Deleted “{0}” from the library ({1} keyword(s) incl. sub-keywords). Photos are not changed.</value></data>
+  <data name="KwImportedFromFolder" xml:space="preserve"><value>Added {0} keyword(s) found in this folder to the library.</value></data>
+  <data name="KwPickImport" xml:space="preserve"><value>Import a Lightroom keyword file</value></data>
+  <data name="KwPickExport" xml:space="preserve"><value>Export keywords for Lightroom</value></data>
+  <data name="KwImported" xml:space="preserve"><value>Imported {0} new keyword(s) from {1}.</value></data>
+  <data name="KwExported" xml:space="preserve"><value>Exported {0} keyword(s) to {1}.</value></data>
+  <data name="KwConfirm" xml:space="preserve"><value>Write keywords to {0} file(s) with {1} exiftool call(s)?</value></data>
+  <data name="KwConfirmSkipped" xml:space="preserve"><value>{0} file(s) cannot get keywords (format) and are left out.</value></data>
+  <data name="KwLogSaving" xml:space="preserve"><value>Saving keywords of {0} file(s) in {1} call(s)…</value></data>
+  <data name="KwSavedVerified" xml:space="preserve"><value>Saved and verified: {0} file(s).</value></data>
+  <data name="KwNotVerified" xml:space="preserve"><value>{0} file(s) do not have the expected keywords after saving (see log).</value></data>
+  <data name="KwSelectFirst" xml:space="preserve"><value>Select photos or videos in the filmstrip first.</value></data>
+  <data name="KwSelectHint" xml:space="preserve"><value>Select photos or videos in the filmstrip to see and change their keywords.</value></data>
+  <data name="KwSelectionInfo" xml:space="preserve"><value>{0} selected item(s), {1} keyword(s).</value></data>
+  <data name="KwFolderInfo" xml:space="preserve"><value>{0} item(s), {1} with keywords.</value></data>
+  <data name="KwHeaderLibrary" xml:space="preserve"><value>Keyword library</value></data>
+  <data name="KwPlaceholderSearch" xml:space="preserve"><value>Search keywords</value></data>
+  <data name="KwButtonAssign" xml:space="preserve"><value>Assign to selection</value></data>
+  <data name="KwButtonDelete" xml:space="preserve"><value>Delete from library</value></data>
+  <data name="KwButtonFromFolder" xml:space="preserve"><value>Add keywords from this folder</value></data>
+  <data name="KwTipFromFolder" xml:space="preserve"><value>Adds the keywords the photos of this folder already have to your library.</value></data>
+  <data name="KwButtonImport" xml:space="preserve"><value>Import from Lightroom…</value></data>
+  <data name="KwButtonExport" xml:space="preserve"><value>Export for Lightroom…</value></data>
+  <data name="KwTipLightroomFile" xml:space="preserve"><value>Lightroom Classic: Metadata → Import/Export Keywords (text file, one tab per level). Synonyms are skipped.</value></data>
+  <data name="KwLibraryHint" xml:space="preserve"><value>Double-click a keyword to assign it to the selected photos. ✓ all selected have it, – some do; the number counts files in this folder.</value></data>
+  <data name="KwHeaderSelection" xml:space="preserve"><value>Keywords of the selection</value></data>
+  <data name="KwButtonAdd" xml:space="preserve"><value>Add</value></data>
+  <data name="KwPlaceholderNew" xml:space="preserve"><value>New keyword, e.g. Places|Norway</value></data>
+  <data name="KwTipNew" xml:space="preserve"><value>Levels are separated with | or &gt;. A new keyword is also added to the library.</value></data>
+  <data name="KwTipRemove" xml:space="preserve"><value>Remove from the selected files</value></data>
 </root>
