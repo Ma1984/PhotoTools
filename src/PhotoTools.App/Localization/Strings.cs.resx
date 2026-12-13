@@ -384,4 +384,25 @@
   <data name="LabelGreen" xml:space="preserve"><value>Zelená</value></data>
   <data name="LabelBlue" xml:space="preserve"><value>Modrá</value></data>
   <data name="LabelPurple" xml:space="preserve"><value>Fialová</value></data>
+  <data name="ToolDuplicates" xml:space="preserve"><value>Duplicity</value></data>
+  <data name="DupModeContent" xml:space="preserve"><value>Shodné soubory (stejný obsah)</value></data>
+  <data name="DupModeTime" xml:space="preserve"><value>Stejný čas pořízení a fotoaparát</value></data>
+  <data name="DupScanning" xml:space="preserve"><value>Hledám duplicity…</value></data>
+  <data name="DupLogScanned" xml:space="preserve"><value>Duplicity v {0}: zkontrolováno souborů {1}, nalezeno skupin {2}</value></data>
+  <data name="DupNothingChecked" xml:space="preserve"><value>Není zaškrtnutý žádný soubor.</value></data>
+  <data name="DupWholeGroup" xml:space="preserve"><value>Skupin, které by přišly o všechny soubory: {0}. V každé skupině nechte aspoň jeden soubor nezaškrtnutý.</value></data>
+  <data name="DupConfirmDelete" xml:space="preserve"><value>Přesunout {0} soubor(ů) ({1}) do koše?</value></data>
+  <data name="DupDeleted" xml:space="preserve"><value>Do koše přesunuto {0} z {1} souborů.</value></data>
+  <data name="DupNotScanned" xml:space="preserve"><value>Stiskněte Hledat a najdu duplicity v této složce.</value></data>
+  <data name="DupNone" xml:space="preserve"><value>Žádné duplicity nenalezeny.</value></data>
+  <data name="DupSummary" xml:space="preserve"><value>Skupin: {0}, souborů: {1}; zaškrtnuto {2} ({3}).</value></data>
+  <data name="DupKeep" xml:space="preserve"><value>ponechat</value></data>
+  <data name="DupColumnGroup" xml:space="preserve"><value>Skupina</value></data>
+  <data name="DupColumnKeep" xml:space="preserve"><value>Návrh</value></data>
+  <data name="DupHeader" xml:space="preserve"><value>Duplicity</value></data>
+  <data name="DupIntro" xml:space="preserve"><value>Shodné soubory se hledají podle obsahu (k odstranění jsou zaškrtnuté všechny kromě ponechaného). Stejný čas pořízení najde znovu exportované nebo upravené kopie; ty zaškrtněte sami. Soubory jednoho snímku (RAW+JPG) nejsou duplicity. Odstraněné soubory jdou do koše.</value></data>
+  <data name="DupButtonScan" xml:space="preserve"><value>Hledat</value></data>
+  <data name="DupButtonCheckCopies" xml:space="preserve"><value>Zaškrtnout kopie</value></data>
+  <data name="DupButtonDelete" xml:space="preserve"><value>Přesunout zaškrtnuté do koše…</value></data>
+  <data name="DupColumnModified" xml:space="preserve"><value>Změněno</value></data>
 </root>

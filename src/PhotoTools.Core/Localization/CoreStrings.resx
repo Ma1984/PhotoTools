@@ -87,4 +87,5 @@
   <data name="MetaArgClear" xml:space="preserve"><value>Remove {0}.</value></data>
   <data name="MetaArgSet" xml:space="preserve"><value>Set {0} to “{1}”.</value></data>
   <data name="MetaReadTitle" xml:space="preserve"><value>Read rating and label (read-only)</value></data>
+  <data name="DupReadTitle" xml:space="preserve"><value>Read capture times (read-only)</value></data>
 </root>

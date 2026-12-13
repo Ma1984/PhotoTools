@@ -87,4 +87,5 @@
   <data name="MetaArgClear" xml:space="preserve"><value>Odstranit {0}.</value></data>
   <data name="MetaArgSet" xml:space="preserve"><value>Nastavit {0} na „{1}“.</value></data>
   <data name="MetaReadTitle" xml:space="preserve"><value>Načíst hodnocení a štítek (jen čtení)</value></data>
+  <data name="DupReadTitle" xml:space="preserve"><value>Načíst časy pořízení (jen čtení)</value></data>
 </root>

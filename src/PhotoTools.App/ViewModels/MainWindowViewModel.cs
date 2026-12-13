@@ -53,6 +53,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Keywords = new KeywordsViewModel(_settings, SaveSettings, Log);
         Rating = new RatingViewModel(_settings, Log);
         Backups = new BackupsViewModel(_settings, Log, () => Browser.CurrentFolder);
+        Duplicates = new DuplicatesViewModel(_settings, Log, () => Browser.CurrentFolder);
+        Duplicates.SelectFilesRequested += (_, files) => Browser.RequestSelection(
+            [.. Browser.Items.Where(i => i.Paths.Any(p => files.Contains(p, PhotoTools.Core.Files.PathUtil.Comparer)))]);
         Address = new AddressToolViewModel(_settings, SaveSettings, Log, new AddressCache(Path.Combine(Path.GetDirectoryName(store.FilePath)!, "AddressCache.json")));
         Tools =
         [
@@ -62,6 +65,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             new ToolEntry(Keywords),
             new ToolEntry(Rating),
             new ToolEntry(Address),
+            new ToolEntry(Duplicates),
             new ToolEntry(Backups),
         ];
         SelectedTool = Tools.FirstOrDefault(t => t.Tool.Id == _settings.SelectedToolId) ?? Tools[0];
@@ -88,6 +92,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public AddressToolViewModel Address { get; }
 
     public BackupsViewModel Backups { get; }
+
+    public DuplicatesViewModel Duplicates { get; }
 
     public IReadOnlyList<ToolEntry> Tools { get; }
 

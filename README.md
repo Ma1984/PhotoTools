@@ -61,7 +61,7 @@ the offset appended (`2026:07:15 12:00:00+05:30`), which is how Lightroom stores
 
 ## Window layout (shell)
 
-PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, **Keywords**, **Rating**, **Address**, **Backups**).
+PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, **Keywords**, **Rating**, **Address**, **Duplicates**, **Backups**).
 
 - **Folder tree** (left): favorites (★) on top, then Pictures, Videos, OneDrive, Desktop, the home folder and the
   drives, like the file manager. **★** pins the current folder to the favorites (click again to unpin), **⟳** (F5)
@@ -179,6 +179,19 @@ code**) from each file's GPS position, using OpenStreetMap [Nominatim](https://n
 
 The **GPS** tool has a **Find a place** box (same service): pick a result to move the map there and fill its
 coordinates, then *Set* gives them to the selected items.
+
+## Duplicates tool
+
+The **Duplicates** tool finds duplicate photos and videos in the current folder (optionally with subfolders) when you
+press **Find**:
+
+- **Identical files**: same size and same SHA-256 of the content. In each group the file with the plainest name (copies
+  get ` (1)`, ` - kopie` …), then the oldest, is suggested to keep; the others are checked for removal.
+- **Same capture time and camera**: `DateTimeOriginal` with sub-seconds and camera model (videos: QuickTime
+  `CreateDate`) – re-exported or edited copies. Nothing is checked; decide yourself. The files of one shot
+  (`P1.ORF` + `P1.JPG`) are never duplicates of each other.
+- Clicking a row selects the file in the filmstrip. Checked files go to the recycle bin / trash after a confirmation;
+  a group can never lose all its files. OneDrive online-only files are skipped (reading them would download them).
 
 ## Requirements
 

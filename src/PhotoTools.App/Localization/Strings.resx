@@ -384,4 +384,25 @@
   <data name="LabelGreen" xml:space="preserve"><value>Green</value></data>
   <data name="LabelBlue" xml:space="preserve"><value>Blue</value></data>
   <data name="LabelPurple" xml:space="preserve"><value>Purple</value></data>
+  <data name="ToolDuplicates" xml:space="preserve"><value>Duplicates</value></data>
+  <data name="DupModeContent" xml:space="preserve"><value>Identical files (same content)</value></data>
+  <data name="DupModeTime" xml:space="preserve"><value>Same capture time and camera</value></data>
+  <data name="DupScanning" xml:space="preserve"><value>Looking for duplicates…</value></data>
+  <data name="DupLogScanned" xml:space="preserve"><value>Duplicates in {0}: {1} file(s) checked, {2} group(s) found</value></data>
+  <data name="DupNothingChecked" xml:space="preserve"><value>No file is checked.</value></data>
+  <data name="DupWholeGroup" xml:space="preserve"><value>{0} group(s) would lose every file. Leave at least one file of each group unchecked.</value></data>
+  <data name="DupConfirmDelete" xml:space="preserve"><value>Move {0} file(s) ({1}) to the recycle bin / trash?</value></data>
+  <data name="DupDeleted" xml:space="preserve"><value>Moved {0} of {1} file(s) to the recycle bin / trash.</value></data>
+  <data name="DupNotScanned" xml:space="preserve"><value>Press Find to look for duplicates in this folder.</value></data>
+  <data name="DupNone" xml:space="preserve"><value>No duplicates found.</value></data>
+  <data name="DupSummary" xml:space="preserve"><value>{0} group(s), {1} file(s); checked {2} ({3}).</value></data>
+  <data name="DupKeep" xml:space="preserve"><value>keep</value></data>
+  <data name="DupColumnGroup" xml:space="preserve"><value>Group</value></data>
+  <data name="DupColumnKeep" xml:space="preserve"><value>Suggested</value></data>
+  <data name="DupHeader" xml:space="preserve"><value>Duplicates</value></data>
+  <data name="DupIntro" xml:space="preserve"><value>Identical files are found by content (checked for removal except the one to keep). Same capture time finds re-exported or edited copies; check those yourself. Files of one shot (RAW+JPG) are never duplicates. Removal goes to the recycle bin / trash.</value></data>
+  <data name="DupButtonScan" xml:space="preserve"><value>Find</value></data>
+  <data name="DupButtonCheckCopies" xml:space="preserve"><value>Check copies</value></data>
+  <data name="DupButtonDelete" xml:space="preserve"><value>Move checked to recycle bin…</value></data>
+  <data name="DupColumnModified" xml:space="preserve"><value>Modified</value></data>
 </root>
