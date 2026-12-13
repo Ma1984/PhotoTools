@@ -81,4 +81,6 @@
   <data name="AddrArgSet" xml:space="preserve"><value>Set {0} to “{1}”.</value></data>
   <data name="AddrWriteTitle" xml:space="preserve"><value>Address “{0}”: {1}</value></data>
   <data name="AddrReadTitle" xml:space="preserve"><value>Read positions and addresses (read-only)</value></data>
+  <data name="BackupArgRestore" xml:space="preserve"><value>Replace each file with its _original backup and delete the backup (undoes all changes written since).</value></data>
+  <data name="BackupRestoreTitle" xml:space="preserve"><value>Restore {0} file(s) from their backups</value></data>
 </root>

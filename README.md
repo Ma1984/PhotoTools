@@ -61,7 +61,7 @@ the offset appended (`2026:07:15 12:00:00+05:30`), which is how Lightroom stores
 
 ## Window layout (shell)
 
-PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, **Keywords**, **Address**, more follow).
+PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, **Keywords**, **Address**, **Backups**).
 
 - **Folder tree** (left): favorites (★) on top, then Pictures, Videos, OneDrive, Desktop, the home folder and the
   drives, like the file manager. **★** pins the current folder to the favorites (click again to unpin), **⟳** (F5)
@@ -227,14 +227,18 @@ for a new sidecar (or the existing sidecar path), then `-XMP-exif:DateTimeOrigin
 ### `_original` backups and cleanup
 
 With "Keep backups" on (the default), ExifTool leaves a copy of every modified file next to it, named
-`<name>_original` (e.g. `P1010001.ORF_original`). Once you have checked the result, delete the backups recursively:
+`<name>_original` (e.g. `P1010001.JPG_original`, or `P1010001.xmp_original` for a sidecar).
 
-```bash
-exiftool -delete_original! -r "<dir>"
-```
+The **Backups** tool lists them for the open folder (with subfolders by default), with size, date and whether the
+edited file still exists. Check the ones to handle, then:
 
-Without the `!`, ExifTool asks for confirmation first. To **undo** instead, restore the originals with
-`exiftool -restore_original -r "<dir>"`.
+- **Move checked backups to the recycle bin** once you are happy with the changes (Windows recycle bin; on Linux the
+  desktop trash, `~/.local/share/Trash`), so even this step can be undone from the bin;
+- or **Restore checked (undo changes)**: `exiftool -restore_original` puts each backup back over its file, undoing
+  every change written since, and removes the backup.
+
+Both ask for confirmation first. From the command line the same is
+`exiftool -delete_original! -r "<dir>"` (permanent) and `exiftool -restore_original -r "<dir>"`.
 
 ### Lightroom
 

@@ -81,4 +81,6 @@
   <data name="AddrArgSet" xml:space="preserve"><value>Nastavit {0} na „{1}“.</value></data>
   <data name="AddrWriteTitle" xml:space="preserve"><value>Adresa „{0}“: {1}</value></data>
   <data name="AddrReadTitle" xml:space="preserve"><value>Načtení polohy a adresy (jen čtení)</value></data>
+  <data name="BackupArgRestore" xml:space="preserve"><value>Nahradit každý soubor jeho zálohou _original a zálohu smazat (vrátí všechny od té doby zapsané změny).</value></data>
+  <data name="BackupRestoreTitle" xml:space="preserve"><value>Obnovit {0} souborů ze záloh</value></data>
 </root>

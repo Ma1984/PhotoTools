@@ -156,6 +156,9 @@
           <DataTemplate DataType="vm:AddressToolViewModel">
             <views:AddressView />
           </DataTemplate>
+          <DataTemplate DataType="vm:BackupsViewModel">
+            <views:BackupsView />
+          </DataTemplate>
         </ContentControl.DataTemplates>
       </ContentControl>
 

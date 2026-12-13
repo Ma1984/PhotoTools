@@ -331,4 +331,25 @@
   <data name="GpsPlaceholderPlace" xml:space="preserve"><value>Město, adresa nebo místo</value></data>
   <data name="GpsSearching" xml:space="preserve"><value>Hledám v OpenStreetMap…</value></data>
   <data name="GpsNoPlaceFound" xml:space="preserve"><value>Nic nenalezeno.</value></data>
+  <data name="ToolBackups" xml:space="preserve"><value>Zálohy</value></data>
+  <data name="BakConfirmDelete" xml:space="preserve"><value>Přesunout {0} záloh ({1}) do koše? Změny zapsané do fotek tím zůstanou; vrátit je půjde už jen z koše.</value></data>
+  <data name="BakConfirmRestore" xml:space="preserve"><value>Obnovit {0} souborů ze záloh? Všechny změny zapsané od vytvoření zálohy se vrátí a záloha se odstraní.</value></data>
+  <data name="BakDeleted" xml:space="preserve"><value>Do koše přesunuto {0} z {1} záloh.</value></data>
+  <data name="BakRestored" xml:space="preserve"><value>Obnoveno {0} souborů ze záloh (návratový kód {1}).</value></data>
+  <data name="BakNone" xml:space="preserve"><value>Žádné zálohy _original.</value></data>
+  <data name="BakSummary" xml:space="preserve"><value>{0} záloh, {1}. Označeno: {2} ({3}). Bez původního souboru: {4}.</value></data>
+  <data name="BakOriginalExists" xml:space="preserve"><value>soubor existuje</value></data>
+  <data name="BakOriginalMissing" xml:space="preserve"><value>soubor chybí</value></data>
+  <data name="BakHeader" xml:space="preserve"><value>Zálohy ExifToolu (*_original)</value></data>
+  <data name="BakIntro" xml:space="preserve"><value>Když je zapnuté „Ponechat zálohy“, ExifTool si před každou změnou uloží kopii souboru (IMG_1.JPG → IMG_1.JPG_original). Až budete se změnami spokojeni, přesuňte zálohy do koše; nebo je obnovte a změny tím vraťte.</value></data>
+  <data name="BakButtonRescan" xml:space="preserve"><value>Znovu načíst</value></data>
+  <data name="BakButtonAll" xml:space="preserve"><value>Označit vše</value></data>
+  <data name="BakButtonNone" xml:space="preserve"><value>Zrušit označení</value></data>
+  <data name="BakButtonDelete" xml:space="preserve"><value>Přesunout označené zálohy do koše</value></data>
+  <data name="BakButtonRestore" xml:space="preserve"><value>Obnovit označené (vrátit změny)</value></data>
+  <data name="BakTipRestore" xml:space="preserve"><value>Soubor dostane zpět svou zálohu (ExifTool -restore_original); zálohy bez souboru se přeskočí.</value></data>
+  <data name="BakButtonConfirm" xml:space="preserve"><value>Potvrdit</value></data>
+  <data name="BakColumnSize" xml:space="preserve"><value>Velikost</value></data>
+  <data name="BakColumnDate" xml:space="preserve"><value>Datum zálohy</value></data>
+  <data name="BakColumnOriginal" xml:space="preserve"><value>Upravený soubor</value></data>
 </root>

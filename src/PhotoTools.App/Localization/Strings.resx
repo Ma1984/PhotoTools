@@ -331,4 +331,25 @@
   <data name="GpsPlaceholderPlace" xml:space="preserve"><value>Town, address or landmark</value></data>
   <data name="GpsSearching" xml:space="preserve"><value>Searching OpenStreetMap…</value></data>
   <data name="GpsNoPlaceFound" xml:space="preserve"><value>Nothing found.</value></data>
+  <data name="ToolBackups" xml:space="preserve"><value>Backups</value></data>
+  <data name="BakConfirmDelete" xml:space="preserve"><value>Move {0} backup(s) ({1}) to the recycle bin? The changes written to the photos are then kept; restoring them is only possible from the recycle bin.</value></data>
+  <data name="BakConfirmRestore" xml:space="preserve"><value>Restore {0} file(s) from their backups? Every change written since the backup is undone and the backup is removed.</value></data>
+  <data name="BakDeleted" xml:space="preserve"><value>Moved {0} of {1} backup(s) to the recycle bin.</value></data>
+  <data name="BakRestored" xml:space="preserve"><value>Restored {0} file(s) from their backups (exit code {1}).</value></data>
+  <data name="BakNone" xml:space="preserve"><value>No _original backups here.</value></data>
+  <data name="BakSummary" xml:space="preserve"><value>{0} backup(s), {1}. Checked: {2} ({3}). Without their file: {4}.</value></data>
+  <data name="BakOriginalExists" xml:space="preserve"><value>file exists</value></data>
+  <data name="BakOriginalMissing" xml:space="preserve"><value>file missing</value></data>
+  <data name="BakHeader" xml:space="preserve"><value>ExifTool backups (*_original)</value></data>
+  <data name="BakIntro" xml:space="preserve"><value>When “Keep backups” is on, ExifTool keeps a copy of every file before it changes it (IMG_1.JPG → IMG_1.JPG_original). Once you are happy with the changes, move the backups to the recycle bin; or restore them to undo the changes.</value></data>
+  <data name="BakButtonRescan" xml:space="preserve"><value>Rescan</value></data>
+  <data name="BakButtonAll" xml:space="preserve"><value>Check all</value></data>
+  <data name="BakButtonNone" xml:space="preserve"><value>Check none</value></data>
+  <data name="BakButtonDelete" xml:space="preserve"><value>Move checked backups to the recycle bin</value></data>
+  <data name="BakButtonRestore" xml:space="preserve"><value>Restore checked (undo changes)</value></data>
+  <data name="BakTipRestore" xml:space="preserve"><value>The file gets its backup back (ExifTool -restore_original); backups whose file is missing are skipped.</value></data>
+  <data name="BakButtonConfirm" xml:space="preserve"><value>Confirm</value></data>
+  <data name="BakColumnSize" xml:space="preserve"><value>Size</value></data>
+  <data name="BakColumnDate" xml:space="preserve"><value>Backup date</value></data>
+  <data name="BakColumnOriginal" xml:space="preserve"><value>Edited file</value></data>
 </root>

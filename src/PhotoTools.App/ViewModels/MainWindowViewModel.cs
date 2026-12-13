@@ -50,6 +50,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Gps = new GpsViewModel(_settings, Log);
         TimeShift = new TimeShiftToolViewModel(_settings, Log, () => Browser.CurrentFolder);
         Keywords = new KeywordsViewModel(_settings, SaveSettings, Log);
+        Backups = new BackupsViewModel(_settings, Log, () => Browser.CurrentFolder);
         Address = new AddressToolViewModel(_settings, SaveSettings, Log, new AddressCache(Path.Combine(Path.GetDirectoryName(store.FilePath)!, "AddressCache.json")));
         Tools =
         [
@@ -58,6 +59,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             new ToolEntry(TimeShift),
             new ToolEntry(Keywords),
             new ToolEntry(Address),
+            new ToolEntry(Backups),
         ];
         SelectedTool = Tools.FirstOrDefault(t => t.Tool.Id == _settings.SelectedToolId) ?? Tools[0];
         _initialized = true;
@@ -79,6 +81,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public KeywordsViewModel Keywords { get; }
 
     public AddressToolViewModel Address { get; }
+
+    public BackupsViewModel Backups { get; }
 
     public IReadOnlyList<ToolEntry> Tools { get; }
 
