@@ -53,6 +53,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Keywords = new KeywordsViewModel(_settings, SaveSettings, Log);
         Rating = new RatingViewModel(_settings, Log);
         Backups = new BackupsViewModel(_settings, Log, () => Browser.CurrentFolder);
+        Clipboard = new MetadataClipboard(Browser, Gps, Rating, Keywords, Log);
         Duplicates = new DuplicatesViewModel(_settings, Log, () => Browser.CurrentFolder);
         Duplicates.SelectFilesRequested += (_, files) => Browser.RequestSelection(
             [.. Browser.Items.Where(i => i.Paths.Any(p => files.Contains(p, PhotoTools.Core.Files.PathUtil.Comparer)))]);
@@ -94,6 +95,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public BackupsViewModel Backups { get; }
 
     public DuplicatesViewModel Duplicates { get; }
+
+    /// <summary>Copy and paste of location and metadata (Ctrl+Shift+C / Ctrl+Shift+V).</summary>
+    public MetadataClipboard Clipboard { get; }
 
     public IReadOnlyList<ToolEntry> Tools { get; }
 
@@ -234,7 +238,26 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 }
 
 /// <summary>An entry of the tool switch.</summary>
-public sealed class ToolEntry(ITool tool) : LocalizedOption(tool.TitleKey)
+public sealed class ToolEntry : LocalizedOption
 {
-    public ITool Tool { get; } = tool;
+    public ToolEntry(ITool tool)
+        : base(tool.TitleKey)
+    {
+        Tool = tool;
+        if (tool is System.ComponentModel.INotifyPropertyChanged notify)
+        {
+            notify.PropertyChanged += (_, e) =>
+            {
+                if (e.PropertyName == nameof(ITool.HasUnsavedChanges))
+                {
+                    RaisePropertyChanged(nameof(HasUnsavedChanges));
+                }
+            };
+        }
+    }
+
+    public ITool Tool { get; }
+
+    /// <summary>The tab shows a dot while the tool holds unsaved changes.</summary>
+    public bool HasUnsavedChanges => Tool.HasUnsavedChanges;
 }

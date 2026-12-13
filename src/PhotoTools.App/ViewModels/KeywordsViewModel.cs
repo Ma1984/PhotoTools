@@ -181,6 +181,37 @@ public sealed partial class KeywordsViewModel : ObservableObject, ITool
         return _session.Effective(path);
     }
 
+    /// <summary>Adds keywords to the files (paste) and to the library. Returns how many files changed.</summary>
+    public int AddKeywords(IReadOnlyList<string> paths, IEnumerable<string> keywords)
+    {
+        ArgumentNullException.ThrowIfNull(keywords);
+        var changed = new HashSet<string>(Core.Files.PathUtil.Comparer);
+        foreach (var keyword in keywords)
+        {
+            var before = paths.Where(p => !_session.Effective(p).Contains(keyword)).ToList();
+            if (_session.Add(paths, keyword) > 0)
+            {
+                changed.UnionWith(before);
+            }
+
+            _library.Add(keyword);
+        }
+
+        SaveLibrary();
+        return changed.Count;
+    }
+
+    /// <summary>Reads the files that were not read yet (copy and paste work from any tool).</summary>
+    public async Task EnsureReadAsync(IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var missing = paths.Where(p => _session.Reading(p) is null).Distinct(Core.Files.PathUtil.Comparer).ToList();
+        if (missing.Count > 0)
+        {
+            _session.SetReadings(await new KeywordService(new ExifToolRunner(_settings.ExifToolPath)).ReadAsync(missing));
+        }
+    }
+
     // ---- Commands -------------------------------------------------------------------------------
 
     /// <summary>Adds the typed keyword to the library and to the selection.</summary>

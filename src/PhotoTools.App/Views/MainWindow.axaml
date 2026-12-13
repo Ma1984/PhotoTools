@@ -62,6 +62,8 @@
     <KeyBinding Gesture="Ctrl+L" Command="{Binding ToggleLogCommand}" />
     <KeyBinding Gesture="Ctrl+OemComma" Command="{Binding OpenSettingsCommand}" />
     <KeyBinding Gesture="F5" Command="{Binding Browser.RefreshCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+C" Command="{Binding Clipboard.CopyCommand}" />
+    <KeyBinding Gesture="Ctrl+Shift+V" Command="{Binding Clipboard.PasteCommand}" />
   </Window.KeyBindings>
 
   <DockPanel Margin="6">
@@ -75,7 +77,11 @@
       <TabStrip x:Name="ToolSwitch" ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}">
         <TabStrip.ItemTemplate>
           <DataTemplate DataType="vm:ToolEntry">
-            <TextBlock Text="{Binding Label}" />
+            <StackPanel Orientation="Horizontal" Spacing="4">
+              <TextBlock Text="{Binding Label}" />
+              <TextBlock Text="●" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource SystemAccentColor}"
+                         IsVisible="{Binding HasUnsavedChanges}" ToolTip.Tip="{l:Tr TipToolUnsaved}" />
+            </StackPanel>
           </DataTemplate>
         </TabStrip.ItemTemplate>
       </TabStrip>
@@ -93,6 +99,26 @@
           <TextBlock Text="{Binding Log.LastLine}" Classes="muted" TextTrimming="CharacterEllipsis" FontSize="12" />
         </Button>
       </DockPanel>
+    </Border>
+
+    <!-- Paste of copied location and metadata (Ctrl+Shift+V) -->
+    <Border DockPanel.Dock="Top" IsVisible="{Binding Clipboard.IsPasting}" BorderBrush="{DynamicResource SystemAccentColor}" BorderThickness="1"
+            CornerRadius="4" Padding="8" Margin="0,0,0,6">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding Clipboard.PasteTargetText}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding Clipboard.ClipText}" TextWrapping="Wrap" />
+        <WrapPanel ItemSpacing="12">
+          <CheckBox Content="{l:Tr ClipLocation}" IsChecked="{Binding Clipboard.PasteLocation}" IsEnabled="{Binding Clipboard.Clip.Position, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          <CheckBox Content="{l:Tr ClipRating}" IsChecked="{Binding Clipboard.PasteRating}" />
+          <CheckBox Content="{l:Tr ClipLabel}" IsChecked="{Binding Clipboard.PasteLabel}" />
+          <CheckBox Content="{l:Tr ClipKeywords}" IsChecked="{Binding Clipboard.PasteKeywords}" />
+        </WrapPanel>
+        <TextBlock Text="{l:Tr ClipPasteHint}" TextWrapping="Wrap" Opacity="0.7" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button Content="{l:Tr ClipButtonPaste}" Command="{Binding Clipboard.ConfirmPasteCommand}" Classes="accent" />
+          <Button Content="{l:Tr ButtonCancel}" Command="{Binding Clipboard.CancelPasteCommand}" />
+        </StackPanel>
+      </StackPanel>
     </Border>
 
     <!-- Unsaved changes when closing -->

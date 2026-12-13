@@ -178,6 +178,23 @@ public sealed partial class RatingViewModel : ObservableObject, ITool, IKeyTool
         return _session.Effective(path, field);
     }
 
+    /// <summary>Sets a field of the files (paste); empty clears it. Returns how many changed.</summary>
+    public int SetValue(IReadOnlyList<string> paths, MetadataField field, string? value)
+    {
+        return _session.Set(paths, field, value);
+    }
+
+    /// <summary>Reads the files that were not read yet (copy and paste work from any tool).</summary>
+    public async Task EnsureReadAsync(IReadOnlyList<string> paths)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        var missing = paths.Where(p => _session.Reading(p) is null).Distinct(Core.Files.PathUtil.Comparer).ToList();
+        if (missing.Count > 0)
+        {
+            _session.SetReadings(await new MetadataService(new ExifToolRunner(_settings.ExifToolPath)).ReadAsync(missing));
+        }
+    }
+
     // ---- Commands -------------------------------------------------------------------------------
 
     /// <summary>Sets the rating ("0" clears it) of the selection.</summary>
