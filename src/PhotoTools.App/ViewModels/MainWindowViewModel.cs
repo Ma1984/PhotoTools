@@ -2,9 +2,11 @@ using System.Collections.ObjectModel;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using PhotoTools.App.Localization;
 using PhotoTools.App.Services;
 using PhotoTools.Core.ExifTool;
 using PhotoTools.Core.Files;
+using PhotoTools.Core.Localization;
 using PhotoTools.Core.Model;
 using PhotoTools.Core.Planning;
 using PhotoTools.Core.Settings;
@@ -16,6 +18,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private const int MaxLogLines = 10_000;
 
     private readonly SettingsStore _store;
+    private readonly IAppearance _appearance;
     private readonly AppSettings _settings;
     private readonly TreeState _treeState;
     private IUiServices? _ui;
@@ -29,15 +32,24 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     private EnumeratedFiles? _lastEnumeration;
 
     public MainWindowViewModel()
-        : this(new SettingsStore())
+        : this(new SettingsStore(), new AppearanceService())
     {
     }
 
-    public MainWindowViewModel(SettingsStore store)
+    public MainWindowViewModel(SettingsStore store, IAppearance? appearance = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         _store = store;
+        _appearance = appearance ?? new AppearanceService();
         _settings = store.Load();
+
+        // Language first, so every text below is created in the right language.
+        _appearance.ApplyLanguage(_settings.Language);
+        _appearance.ApplyTheme(_settings.Theme);
+        SelectedLanguage = LanguageOptions.FirstOrDefault(o => o.Value == _settings.Language) ?? LanguageOptions[0];
+        SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == _settings.Theme) ?? ThemeOptions[0];
+        Loc.Instance.CultureChanged += OnCultureChanged;
+
         _treeState = new TreeState(_settings.FolderZones, _settings.CheckedFolders);
         _treeState.Changed += (_, _) => OnTreeChanged();
 
@@ -46,6 +58,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Extensions = _settings.Extensions;
         DefaultZoneId = _settings.DefaultZoneId;
         AmbiguousPolicy = _settings.AmbiguousPolicy;
+        SelectedAmbiguousPolicy = AmbiguousPolicies.First(o => o.Value == AmbiguousPolicy);
         KeepBackups = _settings.KeepBackups;
         PreserveModificationTime = _settings.PreserveModificationTime;
         SkipCloudOnly = _settings.SkipCloudOnly;
@@ -57,8 +70,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         LoadTree();
         RebuildScanPreview();
         _initialized = true;
-        Log($"Settings: {_store.FilePath}");
-        Log($"Time zone database: {OffsetCalculator.TzdbVersion} (bundled with NodaTime)");
+        Log(Loc.Format("LogSettingsFile", _store.FilePath));
+        Log(Loc.Format("LogTzdb", OffsetCalculator.TzdbVersion));
     }
 
     public static IReadOnlyList<string> AllZones => OffsetCalculator.AllZoneIds;
@@ -90,7 +103,27 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         }
     }
 
-    public static IReadOnlyList<AmbiguousTimePolicy> AmbiguousPolicies { get; } = Enum.GetValues<AmbiguousTimePolicy>();
+    public static IReadOnlyList<LocalizedOption<AmbiguousTimePolicy>> AmbiguousPolicies { get; } =
+    [
+        new(AmbiguousTimePolicy.Skip, "PolicySkip"),
+        new(AmbiguousTimePolicy.Earlier, "PolicyEarlier"),
+        new(AmbiguousTimePolicy.Later, "PolicyLater"),
+    ];
+
+    public static IReadOnlyList<LocalizedOption<AppLanguage>> LanguageOptions { get; } =
+    [
+        new(AppLanguage.System, "LanguageSystem"),
+        new(AppLanguage.English, "LanguageEnglish"),
+        new(AppLanguage.Czech, "LanguageCzech"),
+    ];
+
+    public static IReadOnlyList<LocalizedOption<AppTheme>> ThemeOptions { get; } =
+    [
+        new(AppTheme.System, "ThemeSystem"),
+        new(AppTheme.Light, "ThemeLight"),
+        new(AppTheme.Dark, "ThemeDark"),
+        new(AppTheme.Lightroom, "ThemeLightroom"),
+    ];
 
     public static bool IsWindows => OperatingSystem.IsWindows();
 
@@ -100,7 +133,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public partial string ExifToolPath { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial string ExifToolStatus { get; set; } = "checking…";
+    public partial string ExifToolStatus { get; set; } = Loc.Instance["ExifToolChecking"];
 
     [ObservableProperty]
     public partial string RootFolder { get; set; } = string.Empty;
@@ -118,6 +151,17 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial AmbiguousTimePolicy AmbiguousPolicy { get; set; }
+
+    [ObservableProperty]
+    public partial LocalizedOption<AmbiguousTimePolicy>? SelectedAmbiguousPolicy { get; set; }
+
+    // ---- Language and theme ---------------------------------------------------------------------
+
+    [ObservableProperty]
+    public partial LocalizedOption<AppLanguage>? SelectedLanguage { get; set; }
+
+    [ObservableProperty]
+    public partial LocalizedOption<AppTheme>? SelectedTheme { get; set; }
 
     [ObservableProperty]
     public partial bool KeepBackups { get; set; }
@@ -154,14 +198,16 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             if (SelectedFolder is not { IsPlaceholder: false } folder)
             {
-                return "Click a folder name to set its time zone.";
+                return Loc.Instance["SelectedFolderHint"];
             }
 
             var resolution = CurrentResolver().ResolveForFolder(folder.Path);
             var source = resolution.Source == ZoneSource.Default
-                ? "default zone"
-                : PathUtil.Comparer.Equals(resolution.SourceFolder, folder.Path) ? "set on this folder" : $"inherited from {resolution.SourceFolder}";
-            return $"{folder.Path}{Environment.NewLine}Effective zone: {resolution.ZoneId} ({source})";
+                ? Loc.Instance["ZoneSourceDefault"]
+                : PathUtil.Comparer.Equals(resolution.SourceFolder, folder.Path)
+                    ? Loc.Instance["ZoneSourceThisFolder"]
+                    : Loc.Format("ZoneSourceInherited", resolution.SourceFolder);
+            return $"{folder.Path}{Environment.NewLine}{Loc.Format("EffectiveZone", resolution.ZoneId, source)}";
         }
     }
 
@@ -173,7 +219,10 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public partial OffsetPlan Plan { get; set; } = OffsetPlan.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(RowCountText))]
     public partial IReadOnlyList<FileRowViewModel> VisibleRows { get; set; } = [];
+
+    public string RowCountText => Loc.Format("RowCount", VisibleRows.Count);
 
     [ObservableProperty]
     public partial bool HideSkipped { get; set; }
@@ -198,15 +247,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial string VerificationText { get; set; } = string.Empty;
 
-    public string ApplyButtonText => $"Apply to {Plan.FilesToWrite} files in {Plan.Groups.Count} commands";
+    public string ApplyButtonText => Loc.Format("ApplyButton", Plan.FilesToWrite, Plan.Groups.Count);
 
     public string ConfirmText =>
-        $"Write OffsetTimeOriginal/OffsetTime/OffsetTimeDigitized to {Plan.FilesToWrite} files with {Plan.Groups.Count} exiftool call(s)? "
-        + (KeepBackups ? "Backups (*_original) will be kept." : "NO backups will be kept (-overwrite_original).");
+        Loc.Format("ConfirmWrite", Plan.FilesToWrite, Plan.Groups.Count) + " "
+        + (KeepBackups ? Loc.Instance["ConfirmBackupsKept"] : Loc.Instance["ConfirmNoBackups"]);
 
     public string ShortSummary => Plan.Summary.Total == 0
         ? string.Empty
-        : $"· {Plan.Summary.WillWrite} to write · {Plan.Summary.Skipped} skipped";
+        : Loc.Format("ShortSummary", Plan.Summary.WillWrite, Plan.Summary.Skipped);
 
     public string SummaryText
     {
@@ -215,22 +264,22 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             var s = Plan.Summary;
             var lines = new List<string>
             {
-                $"Files found: {s.Total}",
-                $"To write: {s.WillWrite} (in {Plan.Groups.Count} offset groups)",
-                $"Already have offset: {s.HasOffset}",
-                $"No date: {s.NoDate}",
-                $"Ambiguous (DST end): {s.Ambiguous}",
-                $"Nonexistent (DST gap): {s.Nonexistent}",
+                Loc.Format("SummaryFound", s.Total),
+                Loc.Format("SummaryToWrite", s.WillWrite, Plan.Groups.Count),
+                Loc.Format("SummaryHasOffset", s.HasOffset),
+                Loc.Format("SummaryNoDate", s.NoDate),
+                Loc.Format("SummaryAmbiguous", s.Ambiguous),
+                Loc.Format("SummaryNonexistent", s.Nonexistent),
             };
             if (IsWindows || s.CloudOnly > 0)
             {
-                lines.Add($"OneDrive online-only: {s.CloudOnly}");
+                lines.Add(Loc.Format("SummaryCloudOnly", s.CloudOnly));
             }
 
-            lines.Add($"Read errors: {s.ReadError}");
+            lines.Add(Loc.Format("SummaryReadErrors", s.ReadError));
             if (s.UnknownZone > 0)
             {
-                lines.Add($"Unknown zone: {s.UnknownZone}");
+                lines.Add(Loc.Format("SummaryUnknownZone", s.UnknownZone));
             }
 
             return string.Join(Environment.NewLine, lines);
@@ -240,6 +289,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         Gps.Dispose();
+        Loc.Instance.CultureChanged -= OnCultureChanged;
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;
@@ -280,7 +330,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (OffsetCalculator.FindZone(value) is null)
         {
-            DefaultZoneError = "Unknown IANA zone";
+            DefaultZoneError = Loc.Instance["ErrorUnknownZone"];
             return;
         }
 
@@ -289,6 +339,38 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         SaveSettings();
         Replan();
         OnPropertyChanged(nameof(SelectedFolderInfo));
+    }
+
+    partial void OnSelectedAmbiguousPolicyChanged(LocalizedOption<AmbiguousTimePolicy>? value)
+    {
+        if (value is not null)
+        {
+            AmbiguousPolicy = value.Value;
+        }
+    }
+
+    partial void OnSelectedLanguageChanged(LocalizedOption<AppLanguage>? value)
+    {
+        if (value is null || !_initialized)
+        {
+            return;
+        }
+
+        _settings.Language = value.Value;
+        SaveSettings();
+        _appearance.ApplyLanguage(value.Value);
+    }
+
+    partial void OnSelectedThemeChanged(LocalizedOption<AppTheme>? value)
+    {
+        if (value is null || !_initialized)
+        {
+            return;
+        }
+
+        _settings.Theme = value.Value;
+        SaveSettings();
+        _appearance.ApplyTheme(value.Value);
     }
 
     partial void OnAmbiguousPolicyChanged(AmbiguousTimePolicy value)
@@ -356,7 +438,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         if (!string.Equals(folder.ExplicitZone, value, StringComparison.Ordinal))
         {
             folder.SetExplicitZone(value);
-            Log($"Zone of {folder.Path} set to {value}");
+            Log(Loc.Format("LogZoneSet", folder.Path, value));
         }
     }
 
@@ -365,7 +447,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task BrowseExifToolAsync()
     {
-        if (_ui is not null && await _ui.PickFileAsync("Select exiftool executable") is { } path)
+        if (_ui is not null && await _ui.PickFileAsync(Loc.Instance["PickExifTool"]) is { } path)
         {
             ExifToolPath = path;
         }
@@ -374,7 +456,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task BrowseRootAsync()
     {
-        if (_ui is not null && await _ui.PickFolderAsync("Select root folder") is { } path)
+        if (_ui is not null && await _ui.PickFolderAsync(Loc.Instance["PickRootFolder"]) is { } path)
         {
             RootFolder = path;
         }
@@ -408,7 +490,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             _syncingZoneSelection = true;
             SelectedZone = null;
             _syncingZoneSelection = false;
-            Log($"Zone of {folder.Path} reset to inherited");
+            Log(Loc.Format("LogZoneReset", folder.Path));
         }
     }
 
@@ -457,15 +539,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         await RunBusyAsync(async ct =>
         {
             var service = new ExifToolService(new ExifToolRunner(ExifToolPath));
-            Log($"Applying: {plan.FilesToWrite} files in {plan.Groups.Count} exiftool call(s)");
-            var progress = new Progress<int>(done => ProgressText = $"Writing… {done}/{plan.FilesToWrite}");
+            Log(Loc.Format("LogApplying", plan.FilesToWrite, plan.Groups.Count));
+            var progress = new Progress<int>(done => ProgressText = Loc.Format("ProgressWriting", done, plan.FilesToWrite));
             var results = await service.WriteAsync(plan, options, LogFromWorker, progress, ct);
             foreach (var result in results)
             {
-                Log($"{result.Offset}: exit code {result.ExitCode} ({result.FileCount} files)");
+                Log(Loc.Format("LogExitCode", result.Offset, result.ExitCode, result.FileCount));
             }
 
-            Log("Re-scanning to verify…");
+            Log(Loc.Instance["LogRescanning"]);
             var expected = plan.Groups.SelectMany(g => g.Files).ToDictionary(f => f.FullPath, f => f.NewOffsetText!, PathUtil.Comparer);
             await ScanCoreAsync(ct);
             VerificationText = Verify(expected);
@@ -495,9 +577,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             await action(_cts.Token);
         }
-        catch (OperationCanceledException) { Log("Cancelled."); }
-        catch (ExifToolNotFoundException ex) { Log($"ERROR: {ex.Message}. Set the exiftool path at the top."); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { Log($"ERROR: {ex.Message}"); }
+        catch (OperationCanceledException) { Log(Loc.Instance["LogCancelled"]); }
+        catch (ExifToolNotFoundException ex) { Log(Loc.Format("LogExifToolNotFound", ex.Message)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { Log(Loc.Format("LogError", ex.Message)); }
         finally
         {
             IsBusy = false;
@@ -514,23 +596,23 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var checkedFolders = _treeState.CheckedFolders.Where(Directory.Exists).ToList();
         if (checkedFolders.Count == 0)
         {
-            Log("Nothing to scan: check at least one folder in the tree.");
+            Log(Loc.Instance["LogNothingToScan"]);
             return;
         }
 
         var filter = new ExtensionFilter(Extensions);
         var skipCloud = SkipCloudOnly;
-        ProgressText = "Listing files…";
+        ProgressText = Loc.Instance["ProgressListing"];
         var enumeration = await Task.Run(() => FileEnumerator.Enumerate(checkedFolders, filter, skipCloud, ct), ct);
-        var cloudNote = enumeration.CloudOnly.Count > 0 ? $", {enumeration.CloudOnly.Count} online-only skipped" : string.Empty;
-        Log($"Found {enumeration.Files.Count} file(s) to scan{cloudNote}");
+        var cloudNote = enumeration.CloudOnly.Count > 0 ? Loc.Format("LogCloudOnlySkipped", enumeration.CloudOnly.Count) : string.Empty;
+        Log(Loc.Format("LogFoundFiles", enumeration.Files.Count, cloudNote));
         foreach (var bad in enumeration.Unsupported)
         {
-            Log($"Skipped (line break in file name): {bad}");
+            Log(Loc.Format("LogSkippedLineBreak", bad));
         }
 
         var service = new ExifToolService(new ExifToolRunner(ExifToolPath));
-        var progress = new Progress<int>(done => ProgressText = $"Scanning… {done}/{enumeration.Files.Count}");
+        var progress = new Progress<int>(done => ProgressText = Loc.Format("ProgressScanning", done, enumeration.Files.Count));
         var scan = await service.ScanAsync(enumeration.Files, LogFromWorker, progress, ct);
 
         _scanRoot = root;
@@ -538,7 +620,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _lastEnumeration = enumeration;
         RebuildScanPreview();
         await ReplanAsync();
-        Log($"Scan complete: {Plan.FilesToWrite} to write, {Plan.Summary.Skipped} skipped.");
+        Log(Loc.Format("LogScanComplete", Plan.FilesToWrite, Plan.Summary.Skipped));
     }
 
     private void Replan()
@@ -565,7 +647,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     {
         if (_lastScan is null)
         {
-            return "Verification not possible.";
+            return Loc.Instance["VerifyNotPossible"];
         }
 
         var ok = 0;
@@ -589,12 +671,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
 
         foreach (var path in mismatches.Take(20))
         {
-            Log($"NOT VERIFIED: {path}");
+            Log(Loc.Format("LogNotVerified", path));
         }
 
         return mismatches.Count == 0 && ok == expected.Count
-            ? $"Verified: all {ok} written files now have the expected offsets."
-            : $"Verification: {ok} of {expected.Count} files have the expected offsets; {expected.Count - ok} do not (see log).";
+            ? Loc.Format("VerifyAllOk", ok)
+            : Loc.Format("VerifyPartial", ok, expected.Count, expected.Count - ok);
     }
 
     private ZoneResolver CurrentResolver()
@@ -629,8 +711,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var files = _lastEnumeration?.Files ?? [];
         var batches = (files.Count + ExifToolService.ScanBatchSize - 1) / ExifToolService.ScanBatchSize;
         var note = files.Count == 0
-            ? "files from the checked folders (run a scan)"
-            : $"{files.Count} file(s) in {batches} call(s) of up to {ExifToolService.ScanBatchSize}";
+            ? Loc.Instance["ScanNoteNoFiles"]
+            : Loc.Format("ScanNoteFiles", files.Count, batches, ExifToolService.ScanBatchSize);
         ScanPreview = new CommandPreviewViewModel(ExifToolArgs.BuildScan(files), ExifToolPath, CopyAsync, note);
     }
 
@@ -641,7 +723,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             return Task.CompletedTask;
         }
 
-        Log($"Copied argfile to clipboard ({text.Length} characters).");
+        Log(Loc.Format("LogCopiedArgFile", text.Length));
         return _ui.CopyToClipboardAsync(text);
     }
 
@@ -676,14 +758,14 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var path = ExifToolPath;
         if (string.IsNullOrWhiteSpace(path))
         {
-            ExifToolStatus = "not set";
+            ExifToolStatus = Loc.Instance["ExifToolNotSet"];
             return;
         }
 
         var version = await new ExifToolRunner(path).TryGetVersionAsync();
         if (path == ExifToolPath)
         {
-            ExifToolStatus = version is null ? "not found" : $"version {version}";
+            ExifToolStatus = version is null ? Loc.Instance["ExifToolNotFound"] : Loc.Format("ExifToolVersion", version);
         }
     }
 
@@ -700,8 +782,37 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         {
             _store.Save(_settings);
         }
-        catch (IOException ex) { Log($"Could not save settings: {ex.Message}"); }
-        catch (UnauthorizedAccessException ex) { Log($"Could not save settings: {ex.Message}"); }
+        catch (IOException ex) { Log(Loc.Format("LogSaveFailed", ex.Message)); }
+        catch (UnauthorizedAccessException ex) { Log(Loc.Format("LogSaveFailed", ex.Message)); }
+    }
+
+    // ---- Language change ------------------------------------------------------------------------
+
+    /// <summary>Rebuilds every text that is made in code; XAML texts update through their bindings.</summary>
+    private void OnCultureChanged(object? sender, EventArgs e)
+    {
+        if (DefaultZoneError.Length > 0)
+        {
+            DefaultZoneError = Loc.Instance["ErrorUnknownZone"];
+        }
+
+        OnPropertyChanged(nameof(SelectedFolderInfo));
+        OnPropertyChanged(nameof(ApplyButtonText));
+        OnPropertyChanged(nameof(ConfirmText));
+        OnPropertyChanged(nameof(ShortSummary));
+        OnPropertyChanged(nameof(SummaryText));
+        OnPropertyChanged(nameof(RowCountText));
+        foreach (var node in RootNodes)
+        {
+            node.RefreshTexts();
+        }
+
+        RebuildScanPreview();
+        Replan();
+        if (_ui is not null)
+        {
+            _ = RefreshExifToolStatusAsync();
+        }
     }
 
     // ---- Log ------------------------------------------------------------------------------------

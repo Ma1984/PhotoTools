@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using PhotoTools.Core.Localization;
 
 namespace PhotoTools.Core.ExifTool;
 
@@ -72,7 +73,7 @@ public sealed class ExifToolRunner
     {
         try
         {
-            var command = new ExifToolCommand("Version", [new ExifToolArgument("-ver", "Print the version.")], []);
+            var command = new ExifToolCommand(CoreStrings.CommandVersionTitle, [new ExifToolArgument("-ver", CoreStrings.ArgVersion)], []);
             var result = await RunAsync(command, null, false, cancellationToken).ConfigureAwait(false);
             return result.ExitCode == 0 ? result.StandardOutput.Trim() : null;
         }
@@ -104,10 +105,10 @@ public sealed class ExifToolRunner
         {
             if (!process.Start())
             {
-                throw new ExifToolNotFoundException($"ExifTool could not be started: {ExifToolPath}");
+                throw new ExifToolNotFoundException(Text.Format(CoreStrings.ExifToolNotStarted, ExifToolPath));
             }
         }
-        catch (Win32Exception ex) { throw new ExifToolNotFoundException($"ExifTool could not be started: {ExifToolPath} ({ex.Message})", ex); }
+        catch (Win32Exception ex) { throw new ExifToolNotFoundException(Text.Format(CoreStrings.ExifToolNotStartedDetail, ExifToolPath, ex.Message), ex); }
 
         using var registration = cancellationToken.Register(() => TryKill(process));
 

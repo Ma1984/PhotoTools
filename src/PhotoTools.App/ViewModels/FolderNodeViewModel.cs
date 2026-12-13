@@ -35,7 +35,7 @@ public sealed partial class FolderNodeViewModel : ObservableObject
     private FolderNodeViewModel(FolderNodeViewModel parent, TreeState state)
     {
         Path = string.Empty;
-        Name = "Loading…";
+        Name = Localization.Loc.Instance["FolderLoading"];
         Parent = parent;
         _state = state;
         IsPlaceholder = true;
@@ -44,7 +44,7 @@ public sealed partial class FolderNodeViewModel : ObservableObject
 
     public string Path { get; }
 
-    public string Name { get; }
+    public string Name { get; private set; }
 
     public FolderNodeViewModel? Parent { get; }
 
@@ -125,6 +125,21 @@ public sealed partial class FolderNodeViewModel : ObservableObject
     }
 
     /// <summary>Re-evaluates zone labels for this node and all loaded descendants.</summary>
+    /// <summary>Re-reads localized texts after a language change (only the "Loading…" placeholder has one).</summary>
+    public void RefreshTexts()
+    {
+        if (IsPlaceholder)
+        {
+            Name = Localization.Loc.Instance["FolderLoading"];
+            OnPropertyChanged(nameof(Name));
+        }
+
+        foreach (var child in Children)
+        {
+            child.RefreshTexts();
+        }
+    }
+
     public void RefreshZone()
     {
         OnPropertyChanged(nameof(ExplicitZone));

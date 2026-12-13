@@ -1,4 +1,5 @@
 using PhotoTools.Core.Files;
+using PhotoTools.Core.Localization;
 using PhotoTools.Core.Model;
 using NodaTime;
 
@@ -39,13 +40,13 @@ public sealed class OffsetPlanner
         foreach (var path in cloudOnly ?? [])
         {
             files.Add(new PlannedFile(path, PathUtil.Relative(rootFolder, path), null, null, _zoneResolver.ResolveForFile(path), null,
-                PlanStatus.CloudOnly, "Skip: OneDrive online-only"));
+                PlanStatus.CloudOnly, CoreStrings.StatusCloudOnly));
         }
 
         foreach (var (path, reason) in missing ?? [])
         {
             files.Add(new PlannedFile(path, PathUtil.Relative(rootFolder, path), null, null, _zoneResolver.ResolveForFile(path), null,
-                PlanStatus.ReadError, $"Skip: {reason}"));
+                PlanStatus.ReadError, Text.Format(CoreStrings.StatusSkipReason, reason)));
         }
 
         files.Sort((a, b) => string.Compare(a.RelativePath, b.RelativePath, StringComparison.Ordinal));
@@ -62,33 +63,33 @@ public sealed class OffsetPlanner
 
         if (record.Error is not null)
         {
-            return Row(PlanStatus.ReadError, $"Skip: exiftool error: {record.Error}");
+            return Row(PlanStatus.ReadError, Text.Format(CoreStrings.StatusExifToolError, record.Error));
         }
 
         // Rule 1: a file that already has ANY offset tag is never modified.
         if (record.HasAnyOffset)
         {
-            return Row(PlanStatus.HasOffset, $"Skip: has offset {record.ExistingOffset}");
+            return Row(PlanStatus.HasOffset, Text.Format(CoreStrings.StatusHasOffset, record.ExistingOffset));
         }
 
         if (capture is not { } local)
         {
-            return Row(PlanStatus.NoDate, "Skip: no date");
+            return Row(PlanStatus.NoDate, CoreStrings.StatusNoDate);
         }
 
         var tz = GetZone(zone.ZoneId);
         if (tz is null)
         {
-            return Row(PlanStatus.UnknownZone, $"Skip: unknown zone {zone.ZoneId}");
+            return Row(PlanStatus.UnknownZone, Text.Format(CoreStrings.StatusUnknownZone, zone.ZoneId));
         }
 
         var result = OffsetCalculator.Compute(tz, local, _ambiguousPolicy);
         return result.Status switch
         {
-            PlanStatus.WillWrite => Row(PlanStatus.WillWrite, $"Write {OffsetFormatter.Format(result.Offset!.Value)}", result.Offset),
-            PlanStatus.Ambiguous => Row(PlanStatus.Ambiguous, "Skip: ambiguous (DST end)"),
-            PlanStatus.Nonexistent => Row(PlanStatus.Nonexistent, "Skip: nonexistent (DST gap)"),
-            _ => Row(result.Status, $"Skip: {result.Status}"),
+            PlanStatus.WillWrite => Row(PlanStatus.WillWrite, Text.Format(CoreStrings.StatusWrite, OffsetFormatter.Format(result.Offset!.Value)), result.Offset),
+            PlanStatus.Ambiguous => Row(PlanStatus.Ambiguous, CoreStrings.StatusAmbiguous),
+            PlanStatus.Nonexistent => Row(PlanStatus.Nonexistent, CoreStrings.StatusNonexistent),
+            _ => Row(result.Status, Text.Format(CoreStrings.StatusSkipReason, result.Status)),
         };
 
         PlannedFile Row(PlanStatus status, string text, Offset? offset = null)

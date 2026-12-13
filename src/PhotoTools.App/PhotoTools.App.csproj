@@ -33,6 +33,20 @@
     <PackageReference Include="XAML.MapControl.Avalonia" />
   </ItemGroup>
 
+  <!-- UI texts. Strings.resx is English (neutral), Strings.cs.resx Czech; the C# accessor class is generated at build time. -->
+  <ItemGroup>
+    <EmbeddedResource Update="Localization\Strings.resx">
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>PhotoTools.App.Localization</StronglyTypedNamespace>
+      <StronglyTypedClassName>Strings</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)Strings.Designer.cs</StronglyTypedFileName>
+    </EmbeddedResource>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PhotoTools.App.Tests" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\PhotoTools.Core\PhotoTools.Core.csproj" />
   </ItemGroup>

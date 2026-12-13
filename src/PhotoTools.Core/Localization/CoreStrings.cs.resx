@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="StatusCloudOnly" xml:space="preserve"><value>Přeskočeno: OneDrive, jen online</value></data>
+  <data name="StatusSkipReason" xml:space="preserve"><value>Přeskočeno: {0}</value></data>
+  <data name="StatusExifToolError" xml:space="preserve"><value>Přeskočeno: chyba exiftool: {0}</value></data>
+  <data name="StatusHasOffset" xml:space="preserve"><value>Přeskočeno: už má posun {0}</value></data>
+  <data name="StatusNoDate" xml:space="preserve"><value>Přeskočeno: chybí datum</value></data>
+  <data name="StatusUnknownZone" xml:space="preserve"><value>Přeskočeno: neznámé pásmo {0}</value></data>
+  <data name="StatusWrite" xml:space="preserve"><value>Zapsat {0}</value></data>
+  <data name="StatusAmbiguous" xml:space="preserve"><value>Přeskočeno: nejednoznačný čas (konec letního času)</value></data>
+  <data name="StatusNonexistent" xml:space="preserve"><value>Přeskočeno: neexistující čas (začátek letního času)</value></data>
+  <data name="MissingNotReturned" xml:space="preserve"><value>exiftool soubor nevrátil (návratový kód {0})</value></data>
+  <data name="ExifToolNotStarted" xml:space="preserve"><value>ExifTool nelze spustit: {0}</value></data>
+  <data name="ExifToolNotStartedDetail" xml:space="preserve"><value>ExifTool nelze spustit: {0} ({1})</value></data>
+  <data name="CommandScanTitle" xml:space="preserve"><value>Skenování (jen čtení)</value></data>
+  <data name="CommandWriteTitle" xml:space="preserve"><value>Zápis {0}</value></data>
+  <data name="CommandVersionTitle" xml:space="preserve"><value>Verze</value></data>
+  <data name="ArgCharset" xml:space="preserve"><value>Názvy souborů v souboru argumentů jsou v UTF-8, takže fungují i cesty s diakritikou a jinými znaky mimo ASCII (nutné ve Windows).</value></data>
+  <data name="ArgJson" xml:space="preserve"><value>Vypíše jeden objekt JSON pro každý soubor, klíčem je název tagu. Nic se nezapisuje.</value></data>
+  <data name="ArgRawValues" xml:space="preserve"><value>Vypíše surové hodnoty bez formátování, takže data přijdou ve tvaru "yyyy:MM:dd HH:mm:ss".</value></data>
+  <data name="ArgReadDateTimeOriginal" xml:space="preserve"><value>Načte čas pořízení (EXIF DateTimeOriginal), ze kterého se počítá posun.</value></data>
+  <data name="ArgReadCreateDate" xml:space="preserve"><value>Načte CreateDate, záložní čas pořízení pro případ, že DateTimeOriginal chybí.</value></data>
+  <data name="ArgReadOffsetTimeOriginal" xml:space="preserve"><value>Načte stávající posun k DateTimeOriginal; pokud existuje, soubor se nikdy nemění.</value></data>
+  <data name="ArgReadOffsetTime" xml:space="preserve"><value>Načte stávající posun k ModifyDate; pokud existuje, soubor se nikdy nemění.</value></data>
+  <data name="ArgReadOffsetTimeDigitized" xml:space="preserve"><value>Načte stávající posun k CreateDate; pokud existuje, soubor se nikdy nemění.</value></data>
+  <data name="ArgWriteModeCreate" xml:space="preserve"><value>Režim zápisu „jen vytvářet“: vytvoří chybějící tagy a existující tag nikdy nepřepíše. Pojistka pro případ, že soubor dostal posun až po skenování.</value></data>
+  <data name="ArgPreserveTime" xml:space="preserve"><value>Zachová datum a čas změny souboru (časové razítko v souborovém systému se nezmění).</value></data>
+  <data name="ArgOverwriteOriginal" xml:space="preserve"><value>Bez zálohy: soubor se přepíše na místě a kopie &lt;název&gt;_original nevznikne.</value></data>
+  <data name="ArgCreateTag" xml:space="preserve"><value>Vytvoří {0} s hodnotou {1}.</value></data>
+  <data name="ArgVersion" xml:space="preserve"><value>Vypíše verzi.</value></data>
+  <data name="GpsReadTitle" xml:space="preserve"><value>Čtení GPS (jen čtení)</value></data>
+  <data name="GpsWriteTitle" xml:space="preserve"><value>Zápis GPS {0} – {1}</value></data>
+  <data name="GpsArgJson" xml:space="preserve"><value>Vypíše jeden objekt JSON pro každý soubor. Nic se nezapisuje.</value></data>
+  <data name="GpsArgRawNumbers" xml:space="preserve"><value>Surová čísla: desetinné stupně se znaménkem, záporné pro jih a západ.</value></data>
+  <data name="GpsArgReadLatitude" xml:space="preserve"><value>Načte zeměpisnou šířku (z EXIF, XMP nebo QuickTime GPSCoordinates).</value></data>
+  <data name="GpsArgReadLongitude" xml:space="preserve"><value>Načte zeměpisnou délku.</value></data>
+  <data name="GpsArgNewSidecar" xml:space="preserve"><value>Vytvoří vedle každého RAW souboru nový XMP sidecar (IMG_0001.ORF → IMG_0001.xmp, název jako v Lightroom Classic). ExifTool do něj zkopíruje metadata RAW souboru a doplní polohu; RAW soubor se nemění. U souboru, který už sidecar má, příkaz selže, takže se nic omylem nepřepíše.</value></data>
+  <data name="GpsArgEditOnly" xml:space="preserve"><value>Režim zápisu „jen upravit“: změní existující tagy XMP GPS a nikdy nepřidá nové.</value></data>
+  <data name="GpsArgPreserveTime" xml:space="preserve"><value>Zachová datum a čas změny souboru.</value></data>
+  <data name="GpsArgOverwriteOriginal" xml:space="preserve"><value>Bez zálohy: kopie &lt;název&gt;_original nevznikne.</value></data>
+  <data name="GpsArgExifLatitude" xml:space="preserve"><value>Zeměpisná šířka v EXIF (absolutní hodnota).</value></data>
+  <data name="GpsArgExifLatitudeRef" xml:space="preserve"><value>Polokoule šířky v EXIF: N nebo S.</value></data>
+  <data name="GpsArgExifLongitude" xml:space="preserve"><value>Zeměpisná délka v EXIF (absolutní hodnota).</value></data>
+  <data name="GpsArgExifLongitudeRef" xml:space="preserve"><value>Polokoule délky v EXIF: E nebo W.</value></data>
+  <data name="GpsArgKeysLocation" xml:space="preserve"><value>Poloha v QuickTime Keys (com.apple.quicktime.location.ISO6709), kterou čtou telefony, Apple Fotky a Google Fotky.</value></data>
+  <data name="GpsArgUserDataLocation" xml:space="preserve"><value>Poloha v QuickTime UserData (©xyz), kterou zapisuje řada fotoaparátů a telefonů s Androidem; aktualizuje se, aby nezůstala stará poloha.</value></data>
+  <data name="GpsArgXmpLatitude" xml:space="preserve"><value>Zeměpisná šířka v XMP (se znaménkem, ExifTool ji uloží s N/S), kterou čte Lightroom Classic.</value></data>
+  <data name="GpsArgXmpLongitude" xml:space="preserve"><value>Zeměpisná délka v XMP (se znaménkem, uloží se s E/W).</value></data>
+  <data name="GpsTargetPhotoInPlace" xml:space="preserve"><value>fotky (EXIF)</value></data>
+  <data name="GpsTargetPhotoXmpUpdate" xml:space="preserve"><value>fotky (existující XMP GPS)</value></data>
+  <data name="GpsTargetVideo" xml:space="preserve"><value>videa (XMP + QuickTime)</value></data>
+  <data name="GpsTargetExistingSidecar" xml:space="preserve"><value>RAW soubory (existující XMP sidecary)</value></data>
+  <data name="GpsTargetNewSidecar" xml:space="preserve"><value>RAW soubory (nové XMP sidecary)</value></data>
+  <data name="GpsSkipVideoFormat" xml:space="preserve"><value>Do tohoto formátu videa ExifTool metadata zapsat neumí (jen MP4/MOV/M4V/3GP).</value></data>
+  <data name="GpsSkipUnsupported" xml:space="preserve"><value>Nepodporovaná fotka ani video.</value></data>
+</root>

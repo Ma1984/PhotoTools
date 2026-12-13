@@ -8,6 +8,17 @@
     <PackageReference Include="NodaTime" />
   </ItemGroup>
 
+  <!-- User-facing texts. CoreStrings.resx is English (neutral), CoreStrings.cs.resx Czech; the C# accessor class is generated at build time. -->
+  <ItemGroup>
+    <EmbeddedResource Update="Localization\CoreStrings.resx">
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>PhotoTools.Core.Localization</StronglyTypedNamespace>
+      <StronglyTypedClassName>CoreStrings</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)CoreStrings.Designer.cs</StronglyTypedFileName>
+      <PublicClass>true</PublicClass>
+    </EmbeddedResource>
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="PhotoTools.Core.Tests" />
   </ItemGroup>

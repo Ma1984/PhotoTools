@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="WindowTitle" xml:space="preserve"><value>PhotoTools</value></data>
+  <data name="LabelExifTool" xml:space="preserve"><value>ExifTool:</value></data>
+  <data name="PlaceholderExifToolPath" xml:space="preserve"><value>cesta k exiftool</value></data>
+  <data name="ButtonBrowse" xml:space="preserve"><value>Procházet…</value></data>
+  <data name="LabelRootFolder" xml:space="preserve"><value>Kořenová složka:</value></data>
+  <data name="PlaceholderRootFolder" xml:space="preserve"><value>Vyberte složku nebo ji přetáhněte do okna</value></data>
+  <data name="LabelExtensions" xml:space="preserve"><value>Přípony:</value></data>
+  <data name="TipExtensions" xml:space="preserve"><value>Oddělené čárkou, na velikosti písmen nezáleží</value></data>
+  <data name="LabelDefaultZone" xml:space="preserve"><value>Výchozí pásmo:</value></data>
+  <data name="ErrorUnknownZone" xml:space="preserve"><value>Neznámé pásmo IANA</value></data>
+  <data name="ExifToolChecking" xml:space="preserve"><value>ověřuji…</value></data>
+  <data name="ExifToolNotSet" xml:space="preserve"><value>nenastaveno</value></data>
+  <data name="ExifToolNotFound" xml:space="preserve"><value>nenalezen</value></data>
+  <data name="ExifToolVersion" xml:space="preserve"><value>verze {0}</value></data>
+  <data name="PickExifTool" xml:space="preserve"><value>Vyberte program exiftool</value></data>
+  <data name="PickRootFolder" xml:space="preserve"><value>Vyberte kořenovou složku</value></data>
+  <data name="HeaderFolders" xml:space="preserve"><value>Složky (zaškrtnuté se zahrnou)</value></data>
+  <data name="FolderLoading" xml:space="preserve"><value>Načítání…</value></data>
+  <data name="TabFiles" xml:space="preserve"><value>Soubory</value></data>
+  <data name="CheckHideSkipped" xml:space="preserve"><value>Skrýt přeskočené</value></data>
+  <data name="RowCount" xml:space="preserve"><value>Řádků: {0}</value></data>
+  <data name="ShortSummary" xml:space="preserve"><value>· k zápisu {0} · přeskočeno {1}</value></data>
+  <data name="ColumnFile" xml:space="preserve"><value>Soubor</value></data>
+  <data name="ColumnTaken" xml:space="preserve"><value>Pořízeno</value></data>
+  <data name="ColumnExisting" xml:space="preserve"><value>Stávající</value></data>
+  <data name="ColumnZone" xml:space="preserve"><value>Pásmo (zdroj)</value></data>
+  <data name="ColumnNew" xml:space="preserve"><value>Nový</value></data>
+  <data name="ColumnStatus" xml:space="preserve"><value>Stav</value></data>
+  <data name="TabCommand" xml:space="preserve"><value>Příkaz ExifTool</value></data>
+  <data name="CommandIntro" xml:space="preserve"><value>Toto jsou přesně ty příkazy, které se spustí. Každý argument je jeden řádek dočasného souboru argumentů v UTF-8, který se předá přes -@ a potom smaže.</value></data>
+  <data name="HeaderWriteCommands" xml:space="preserve"><value>Příkazy zápisu (jeden pro každý posun)</value></data>
+  <data name="NothingToWrite" xml:space="preserve"><value>Zatím není co zapsat – spusťte skenování.</value></data>
+  <data name="HeaderScanCommand" xml:space="preserve"><value>Příkaz skenování (jen čtení)</value></data>
+  <data name="ButtonCopyArgFile" xml:space="preserve"><value>Kopírovat celý soubor argumentů</value></data>
+  <data name="LabelFiles" xml:space="preserve"><value>Soubory:</value></data>
+  <data name="PreviewTitleFiles" xml:space="preserve"><value>{0} — souborů: {1}</value></data>
+  <data name="PreviewTitleNote" xml:space="preserve"><value>{0} — {1}</value></data>
+  <data name="PreviewInvocation" xml:space="preserve"><value>{0} -@ &lt;dočasný soubor argumentů&gt;</value></data>
+  <data name="PreviewMoreFiles" xml:space="preserve"><value>… a dalších {0}</value></data>
+  <data name="ScanNoteNoFiles" xml:space="preserve"><value>soubory ze zaškrtnutých složek (spusťte skenování)</value></data>
+  <data name="ScanNoteFiles" xml:space="preserve"><value>souborů: {0}, volání: {1}, nejvýše {2} souborů na volání</value></data>
+  <data name="HeaderSelectedFolder" xml:space="preserve"><value>Vybraná složka</value></data>
+  <data name="SelectedFolderHint" xml:space="preserve"><value>Klikněte na název složky a nastavte jí časové pásmo.</value></data>
+  <data name="EffectiveZone" xml:space="preserve"><value>Platné pásmo: {0} ({1})</value></data>
+  <data name="ZoneSourceDefault" xml:space="preserve"><value>výchozí pásmo</value></data>
+  <data name="ZoneSourceThisFolder" xml:space="preserve"><value>nastaveno na této složce</value></data>
+  <data name="ZoneSourceInherited" xml:space="preserve"><value>zděděno z {0}</value></data>
+  <data name="PlaceholderZoneSearch" xml:space="preserve"><value>Hledat pásmo IANA (např. prague, new york)</value></data>
+  <data name="ButtonResetZone" xml:space="preserve"><value>Vrátit na zděděné</value></data>
+  <data name="HeaderOptions" xml:space="preserve"><value>Možnosti</value></data>
+  <data name="LabelAmbiguousPolicy" xml:space="preserve"><value>Nejednoznačný čas (konec letního času):</value></data>
+  <data name="PolicySkip" xml:space="preserve"><value>Přeskočit</value></data>
+  <data name="PolicyEarlier" xml:space="preserve"><value>Dřívější</value></data>
+  <data name="PolicyLater" xml:space="preserve"><value>Pozdější</value></data>
+  <data name="CheckKeepBackups" xml:space="preserve"><value>Ponechat zálohy (*_original)</value></data>
+  <data name="TipKeepBackups" xml:space="preserve"><value>Vypnuto přidá -overwrite_original: soubory se přepíší na místě bez zálohy.</value></data>
+  <data name="CheckPreserveModificationTime" xml:space="preserve"><value>Zachovat čas změny souboru (-P)</value></data>
+  <data name="CheckSkipCloudOnly" xml:space="preserve"><value>Přeskočit soubory OneDrive dostupné jen online</value></data>
+  <data name="TipSkipCloudOnly" xml:space="preserve"><value>Čtení souboru dostupného jen online by ho stáhlo.</value></data>
+  <data name="HeaderAppearance" xml:space="preserve"><value>Jazyk a motiv</value></data>
+  <data name="LabelLanguage" xml:space="preserve"><value>Jazyk:</value></data>
+  <data name="LabelTheme" xml:space="preserve"><value>Motiv:</value></data>
+  <data name="LanguageSystem" xml:space="preserve"><value>Podle systému</value></data>
+  <data name="LanguageEnglish" xml:space="preserve"><value>English</value></data>
+  <data name="LanguageCzech" xml:space="preserve"><value>Čeština</value></data>
+  <data name="ThemeSystem" xml:space="preserve"><value>Podle systému</value></data>
+  <data name="ThemeLight" xml:space="preserve"><value>Světlý</value></data>
+  <data name="ThemeDark" xml:space="preserve"><value>Tmavý</value></data>
+  <data name="ThemeLightroom" xml:space="preserve"><value>Lightroom (tlumeně šedý)</value></data>
+  <data name="HeaderActions" xml:space="preserve"><value>Akce</value></data>
+  <data name="ButtonScan" xml:space="preserve"><value>Skenovat zaškrtnuté složky</value></data>
+  <data name="ApplyButton" xml:space="preserve"><value>Zapsat do souborů: {0} (příkazů: {1})</value></data>
+  <data name="ConfirmWrite" xml:space="preserve"><value>Zapsat OffsetTimeOriginal/OffsetTime/OffsetTimeDigitized do souborů: {0}, počet volání exiftool: {1}?</value></data>
+  <data name="ConfirmBackupsKept" xml:space="preserve"><value>Zálohy (*_original) zůstanou zachovány.</value></data>
+  <data name="ConfirmNoBackups" xml:space="preserve"><value>Zálohy se NEVYTVOŘÍ (-overwrite_original).</value></data>
+  <data name="ButtonConfirmWrite" xml:space="preserve"><value>Potvrdit a zapsat</value></data>
+  <data name="ButtonCancel" xml:space="preserve"><value>Zrušit</value></data>
+  <data name="ProgressListing" xml:space="preserve"><value>Vypisuji soubory…</value></data>
+  <data name="ProgressScanning" xml:space="preserve"><value>Skenuji… {0}/{1}</value></data>
+  <data name="ProgressWriting" xml:space="preserve"><value>Zapisuji… {0}/{1}</value></data>
+  <data name="HeaderSummary" xml:space="preserve"><value>Souhrn</value></data>
+  <data name="SummaryFound" xml:space="preserve"><value>Nalezeno souborů: {0}</value></data>
+  <data name="SummaryToWrite" xml:space="preserve"><value>K zápisu: {0} (skupin podle posunu: {1})</value></data>
+  <data name="SummaryHasOffset" xml:space="preserve"><value>Už mají posun: {0}</value></data>
+  <data name="SummaryNoDate" xml:space="preserve"><value>Bez data: {0}</value></data>
+  <data name="SummaryAmbiguous" xml:space="preserve"><value>Nejednoznačné (konec letního času): {0}</value></data>
+  <data name="SummaryNonexistent" xml:space="preserve"><value>Neexistující (začátek letního času): {0}</value></data>
+  <data name="SummaryCloudOnly" xml:space="preserve"><value>OneDrive jen online: {0}</value></data>
+  <data name="SummaryReadErrors" xml:space="preserve"><value>Chyby čtení: {0}</value></data>
+  <data name="SummaryUnknownZone" xml:space="preserve"><value>Neznámé pásmo: {0}</value></data>
+  <data name="HeaderLog" xml:space="preserve"><value>Protokol (stdout/stderr exiftool)</value></data>
+  <data name="ButtonClear" xml:space="preserve"><value>Vymazat</value></data>
+  <data name="LogSettingsFile" xml:space="preserve"><value>Nastavení: {0}</value></data>
+  <data name="LogTzdb" xml:space="preserve"><value>Databáze časových pásem: {0} (součást NodaTime)</value></data>
+  <data name="LogZoneSet" xml:space="preserve"><value>Pásmo složky {0} nastaveno na {1}</value></data>
+  <data name="LogZoneReset" xml:space="preserve"><value>Pásmo složky {0} vráceno na zděděné</value></data>
+  <data name="LogApplying" xml:space="preserve"><value>Zapisuji: souborů {0}, počet volání exiftool {1}</value></data>
+  <data name="LogExitCode" xml:space="preserve"><value>{0}: návratový kód {1} (souborů: {2})</value></data>
+  <data name="LogRescanning" xml:space="preserve"><value>Ověřuji novým skenováním…</value></data>
+  <data name="LogCancelled" xml:space="preserve"><value>Zrušeno.</value></data>
+  <data name="LogExifToolNotFound" xml:space="preserve"><value>CHYBA: {0}. Nastavte nahoře cestu k exiftool.</value></data>
+  <data name="LogError" xml:space="preserve"><value>CHYBA: {0}</value></data>
+  <data name="LogNothingToScan" xml:space="preserve"><value>Není co skenovat: zaškrtněte ve stromu aspoň jednu složku.</value></data>
+  <data name="LogFoundFiles" xml:space="preserve"><value>Souborů ke skenování: {0}{1}</value></data>
+  <data name="LogCloudOnlySkipped" xml:space="preserve"><value>, přeskočeno jen online: {0}</value></data>
+  <data name="LogSkippedLineBreak" xml:space="preserve"><value>Přeskočeno (zalomení řádku v názvu souboru): {0}</value></data>
+  <data name="LogScanComplete" xml:space="preserve"><value>Skenování dokončeno: k zápisu {0}, přeskočeno {1}.</value></data>
+  <data name="LogNotVerified" xml:space="preserve"><value>NEOVĚŘENO: {0}</value></data>
+  <data name="LogCopiedArgFile" xml:space="preserve"><value>Soubor argumentů zkopírován do schránky (znaků: {0}).</value></data>
+  <data name="LogSaveFailed" xml:space="preserve"><value>Nastavení nelze uložit: {0}</value></data>
+  <data name="VerifyNotPossible" xml:space="preserve"><value>Ověření není možné.</value></data>
+  <data name="VerifyAllOk" xml:space="preserve"><value>Ověřeno: všechny zapsané soubory ({0}) mají očekávané posuny.</value></data>
+  <data name="VerifyPartial" xml:space="preserve"><value>Ověření: očekávané posuny má {0} z {1} souborů, {2} je nemá (viz protokol).</value></data>
+  <data name="TabTimeZone" xml:space="preserve"><value>Časové pásmo</value></data>
+  <data name="TabGps" xml:space="preserve"><value>GPS</value></data>
+  <data name="GpsPlaceholderRoot" xml:space="preserve"><value>Kořenová složka (vyberte nebo přetáhněte)</value></data>
+  <data name="GpsTipFilter" xml:space="preserve"><value>Zobrazit vše, jen fotky (včetně RAW) nebo jen videa</value></data>
+  <data name="FilterAll" xml:space="preserve"><value>Vše</value></data>
+  <data name="FilterPhotos" xml:space="preserve"><value>Fotky</value></data>
+  <data name="FilterVideos" xml:space="preserve"><value>Videa</value></data>
+  <data name="GpsKindPhoto" xml:space="preserve"><value>FOTKA</value></data>
+  <data name="GpsKindRaw" xml:space="preserve"><value>RAW</value></data>
+  <data name="GpsKindVideo" xml:space="preserve"><value>VIDEO</value></data>
+  <data name="GpsButtonSet" xml:space="preserve"><value>Nastavit</value></data>
+  <data name="GpsPlaceholderCoordinates" xml:space="preserve"><value>Souřadnice, např. 50.087465, 14.421253</value></data>
+  <data name="GpsTipCoordinates" xml:space="preserve"><value>Vložte zeměpisnou šířku a délku v desetinných stupních a vybrané soubory dostanou polohu bez přetahování</value></data>
+  <data name="GpsButtonShowOnMap" xml:space="preserve"><value>Ukázat na mapě</value></data>
+  <data name="GpsButtonUndoSelection" xml:space="preserve"><value>Vrátit u výběru</value></data>
+  <data name="GpsButtonDiscardAll" xml:space="preserve"><value>Zahodit vše</value></data>
+  <data name="GpsButtonMap" xml:space="preserve"><value>Mapa…</value></data>
+  <data name="GpsMapProvider" xml:space="preserve"><value>Poskytovatel mapy</value></data>
+  <data name="GpsPlaceholderAttribution" xml:space="preserve"><value>Uvedení autorství, které poskytovatel vyžaduje</value></data>
+  <data name="GpsCustomUrl" xml:space="preserve"><value>Vlastní URL</value></data>
+  <data name="GpsExpanderCommands" xml:space="preserve"><value>Příkazy ExifTool</value></data>
+  <data name="GpsButtonCopyArgFile" xml:space="preserve"><value>Kopírovat soubor argumentů</value></data>
+  <data name="GpsDropHint" xml:space="preserve"><value>Pusťte a soubory se umístí sem (uloží se až tlačítkem Uložit)</value></data>
+  <data name="GpsPickFolder" xml:space="preserve"><value>Vyberte složku.</value></data>
+  <data name="GpsChooseRoot" xml:space="preserve"><value>Vyberte kořenovou složku (Procházet… nebo ji přetáhněte do okna).</value></data>
+  <data name="GpsSelectHint" xml:space="preserve"><value>Vyberte soubory a přetáhněte je na mapu.</value></data>
+  <data name="GpsSelectionOne" xml:space="preserve"><value>{0}: {1}</value></data>
+  <data name="GpsSelectionMany" xml:space="preserve"><value>Vybráno souborů: {0}, s polohou: {1}.</value></data>
+  <data name="GpsPendingCount" xml:space="preserve"><value>Neuložené polohy: {0}</value></data>
+  <data name="GpsNoPending" xml:space="preserve"><value>Žádné neuložené změny</value></data>
+  <data name="GpsSaveCount" xml:space="preserve"><value>Uložit {0} (Ctrl+S)</value></data>
+  <data name="GpsSave" xml:space="preserve"><value>Uložit (Ctrl+S)</value></data>
+  <data name="GpsFinishSaveFirst" xml:space="preserve"><value>Nejdřív dokončete nebo zrušte ukládání.</value></data>
+  <data name="GpsPlaced" xml:space="preserve"><value>Souborů umístěno na {1}: {0}, zatím neuloženo.</value></data>
+  <data name="GpsPlacedRejected" xml:space="preserve"><value>Přeskočeno souborů: {0}, do tohoto formátu ExifTool zapisovat neumí.</value></data>
+  <data name="GpsLogPlaced" xml:space="preserve"><value>GPS: souborů {0} → {1} (neuloženo)</value></data>
+  <data name="GpsPickRoot" xml:space="preserve"><value>Vyberte složku k procházení</value></data>
+  <data name="GpsDiscarded" xml:space="preserve"><value>Neuložené polohy zahozeny.</value></data>
+  <data name="GpsNoPositionSelected" xml:space="preserve"><value>Vybrané soubory nemají polohu.</value></data>
+  <data name="GpsConfirm" xml:space="preserve"><value>Zapsat polohy GPS do souborů: {0}, počet volání ExifTool: {1}?</value></data>
+  <data name="GpsConfirmOverwrite" xml:space="preserve"><value>Z nich {0} už polohu má a ta bude nahrazena.</value></data>
+  <data name="GpsConfirmRaw" xml:space="preserve"><value>RAW soubory ({0}) dostanou polohu do XMP sidecaru; samotné RAW soubory se nemění.</value></data>
+  <data name="GpsLogSaving" xml:space="preserve"><value>GPS: ukládám souborů {0}, počet volání ExifTool {1}</value></data>
+  <data name="GpsLogExitCode" xml:space="preserve"><value>GPS: {0} {1}: návratový kód {2} (souborů: {3})</value></data>
+  <data name="GpsSavedVerified" xml:space="preserve"><value>Uloženo a ověřeno, souborů: {0}.</value></data>
+  <data name="GpsNotVerified" xml:space="preserve"><value>Souborů neprošlo ověřením a zůstávají neuložené: {0} – viz protokol.</value></data>
+  <data name="GpsLogNotVerified" xml:space="preserve"><value>GPS NEOVĚŘENO: {0}</value></data>
+  <data name="GpsFolderFiles" xml:space="preserve"><value>Souborů ve složce {1}: {0}</value></data>
+  <data name="GpsFolderPositions" xml:space="preserve"><value>Souborů: {0}, s polohou: {1}</value></data>
+  <data name="GpsFolderUnreadable" xml:space="preserve"><value>, nečitelných: {0}</value></data>
+  <data name="GpsExifToolNotFound" xml:space="preserve"><value>ExifTool nenalezen ({0}). Nastavte cestu k němu v nástroji Časové pásmo.</value></data>
+  <data name="GpsReadFailed" xml:space="preserve"><value>Polohy nelze načíst: {0}</value></data>
+  <data name="GpsMoreFiles" xml:space="preserve"><value>… a dalších {0}</value></data>
+  <data name="GpsProviderError" xml:space="preserve"><value>Zadejte URL se {z}, {x} a {y} (a {s} pro subdomény). Do té doby se použije OpenStreetMap.</value></data>
+  <data name="GpsExifToolNotFoundStatus" xml:space="preserve"><value>ExifTool nenalezen: {0}</value></data>
+  <data name="GpsReadOnlyFormat" xml:space="preserve"><value>formát jen pro čtení</value></data>
+  <data name="GpsReadOnlyWithPosition" xml:space="preserve"><value>{0} (formát jen pro čtení)</value></data>
+  <data name="GpsSidecar" xml:space="preserve"><value>{0} (sidecar)</value></data>
+  <data name="GpsNoPosition" xml:space="preserve"><value>bez polohy</value></data>
+</root>

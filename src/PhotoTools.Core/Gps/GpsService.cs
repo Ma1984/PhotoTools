@@ -2,6 +2,7 @@ using System.Text.Json;
 using PhotoTools.Core.ExifTool;
 using PhotoTools.Core.Files;
 using PhotoTools.Core.Media;
+using PhotoTools.Core.Localization;
 
 namespace PhotoTools.Core.Gps;
 
@@ -64,7 +65,7 @@ public sealed class GpsService
                 }
                 else
                 {
-                    readings.Add(new GpsReading(file, null, GpsSource.None, $"not returned by exiftool (exit code {result.ExitCode})"));
+                    readings.Add(new GpsReading(file, null, GpsSource.None, Text.Format(CoreStrings.MissingNotReturned, result.ExitCode)));
                 }
             }
         }
