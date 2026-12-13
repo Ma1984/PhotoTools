@@ -153,6 +153,9 @@
           <DataTemplate DataType="vm:KeywordsViewModel">
             <views:KeywordsView />
           </DataTemplate>
+          <DataTemplate DataType="vm:RatingViewModel">
+            <views:RatingView />
+          </DataTemplate>
           <DataTemplate DataType="vm:AddressToolViewModel">
             <views:AddressView />
           </DataTemplate>

@@ -61,7 +61,7 @@ the offset appended (`2026:07:15 12:00:00+05:30`), which is how Lightroom stores
 
 ## Window layout (shell)
 
-PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, **Keywords**, **Address**, **Backups**).
+PhotoTools is one window with several tools, switched at the top (**GPS**, **Time zone**, **Time shift**, **Keywords**, **Rating**, **Address**, **Backups**).
 
 - **Folder tree** (left): favorites (★) on top, then Pictures, Videos, OneDrive, Desktop, the home folder and the
   drives, like the file manager. **★** pins the current folder to the favorites (click again to unpin), **⟳** (F5)
@@ -148,6 +148,19 @@ removes its path, and from `dc:Subject` only the levels no other keyword of the 
 already have IPTC keywords get the same changes in `IPTC:Keywords` (UTF-8). Raw files are not modified: keywords go to
 the XMP sidecar (created with `-o %d%f.xmp -tagsFromFile @ -all` when missing). MP4/MOV/M4V get XMP in the file;
 MTS/M2TS/AVI cannot be written.
+
+## Rating tool
+
+The **Rating** tool sets the star rating (1–5) and the color label of the filmstrip selection, as in Lightroom Classic.
+
+- Click the stars or a color, or use Lightroom's keys: **0–5** stars, **6** red, **7** yellow, **8** green, **9** blue
+  (purple has no key). A color that every selected file already has is removed. Each item shows its stars and label
+  under the thumbnail. Nothing is written until **Save** (Ctrl+S) and its confirmation; values are read back to verify.
+- Written to `XMP-xmp:Rating` and `XMP-xmp:Label`, which Lightroom reads (*Metadata → Read Metadata from Files*).
+  Photos are written in place (and `EXIF:Rating`, as written by Windows Explorer, is kept in step when the photo has it),
+  raw files through their XMP sidecar, MP4/MOV in place.
+- Labels use the names of Lightroom's default English label set (`Red`, `Yellow`, `Green`, `Blue`, `Purple`); Czech
+  names written by a Czech Lightroom (`Červená` …) are recognized when reading. A label of a custom set is shown and kept.
 
 ## Address tool
 
