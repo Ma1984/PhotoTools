@@ -55,7 +55,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Gps.SelectItemsRequested += (_, items) => Browser.RequestSelection(items);
         TimeShift = new TimeShiftToolViewModel(_settings, Log, () => Browser.CurrentFolder);
         Keywords = new KeywordsViewModel(_settings, SaveSettings, Log);
-        Rating = new RatingViewModel(_settings, Log);
+        Rating = new RatingViewModel(_settings, Log, SaveSettings);
         Backups = new BackupsViewModel(_settings, Log, () => Browser.CurrentFolder);
         Updates = new UpdatesViewModel(_settings, SaveSettings, Log);
         Settings.Updates = Updates;

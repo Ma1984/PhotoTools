@@ -38,6 +38,13 @@ public sealed class MetadataService
             new("-IPTC:ObjectName", Text.Format(CoreStrings.ShiftArgRead, "IPTC:ObjectName")),
             new("-IPTC:Caption-Abstract", Text.Format(CoreStrings.ShiftArgRead, "IPTC:Caption-Abstract")),
             new("-IPTC:Keywords", Text.Format(CoreStrings.ShiftArgRead, "IPTC:Keywords")),
+            new("-XMP-dc:Creator", Text.Format(CoreStrings.ShiftArgRead, "XMP-dc:Creator")),
+            new("-XMP-dc:Rights", Text.Format(CoreStrings.ShiftArgRead, "XMP-dc:Rights")),
+            new("-XMP-iptcCore:CreatorWorkEmail", Text.Format(CoreStrings.ShiftArgRead, "XMP-iptcCore:CreatorWorkEmail")),
+            new("-XMP-iptcCore:CreatorWorkURL", Text.Format(CoreStrings.ShiftArgRead, "XMP-iptcCore:CreatorWorkURL")),
+            new("-XMP-iptcCore:CreatorWorkTelephone", Text.Format(CoreStrings.ShiftArgRead, "XMP-iptcCore:CreatorWorkTelephone")),
+            new("-IPTC:By-line", Text.Format(CoreStrings.ShiftArgRead, "IPTC:By-line")),
+            new("-IPTC:CopyrightNotice", Text.Format(CoreStrings.ShiftArgRead, "IPTC:CopyrightNotice")),
             new("-E", CoreStrings.MetaArgEscape),
         ];
         return new ExifToolCommand(CoreStrings.MetaReadTitle, arguments, files);
@@ -131,6 +138,11 @@ public sealed class MetadataService
                 [MetadataField.Label] = MetadataValues.Normalize(MetadataField.Label, Value(element, "XMP:Label")),
                 [MetadataField.Title] = MetadataValues.Normalize(MetadataField.Title, Value(element, "XMP:Title") ?? Value(element, "IPTC:ObjectName")),
                 [MetadataField.Caption] = MetadataValues.Normalize(MetadataField.Caption, Value(element, "XMP:Description") ?? Value(element, "IPTC:Caption-Abstract")),
+                [MetadataField.Creator] = MetadataValues.Normalize(MetadataField.Creator, Value(element, "XMP:Creator") ?? Value(element, "IPTC:By-line")),
+                [MetadataField.Rights] = MetadataValues.Normalize(MetadataField.Rights, Value(element, "XMP:Rights") ?? Value(element, "IPTC:CopyrightNotice")),
+                [MetadataField.Email] = MetadataValues.Normalize(MetadataField.Email, Value(element, "XMP:CreatorWorkEmail")),
+                [MetadataField.Website] = MetadataValues.Normalize(MetadataField.Website, Value(element, "XMP:CreatorWorkURL")),
+                [MetadataField.Phone] = MetadataValues.Normalize(MetadataField.Phone, Value(element, "XMP:CreatorWorkTelephone")),
             };
             var hasIptc = IptcTags.Any(n => element.TryGetProperty(n, out _));
             var error = element.TryGetProperty("ExifTool:Error", out var e) ? e.GetString() : null;

@@ -204,6 +204,11 @@ selection, as in Lightroom Classic.
   edited box(es), an emptied box removes the text. Written to `XMP-dc:Title` and `XMP-dc:Description` (caption may have
   several lines; ExifTool's `-E` carries them), and to `IPTC:ObjectName` / `IPTC:Caption-Abstract` when the photo
   already has IPTC data.
+- **Author and copyright** templates (Lightroom's metadata presets): name a template with author, copyright
+  (`{year}` = current year), e-mail, website and phone, then **Apply to selection** sets them in one click (empty fields
+  are left alone). Written to `XMP-dc:Creator`, `XMP-dc:Rights` and IPTC Core contact info
+  (`XMP-iptcCore:CreatorWork*`), plus `IPTC:By-line` / `IPTC:CopyrightNotice` when the photo has IPTC. Templates are
+  kept in the settings file.
 - Labels use the names of Lightroom's default English label set (`Red`, `Yellow`, `Green`, `Blue`, `Purple`); Czech
   names written by a Czech Lightroom (`Červená` …) are recognized when reading. A label of a custom set is shown and kept.
 

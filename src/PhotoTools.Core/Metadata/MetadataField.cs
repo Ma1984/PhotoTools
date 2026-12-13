@@ -16,6 +16,21 @@ public enum MetadataField
 
     /// <summary>Caption, may have several lines (XMP-dc:Description; IPTC:Caption-Abstract when the photo has IPTC).</summary>
     Caption,
+
+    /// <summary>Author (XMP-dc:Creator; IPTC:By-line when the photo has IPTC).</summary>
+    Creator,
+
+    /// <summary>Copyright notice (XMP-dc:Rights; IPTC:CopyrightNotice when the photo has IPTC).</summary>
+    Rights,
+
+    /// <summary>Creator's e-mail (IPTC Core contact info, XMP-iptcCore:CreatorWorkEmail).</summary>
+    Email,
+
+    /// <summary>Creator's website (XMP-iptcCore:CreatorWorkURL).</summary>
+    Website,
+
+    /// <summary>Creator's phone (XMP-iptcCore:CreatorWorkTelephone).</summary>
+    Phone,
 }
 
 /// <summary>A Lightroom color label.</summary>
@@ -40,6 +55,11 @@ public static class MetadataValues
             MetadataField.Rating => "XMP-xmp:Rating",
             MetadataField.Label => "XMP-xmp:Label",
             MetadataField.Title => "XMP-dc:Title",
+            MetadataField.Creator => "XMP-dc:Creator",
+            MetadataField.Rights => "XMP-dc:Rights",
+            MetadataField.Email => "XMP-iptcCore:CreatorWorkEmail",
+            MetadataField.Website => "XMP-iptcCore:CreatorWorkURL",
+            MetadataField.Phone => "XMP-iptcCore:CreatorWorkTelephone",
             _ => "XMP-dc:Description",
         };
     }
@@ -51,6 +71,8 @@ public static class MetadataValues
         {
             MetadataField.Title => "IPTC:ObjectName",
             MetadataField.Caption => "IPTC:Caption-Abstract",
+            MetadataField.Creator => "IPTC:By-line",
+            MetadataField.Rights => "IPTC:CopyrightNotice",
             _ => null,
         };
     }

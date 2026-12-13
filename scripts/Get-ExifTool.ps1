@@ -27,7 +27,16 @@ function Invoke-WithRetry([scriptblock]$Action) {
 }
 
 if (-not $Version) {
-    $Version = (Invoke-WithRetry { Invoke-WebRequest -Uri "https://exiftool.org/ver.txt" -UseBasicParsing }).Content.Trim()
+    try {
+        $Version = (Invoke-WithRetry { Invoke-WebRequest -Uri "https://exiftool.org/ver.txt" -UseBasicParsing -TimeoutSec 30 }).Content.Trim()
+    }
+    catch {
+        # exiftool.org is sometimes unreachable from CI: ask SourceForge (the official mirror) for the latest release.
+        Write-Host "exiftool.org did not answer ($($_.Exception.Message)); asking SourceForge for the current version"
+        $best = Invoke-WithRetry { Invoke-RestMethod -Uri "https://sourceforge.net/projects/exiftool/best_release.json" -UserAgent "PhotoTools-build" -TimeoutSec 30 }
+        if ($best.release.filename -notmatch '(\d+\.\d+)') { throw "Cannot find the ExifTool version in SourceForge's answer: $($best.release.filename)" }
+        $Version = $Matches[1]
+    }
 }
 Write-Host "ExifTool $Version"
 

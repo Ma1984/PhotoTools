@@ -75,6 +75,49 @@
           <TextBlock Text="{l:Tr RatingTextHint}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" />
         </StackPanel>
 
+        <TextBlock Classes="header" Text="{l:Tr TplHeader}" />
+        <TextBlock x:Name="SelectionAuthorText" Text="{Binding SelectionAuthor}" TextWrapping="Wrap" IsVisible="{Binding HasSelection}" />
+        <WrapPanel ItemSpacing="6" LineSpacing="6">
+          <ComboBox x:Name="TemplateBox" ItemsSource="{Binding Templates}" SelectedItem="{Binding SelectedTemplate}" MinWidth="200"
+                    PlaceholderText="{l:Tr TplNone}" />
+          <Button x:Name="ApplyTemplateButton" Content="{l:Tr TplApply}" Command="{Binding ApplyTemplateCommand}" />
+          <Button Content="{l:Tr TplEdit}" Command="{Binding EditTemplateCommand}" />
+          <Button Content="{l:Tr TplNew}" Command="{Binding NewTemplateCommand}" />
+          <Button Content="{l:Tr TplDelete}" Command="{Binding DeleteTemplateCommand}" />
+        </WrapPanel>
+        <Border Classes="overlay" IsVisible="{Binding IsEditingTemplate}" MaxWidth="640" HorizontalAlignment="Left">
+          <Grid x:Name="TemplateEditor" ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" DataContext="{Binding EditedTemplate}"
+                x:DataType="md:MetadataTemplate">
+            <Grid.Styles>
+              <Style Selector="TextBlock.caption">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Margin" Value="0,0,10,6" />
+              </Style>
+              <Style Selector="TextBox">
+                <Setter Property="Margin" Value="0,0,0,6" />
+                <Setter Property="MinWidth" Value="320" />
+              </Style>
+            </Grid.Styles>
+            <TextBlock Classes="caption" Text="{l:Tr TplName}" />
+            <TextBox x:Name="TemplateName" Grid.Column="1" Text="{Binding Name}" />
+            <TextBlock Classes="caption" Grid.Row="1" Text="{l:Tr TplCreator}" />
+            <TextBox x:Name="TemplateCreator" Grid.Row="1" Grid.Column="1" Text="{Binding Creator}" PlaceholderText="{l:Tr TplCreatorHint}" />
+            <TextBlock Classes="caption" Grid.Row="2" Text="{l:Tr TplRights}" />
+            <TextBox x:Name="TemplateRights" Grid.Row="2" Grid.Column="1" Text="{Binding Rights}" PlaceholderText="{l:Tr TplRightsHint}" />
+            <TextBlock Classes="caption" Grid.Row="3" Text="{l:Tr TplEmail}" />
+            <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Email}" />
+            <TextBlock Classes="caption" Grid.Row="4" Text="{l:Tr TplWebsite}" />
+            <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Website}" />
+            <TextBlock Classes="caption" Grid.Row="5" Text="{l:Tr TplPhone}" />
+            <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Phone}" />
+            <TextBlock Grid.Row="6" Grid.ColumnSpan="2" Text="{l:Tr TplHint}" Classes="muted" TextWrapping="Wrap" Margin="0,0,0,6" />
+            <StackPanel Grid.Row="7" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="6">
+              <Button Content="{l:Tr TplSave}" Classes="accent" Command="{Binding $parent[UserControl].((vm:RatingViewModel)DataContext).SaveTemplateCommand}" />
+              <Button Content="{l:Tr ButtonCancel}" Command="{Binding $parent[UserControl].((vm:RatingViewModel)DataContext).CancelTemplateCommand}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+
         <TextBlock Text="{l:Tr RatingKeysHint}" TextWrapping="Wrap" Classes="muted" Margin="0,8,0,0" />
         <Button Content="{l:Tr GpsButtonUndoSelection}" Command="{Binding RevertSelectedCommand}" />
         <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" FontWeight="SemiBold" />

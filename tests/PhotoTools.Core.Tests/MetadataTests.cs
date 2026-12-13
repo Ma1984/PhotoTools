@@ -194,6 +194,69 @@ public sealed class MetadataTests : IDisposable
         Assert.All(files, f => Assert.Equal(string.Empty, session.Saved(f, MetadataField.Rating) + session.Saved(f, MetadataField.Label) + session.Saved(f, MetadataField.Title) + session.Saved(f, MetadataField.Caption)));
     }
 
+    [Fact]
+    public void Template_values_skip_empty_fields_and_fill_the_year()
+    {
+        var template = new MetadataTemplate { Name = "Me", Creator = " Jan Novák ", Rights = "© {year} Jan Novák", Website = "" };
+        var values = template.Values(2026);
+        Assert.Equal(2, values.Count);
+        Assert.Equal("Jan Novák", values[MetadataField.Creator]);
+        Assert.Equal("© 2026 Jan Novák", values[MetadataField.Rights]);
+        var copy = template.Copy();
+        copy.Name = "Other";
+        Assert.Equal("Me", template.Name);
+    }
+
+    [Fact]
+    public void Creator_and_rights_get_iptc_twins_contact_stays_xmp()
+    {
+        var change = new MetadataWritePlan.FileChange(P("a.jpg"), new Dictionary<MetadataField, string>
+        {
+            [MetadataField.Creator] = "Jan",
+            [MetadataField.Rights] = "© Jan",
+            [MetadataField.Email] = "jan@example.com",
+        }, HasIptc: true);
+        var plan = MetadataWritePlan.Create([change], fileExists: _ => false);
+        var tokens = Assert.Single(plan.Groups).Operations.SelectMany(o => o.Tokens).ToList();
+        Assert.Equal(["-XMP-dc:Creator=Jan", "-IPTC:By-line=Jan", "-XMP-dc:Rights=© Jan", "-IPTC:CopyrightNotice=© Jan", "-XMP-iptcCore:CreatorWorkEmail=jan@example.com"], tokens);
+    }
+
+    [Fact]
+    public async Task Exiftool_writes_template_fields_to_photo_and_raw_sidecar()
+    {
+        var exiftool = ExifToolIntegrationTests.FindExifTool();
+        Assert.SkipWhen(exiftool is null, "exiftool is not on PATH");
+        var ct = TestContext.Current.CancellationToken;
+        var runner = new ExifToolRunner(exiftool);
+        var service = new MetadataService(runner);
+        var photo = Copy("tiny.jpg", "Šablona", "P1.jpg");
+        var raw = Copy("tiny.orf", "Šablona", "P2.ORF");
+        string[] files = [photo, raw];
+        await runner.RunAsync(new ExifToolCommand("prep", [new ExifToolArgument(["-overwrite_original", "-IPTC:Keywords=x", "-codedcharacterset=utf8"], "")], [photo]), cancellationToken: ct);
+        var session = new MetadataEditSession();
+        session.SetReadings(await service.ReadAsync(files, cancellationToken: ct));
+        var template = new MetadataTemplate { Creator = "Jan Novák", Rights = "© {year} Jan Novák & spol.", Email = "jan@example.com", Website = "https://example.com", Phone = "+420 123 456 789" };
+        foreach (var (field, value) in template.Values(2026))
+        {
+            session.Set(files, field, value);
+        }
+
+        var results = await service.WriteAsync(session.BuildPlan(), new WriteOptions(OverwriteOriginal: true), cancellationToken: ct);
+        Assert.All(results, r => Assert.Equal(0, r.Result.ExitCode));
+        Assert.Empty(session.CompleteSave(await service.ReadAsync(files, cancellationToken: ct)));
+        foreach (var file in files)
+        {
+            Assert.Equal("Jan Novák", session.Saved(file, MetadataField.Creator));
+            Assert.Equal("© 2026 Jan Novák & spol.", session.Saved(file, MetadataField.Rights));
+            Assert.Equal("jan@example.com", session.Saved(file, MetadataField.Email));
+            Assert.Equal("https://example.com", session.Saved(file, MetadataField.Website));
+            Assert.Equal("+420 123 456 789", session.Saved(file, MetadataField.Phone));
+        }
+
+        var iptc = await runner.RunAsync(new ExifToolCommand("read", [new ExifToolArgument(["-s3", "-IPTC:By-line", "-IPTC:CopyrightNotice"], "")], [photo]), echoStdout: false, cancellationToken: ct);
+        Assert.Equal(["Jan Novák", "© 2026 Jan Novák & spol."], iptc.StandardOutput.Trim().Split('\n').Select(l => l.Trim()));
+    }
+
     private string Copy(string sample, params string[] parts)
     {
         var path = Path.Combine([_root, .. parts]);

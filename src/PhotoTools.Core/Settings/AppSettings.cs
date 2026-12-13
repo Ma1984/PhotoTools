@@ -70,6 +70,9 @@ public sealed class AppSettings
     /// <summary>The keyword library: hierarchical paths "Places|Europe|Norway" (ancestors implied).</summary>
     public List<string> Keywords { get; set; } = [];
 
+    /// <summary>Author / copyright / contact templates of the rating tool.</summary>
+    public List<Metadata.MetadataTemplate> MetadataTemplates { get; set; } = [];
+
     // ---- Updates -----------------------------------------------------------------------------------
 
     /// <summary>The info panel under the folder tree is open.</summary>
