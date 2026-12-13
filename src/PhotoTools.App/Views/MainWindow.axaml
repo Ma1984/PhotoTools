@@ -101,6 +101,19 @@
       </DockPanel>
     </Border>
 
+    <!-- A newer release on GitHub -->
+    <Border DockPanel.Dock="Top" IsVisible="{Binding Updates.IsUpdateAvailable}" BorderBrush="{DynamicResource SystemAccentColor}" BorderThickness="1"
+            CornerRadius="4" Padding="8" Margin="0,0,0,6">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+          <Button Content="{l:Tr UpdButtonDownload}" Command="{Binding Updates.DownloadCommand}" Classes="accent" />
+          <Button Content="{l:Tr UpdButtonLater}" Command="{Binding Updates.LaterCommand}" />
+          <Button Content="{l:Tr UpdButtonSkip}" Command="{Binding Updates.SkipCommand}" />
+        </StackPanel>
+        <TextBlock Text="{Binding Updates.BannerText}" VerticalAlignment="Center" TextWrapping="Wrap" FontWeight="SemiBold" />
+      </DockPanel>
+    </Border>
+
     <!-- Paste of copied location and metadata (Ctrl+Shift+V) -->
     <Border DockPanel.Dock="Top" IsVisible="{Binding Clipboard.IsPasting}" BorderBrush="{DynamicResource SystemAccentColor}" BorderThickness="1"
             CornerRadius="4" Padding="8" Margin="0,0,0,6">

@@ -53,6 +53,8 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Keywords = new KeywordsViewModel(_settings, SaveSettings, Log);
         Rating = new RatingViewModel(_settings, Log);
         Backups = new BackupsViewModel(_settings, Log, () => Browser.CurrentFolder);
+        Updates = new UpdatesViewModel(_settings, SaveSettings, Log);
+        Settings.Updates = Updates;
         Clipboard = new MetadataClipboard(Browser, Gps, Rating, Keywords, Log);
         Import = new ImportViewModel(_settings, SaveSettings, Log, zones, () => Browser.CurrentFolder, Browser.NavigateTo);
         Checks = new ChecksViewModel(_settings, Log, () => Browser.CurrentFolder);
@@ -101,6 +103,9 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public DuplicatesViewModel Duplicates { get; }
 
     public ImportViewModel Import { get; }
+
+    /// <summary>Update check against the GitHub releases.</summary>
+    public UpdatesViewModel Updates { get; }
 
     public ChecksViewModel Checks { get; }
 

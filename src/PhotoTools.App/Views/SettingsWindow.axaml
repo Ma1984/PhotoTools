@@ -75,6 +75,13 @@
         <TextBlock Text="{Binding ProviderError}" Foreground="OrangeRed" TextWrapping="Wrap" />
       </StackPanel>
 
+      <TextBlock Classes="header" Text="{l:Tr UpdHeader}" />
+      <CheckBox Content="{l:Tr UpdCheckAtStart}" IsChecked="{Binding CheckForUpdates}" ToolTip.Tip="{l:Tr UpdTipCheckAtStart}" />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="{l:Tr UpdButtonCheckNow}" Command="{Binding Updates.CheckNowCommand}" IsVisible="{Binding Updates, Converter={x:Static ObjectConverters.IsNotNull}}" />
+        <TextBlock Text="{Binding Updates.StatusText}" VerticalAlignment="Center" TextWrapping="Wrap" />
+      </StackPanel>
+
       <TextBlock Classes="header" Text="{l:Tr HeaderSettingsFile}" />
       <SelectableTextBlock Text="{Binding SettingsFile}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" />
     </StackPanel>

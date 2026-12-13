@@ -487,4 +487,17 @@
   <data name="ChkButtonRun" xml:space="preserve"><value>Zkontrolovat</value></data>
   <data name="ChkButtonSelectAll" xml:space="preserve"><value>Vybrat všechny nalezené</value></data>
   <data name="ChkFixHint" xml:space="preserve"><value>Kliknutím na řádek vyberete fotku ve filmovém pásu; opravte ji pak v nástroji Časové pásmo nebo Posun času.</value></data>
+  <data name="UpdBanner" xml:space="preserve"><value>Je k dispozici PhotoTools {0} (máte {1}).</value></data>
+  <data name="UpdSkipped" xml:space="preserve"><value>Aktualizace {0} přeskočena; při startu už nebude nabízena.</value></data>
+  <data name="UpdChecking" xml:space="preserve"><value>Hledám aktualizace…</value></data>
+  <data name="UpdAvailable" xml:space="preserve"><value>Je k dispozici verze {0}.</value></data>
+  <data name="UpdUpToDate" xml:space="preserve"><value>PhotoTools {0} je aktuální.</value></data>
+  <data name="UpdFailed" xml:space="preserve"><value>Kontrola aktualizací selhala: {0}</value></data>
+  <data name="UpdButtonDownload" xml:space="preserve"><value>Stáhnout…</value></data>
+  <data name="UpdButtonLater" xml:space="preserve"><value>Později</value></data>
+  <data name="UpdButtonSkip" xml:space="preserve"><value>Přeskočit tuto verzi</value></data>
+  <data name="UpdHeader" xml:space="preserve"><value>Aktualizace</value></data>
+  <data name="UpdCheckAtStart" xml:space="preserve"><value>Při startu zkontrolovat novou verzi (jednou denně)</value></data>
+  <data name="UpdTipCheckAtStart" xml:space="preserve"><value>Zeptá se GitHubu na nejnovější vydání PhotoTools. Nic se nestahuje ani neinstaluje bez vás.</value></data>
+  <data name="UpdButtonCheckNow" xml:space="preserve"><value>Zkontrolovat teď</value></data>
 </root>

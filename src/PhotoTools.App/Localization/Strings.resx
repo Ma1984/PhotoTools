@@ -487,4 +487,17 @@
   <data name="ChkButtonRun" xml:space="preserve"><value>Check</value></data>
   <data name="ChkButtonSelectAll" xml:space="preserve"><value>Select all listed</value></data>
   <data name="ChkFixHint" xml:space="preserve"><value>Click a row to select the photo in the filmstrip, then fix it in the Time zone or Time shift tool.</value></data>
+  <data name="UpdBanner" xml:space="preserve"><value>PhotoTools {0} is available (you have {1}).</value></data>
+  <data name="UpdSkipped" xml:space="preserve"><value>Update {0} skipped; it will not be offered again at start.</value></data>
+  <data name="UpdChecking" xml:space="preserve"><value>Checking for updates…</value></data>
+  <data name="UpdAvailable" xml:space="preserve"><value>Version {0} is available.</value></data>
+  <data name="UpdUpToDate" xml:space="preserve"><value>PhotoTools {0} is up to date.</value></data>
+  <data name="UpdFailed" xml:space="preserve"><value>Update check failed: {0}</value></data>
+  <data name="UpdButtonDownload" xml:space="preserve"><value>Download…</value></data>
+  <data name="UpdButtonLater" xml:space="preserve"><value>Later</value></data>
+  <data name="UpdButtonSkip" xml:space="preserve"><value>Skip this version</value></data>
+  <data name="UpdHeader" xml:space="preserve"><value>Updates</value></data>
+  <data name="UpdCheckAtStart" xml:space="preserve"><value>Check for a new version at start (once a day)</value></data>
+  <data name="UpdTipCheckAtStart" xml:space="preserve"><value>Asks GitHub for the latest PhotoTools release. Nothing is downloaded or installed without you.</value></data>
+  <data name="UpdButtonCheckNow" xml:space="preserve"><value>Check now</value></data>
 </root>

@@ -19,7 +19,11 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
             MapSetup.Configure();
-            desktop.MainWindow = new MainWindow { DataContext = new MainWindowViewModel() };
+            var viewModel = new MainWindowViewModel();
+            desktop.MainWindow = new MainWindow { DataContext = viewModel };
+
+            // In the background, at most once a day and only when enabled in the settings.
+            _ = viewModel.Updates.CheckAtStartAsync();
         }
 
         base.OnFrameworkInitializationCompleted();

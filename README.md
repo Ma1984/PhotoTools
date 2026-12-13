@@ -235,6 +235,15 @@ press **Find**:
 - Clicking a row selects the file in the filmstrip. Checked files go to the recycle bin / trash after a confirmation;
   a group can never lose all its files. OneDrive online-only files are skipped (reading them would download them).
 
+## Updates
+
+At start PhotoTools asks GitHub at most once a day whether a newer release than the running
+version exists (`api.github.com/repos/Ma1984/phototools/releases/latest`, drafts and
+pre-releases are ignored). If there is one, a slim banner offers **Download** (opens the
+release asset for your platform, or the release page), **Later** and **Skip this version**.
+Settings → Updates has the on/off switch and a **Check now** button. Nothing is downloaded or
+installed automatically, and the request carries only the `PhotoTools/x.y.z` user agent.
+
 ## Requirements
 
 - **ExifTool**:
