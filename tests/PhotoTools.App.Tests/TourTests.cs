@@ -73,25 +73,24 @@ public sealed class TourTests : IDisposable
     [Fact]
     public Task Every_step_has_texts_in_both_languages_and_every_tool_is_in_the_tour()
     {
-        foreach (var language in (System.Globalization.CultureInfo[])[UiLanguage.English, UiLanguage.Czech])
-        {
-            Loc.Instance.SetCulture(language);
-            foreach (var step in TourViewModel.Steps)
-            {
-                foreach (var key in (string[])[$"Tour{step.Key}Title", $"Tour{step.Key}Text"])
-                {
-                    Assert.False(Loc.Instance[key].StartsWith('#'), $"{key} ({language})");
-                }
-            }
-        }
-
-        Loc.Instance.SetCulture(UiLanguage.English);
-
-        Assert.Equal(TourViewModel.Steps.Count, TourViewModel.Steps.Select(s => s.Key).Distinct().Count());
-        var settings = new TempSettings(new AppSettings { ExifToolPath = "phototools-no-exiftool" });
+        // On the UI thread like every test that touches the (global) UI language.
         return Ui.RunAsync(() =>
         {
-            using var _ = settings;
+            foreach (var language in (System.Globalization.CultureInfo[])[UiLanguage.English, UiLanguage.Czech])
+            {
+                Loc.Instance.SetCulture(language);
+                foreach (var step in TourViewModel.Steps)
+                {
+                    foreach (var key in (string[])[$"Tour{step.Key}Title", $"Tour{step.Key}Text"])
+                    {
+                        Assert.False(Loc.Instance[key].StartsWith('#'), $"{key} ({language})");
+                    }
+                }
+            }
+
+            Loc.Instance.SetCulture(UiLanguage.English);
+            Assert.Equal(TourViewModel.Steps.Count, TourViewModel.Steps.Select(s => s.Key).Distinct().Count());
+            using var settings = new TempSettings(new AppSettings { ExifToolPath = "phototools-no-exiftool" });
             using var vm = new MainWindowViewModel(settings.Store, new AppearanceService());
             var toolIds = vm.Tools.Select(t => t.Tool.Id).ToHashSet();
             var touredTools = TourViewModel.Steps.Where(s => s.ToolId is not null).Select(s => s.ToolId!).ToHashSet();
