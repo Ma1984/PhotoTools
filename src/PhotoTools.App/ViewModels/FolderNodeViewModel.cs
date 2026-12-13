@@ -207,7 +207,17 @@ public sealed partial class FolderNodeViewModel : ObservableObject
             }
         }
 
-        return null;
+        // The folder is not listed (hidden, like AppData on Windows): add it so the tree can still show where we are.
+        var relative = System.IO.Path.GetRelativePath(Path, PathUtil.Normalize(path));
+        var next = System.IO.Path.Combine(Path, relative.Split(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar)[0]);
+        if (!Directory.Exists(next))
+        {
+            return null;
+        }
+
+        var added = new FolderNodeViewModel(next, this, _state);
+        Children.Add(added);
+        return added.ExpandTo(path);
     }
 
     /// <summary>Loads real children, replacing the placeholder.</summary>
