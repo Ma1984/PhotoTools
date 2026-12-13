@@ -40,11 +40,12 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Settings = new SettingsViewModel(_settings, SaveSettings, appearance) { SettingsFile = store.FilePath };
         Settings.Changed += OnSettingsChanged;
         thumbnails?.UseExifTool(() => _settings.ExifToolPath);
-        Browser = new BrowserViewModel(_settings, SaveSettings, Log, thumbnails);
+        var zones = new TreeState(_settings.FolderZones, []);
+        Browser = new BrowserViewModel(_settings, SaveSettings, Log, thumbnails, zones);
         Browser.ItemsChanged += (_, _) => SelectedTool?.Tool.OnItemsChanged(Browser.Items);
         Browser.SelectionChanged += (_, _) => SelectedTool?.Tool.OnSelectionChanged(Browser.Selection);
 
-        TimeZone = new TimeZoneToolViewModel(_settings, SaveSettings, Log);
+        TimeZone = new TimeZoneToolViewModel(_settings, SaveSettings, Log, zones, () => Browser.CurrentFolder);
         Gps = new GpsViewModel(_settings, Log);
         Tools =
         [
@@ -147,14 +148,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     /// <summary>Called by the view when a folder or file is dropped on the window outside the map.</summary>
     public void DropFolder(string path)
     {
-        if (ShowBrowser)
-        {
-            Browser.NavigateTo(path);
-        }
-        else
-        {
-            TimeZone.DropFolder(path);
-        }
+        Browser.NavigateTo(path);
     }
 
     /// <summary>True when some tool holds unsaved changes (the window asks before closing).</summary>

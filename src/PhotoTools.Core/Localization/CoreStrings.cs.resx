@@ -57,4 +57,12 @@
   <data name="GpsTargetNewSidecar" xml:space="preserve"><value>RAW soubory (nové XMP sidecary)</value></data>
   <data name="GpsSkipVideoFormat" xml:space="preserve"><value>Do tohoto formátu videa ExifTool metadata zapsat neumí (jen MP4/MOV/M4V/3GP).</value></data>
   <data name="GpsSkipUnsupported" xml:space="preserve"><value>Nepodporovaná fotka ani video.</value></data>
+  <data name="ArgExistingSidecar" xml:space="preserve"><value>Existující XMP sidecar raw souboru, upraví se na místě.</value></data>
+  <data name="ArgNewSidecar" xml:space="preserve"><value>Vytvořit XMP sidecar vedle raw souboru (IMG_0001.ORF → IMG_0001.xmp); existující soubor se nikdy nepřepíše.</value></data>
+  <data name="ArgRawSource" xml:space="preserve"><value>Raw soubor: jen se čte, jeho metadata se zkopírují do nového sidecaru.</value></data>
+  <data name="ArgExecute" xml:space="preserve"><value>Konec příkazu pro tento soubor; další běží ve stejném procesu ExifToolu.</value></data>
+  <data name="ArgXmpDateTimeOriginal" xml:space="preserve"><value>Čas pořízení v XMP s posunem časového pásma (čte ho Lightroom Classic).</value></data>
+  <data name="ArgXmpDateCreated" xml:space="preserve"><value>Datum vytvoření v XMP/IPTC se stejným časem a posunem.</value></data>
+  <data name="CommandSidecarTitle" xml:space="preserve"><value>Zapsat časové pásmo do XMP sidecarů (souborů: {0})</value></data>
+  <data name="ArgCopyRawMetadata" xml:space="preserve"><value>Nejdřív zkopírovat metadata raw souboru do sidecaru (jako Lightroom), takže data níže přepíšou zkopírovaná.</value></data>
 </root>

@@ -58,4 +58,61 @@ public static class ExifToolArgs
 
         return new ExifToolCommand(Text.Format(CoreStrings.CommandWriteTitle, offset), arguments, files);
     }
+
+    /// <summary>
+    /// Time zone for raw files, written to their XMP sidecars (Lightroom Classic convention): XMP dates carry the offset
+    /// ("2024:07:15 12:00:00+02:00"). One ExifTool call with one -execute block per file, because every file has its own
+    /// capture time. A missing sidecar is created from the raw file with -o (never overwriting); the raw file is only read.
+    /// </summary>
+    /// <param name="files">Raw file and the XMP date with offset for it.</param>
+    /// <param name="options">-P and backups apply to existing sidecars.</param>
+    /// <param name="fileExists">Sidecar existence check; default <see cref="File.Exists(string)"/>.</param>
+    public static ExifToolCommand BuildSidecarDates(IReadOnlyList<(string RawPath, string XmpDate)> files, WriteOptions options, Func<string, bool>? fileExists = null)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(options);
+        fileExists ??= File.Exists;
+        var arguments = new List<ExifToolArgument>();
+        for (var i = 0; i < files.Count; i++)
+        {
+            var (raw, date) = files[i];
+            var sidecar = Media.MediaTypes.SidecarPath(raw);
+            arguments.Add(CharsetFilenameUtf8);
+            if (fileExists(sidecar))
+            {
+                if (options.PreserveModificationTime)
+                {
+                    arguments.Add(new ExifToolArgument("-P", CoreStrings.ArgPreserveTime));
+                }
+
+                if (options.OverwriteOriginal)
+                {
+                    arguments.Add(new ExifToolArgument("-overwrite_original", CoreStrings.ArgOverwriteOriginal));
+                }
+
+                AddDates(date);
+                arguments.Add(new ExifToolArgument(sidecar, CoreStrings.ArgExistingSidecar));
+            }
+            else
+            {
+                arguments.Add(new ExifToolArgument(["-o", sidecar], CoreStrings.ArgNewSidecar));
+                arguments.Add(new ExifToolArgument(["-tagsFromFile", "@", "-all"], CoreStrings.ArgCopyRawMetadata));
+                AddDates(date);
+                arguments.Add(new ExifToolArgument(raw, CoreStrings.ArgRawSource));
+            }
+
+            if (i < files.Count - 1)
+            {
+                arguments.Add(new ExifToolArgument("-execute", CoreStrings.ArgExecute));
+            }
+        }
+
+        return new ExifToolCommand(Text.Format(CoreStrings.CommandSidecarTitle, files.Count), arguments, []);
+
+        void AddDates(string date)
+        {
+            arguments.Add(new ExifToolArgument($"-XMP-exif:DateTimeOriginal={date}", CoreStrings.ArgXmpDateTimeOriginal));
+            arguments.Add(new ExifToolArgument($"-XMP-photoshop:DateCreated={date}", CoreStrings.ArgXmpDateCreated));
+        }
+    }
 }

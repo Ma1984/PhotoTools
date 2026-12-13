@@ -36,10 +36,13 @@ public sealed class OffsetPlan
         ArgumentNullException.ThrowIfNull(files);
         Files = files;
         Groups = [.. files
-            .Where(f => f.Status == PlanStatus.WillWrite && f.NewOffsetText is not null)
+            .Where(f => f.Status == PlanStatus.WillWrite && f.NewOffsetText is not null && !f.UsesSidecar)
             .GroupBy(f => f.NewOffsetText!, StringComparer.Ordinal)
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => new OffsetGroup(g.Key, [.. g.OrderBy(f => f.RelativePath, StringComparer.Ordinal)]))];
+        SidecarFiles = [.. files
+            .Where(f => f.Status == PlanStatus.WillWrite && f.XmpDateText is not null && f.UsesSidecar)
+            .OrderBy(f => f.RelativePath, StringComparer.Ordinal)];
         Summary = new PlanSummary(
             files.Count,
             Count(PlanStatus.WillWrite),
@@ -58,7 +61,22 @@ public sealed class OffsetPlan
 
     public IReadOnlyList<PlannedFile> Files { get; }
 
+    /// <summary>In-file writes (JPEG, DNG, TIFF, HEIC…), one ExifTool call per offset.</summary>
     public IReadOnlyList<OffsetGroup> Groups { get; }
+
+    /// <summary>Raw files whose sidecar gets XMP dates with offset; all of them in one ExifTool call.</summary>
+    public IReadOnlyList<PlannedFile> SidecarFiles { get; }
+
+    /// <summary>ExifTool calls the write needs.</summary>
+    public int CommandCount => Groups.Count + (SidecarFiles.Count > 0 ? 1 : 0);
+
+    /// <summary>The sidecar command, or null when no raw file is written.</summary>
+    public ExifToolCommand? BuildSidecarCommand(WriteOptions options, Func<string, bool>? fileExists = null)
+    {
+        return SidecarFiles.Count == 0
+            ? null
+            : ExifToolArgs.BuildSidecarDates([.. SidecarFiles.Select(f => (f.FullPath, f.XmpDateText!))], options, fileExists);
+    }
 
     public PlanSummary Summary { get; }
 

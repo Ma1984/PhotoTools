@@ -47,7 +47,6 @@ public sealed class SettingsStore
             var settings = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), JsonOptions) ?? new AppSettings();
             // Re-create the dictionary with the platform path comparer (deserialization uses the default comparer).
             settings.FolderZones = new Dictionary<string, string>(settings.FolderZones ?? [], PathUtil.Comparer);
-            settings.CheckedFolders ??= [];
             settings.FavoriteFolders ??= [];
             return settings;
         }

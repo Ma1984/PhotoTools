@@ -45,8 +45,8 @@
   <data name="PreviewMoreFiles" xml:space="preserve"><value>… a dalších {0}</value></data>
   <data name="ScanNoteNoFiles" xml:space="preserve"><value>soubory ze zaškrtnutých složek (spusťte skenování)</value></data>
   <data name="ScanNoteFiles" xml:space="preserve"><value>souborů: {0}, volání: {1}, nejvýše {2} souborů na volání</value></data>
-  <data name="HeaderSelectedFolder" xml:space="preserve"><value>Vybraná složka</value></data>
-  <data name="SelectedFolderHint" xml:space="preserve"><value>Klikněte na název složky a nastavte jí časové pásmo.</value></data>
+  <data name="HeaderSelectedFolder" xml:space="preserve"><value>Složka a její časové pásmo</value></data>
+  <data name="SelectedFolderHint" xml:space="preserve"><value>Vyberte vlevo složku a nastavte jí časové pásmo.</value></data>
   <data name="EffectiveZone" xml:space="preserve"><value>Platné pásmo: {0} ({1})</value></data>
   <data name="ZoneSourceDefault" xml:space="preserve"><value>výchozí pásmo</value></data>
   <data name="ZoneSourceThisFolder" xml:space="preserve"><value>nastaveno na této složce</value></data>
@@ -74,7 +74,7 @@
   <data name="ThemeDark" xml:space="preserve"><value>Tmavý</value></data>
   <data name="ThemeLightroom" xml:space="preserve"><value>Lightroom (tlumeně šedý)</value></data>
   <data name="HeaderActions" xml:space="preserve"><value>Akce</value></data>
-  <data name="ButtonScan" xml:space="preserve"><value>Skenovat zaškrtnuté složky</value></data>
+  <data name="ButtonScan" xml:space="preserve"><value>Skenovat</value></data>
   <data name="ApplyButton" xml:space="preserve"><value>Zapsat do souborů: {0} (příkazů: {1})</value></data>
   <data name="ConfirmWrite" xml:space="preserve"><value>Zapsat OffsetTimeOriginal/OffsetTime/OffsetTimeDigitized do souborů: {0}, počet volání exiftool: {1}?</value></data>
   <data name="ConfirmBackupsKept" xml:space="preserve"><value>Zálohy (*_original) zůstanou zachovány.</value></data>
@@ -210,4 +210,15 @@
   <data name="ToolGps" xml:space="preserve"><value>GPS</value></data>
   <data name="ToolTimeZone" xml:space="preserve"><value>Časové pásmo</value></data>
   <data name="StatusExifTool" xml:space="preserve"><value>ExifTool: {0}</value></data>
+  <data name="TzScopeNoFolder" xml:space="preserve"><value>Vyberte vlevo složku.</value></data>
+  <data name="TzScopeTree" xml:space="preserve"><value>Skenovat: tuto složku i všechny podsložky (fotky).</value></data>
+  <data name="TzScopeSelection" xml:space="preserve"><value>Skenovat: vybrané položky ({0}).</value></data>
+  <data name="TzScopeFolder" xml:space="preserve"><value>Skenovat: všechny fotky ve složce ({0}); pro méně položky vyberte.</value></data>
+  <data name="TzCheckSubfolders" xml:space="preserve"><value>Včetně podsložek</value></data>
+  <data name="TzTipSubfolders" xml:space="preserve"><value>Skenovat všechny fotky pod touto složkou, nejen filmový pás. Podsložky dědí pásmo této složky, pokud nemají vlastní.</value></data>
+  <data name="TzConfirmSidecars" xml:space="preserve"><value>Raw soubory ({0}) dostanou časové pásmo do XMP sidecaru; samotné raw soubory se nemění.</value></data>
+  <data name="TzLogNothingToScan" xml:space="preserve"><value>Není co skenovat: ve složce ani ve výběru nejsou fotky.</value></data>
+  <data name="TzItemWillWrite" xml:space="preserve"><value>→ {0}</value></data>
+  <data name="TzItemHasOffset" xml:space="preserve"><value>má {0}</value></data>
+  <data name="TzItemSkipped" xml:space="preserve"><value>přeskočeno</value></data>
 </root>

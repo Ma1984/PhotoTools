@@ -57,4 +57,12 @@
   <data name="GpsTargetNewSidecar" xml:space="preserve"><value>raw files (new XMP sidecars)</value></data>
   <data name="GpsSkipVideoFormat" xml:space="preserve"><value>ExifTool cannot write metadata to this video format (only MP4/MOV/M4V/3GP).</value></data>
   <data name="GpsSkipUnsupported" xml:space="preserve"><value>Not a supported photo or video.</value></data>
+  <data name="ArgExistingSidecar" xml:space="preserve"><value>The existing XMP sidecar of the raw file, edited in place.</value></data>
+  <data name="ArgNewSidecar" xml:space="preserve"><value>Create the XMP sidecar next to the raw file (IMG_0001.ORF → IMG_0001.xmp); fails instead of overwriting an existing file.</value></data>
+  <data name="ArgRawSource" xml:space="preserve"><value>The raw file: only read, its metadata is copied into the new sidecar.</value></data>
+  <data name="ArgExecute" xml:space="preserve"><value>End of this file's command; the next one runs in the same ExifTool process.</value></data>
+  <data name="ArgXmpDateTimeOriginal" xml:space="preserve"><value>XMP capture time with the time zone offset (Lightroom Classic reads it).</value></data>
+  <data name="ArgXmpDateCreated" xml:space="preserve"><value>XMP/IPTC date created with the same time and offset.</value></data>
+  <data name="CommandSidecarTitle" xml:space="preserve"><value>Write the time zone to {0} XMP sidecar(s)</value></data>
+  <data name="ArgCopyRawMetadata" xml:space="preserve"><value>Copy the raw file's metadata into the sidecar first (as Lightroom does), so the dates below override the copied ones.</value></data>
 </root>

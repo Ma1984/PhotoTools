@@ -102,6 +102,47 @@ public sealed class ExifToolService
             progress?.Report(done);
         }
 
+        if (plan.BuildSidecarCommand(options) is { } sidecars)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            onLine?.Invoke(OutputKind.StandardOutput, $"== {sidecars.Title}");
+            var result = await _runner.RunAsync(sidecars, onLine, echoStdout: true, cancellationToken).ConfigureAwait(false);
+            results.Add(new WriteGroupResult("XMP", plan.SidecarFiles.Count, result.ExitCode, result.StandardOutput, result.StandardError));
+            done += plan.SidecarFiles.Count;
+            progress?.Report(done);
+        }
+
         return results;
+    }
+
+    /// <summary>
+    /// Scans like <see cref="ScanAsync"/>, and for every raw file with an XMP sidecar also reads the sidecar and merges it
+    /// into the raw file's record (<see cref="ScanRecord.MergeSidecar"/>), so a zone set in the sidecar is seen.
+    /// </summary>
+    public async Task<ScanResult> ScanWithSidecarsAsync(
+        IReadOnlyList<string> files,
+        Action<OutputKind, string>? onLine = null,
+        IProgress<int>? progress = null,
+        Func<string, bool>? fileExists = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        fileExists ??= File.Exists;
+        var sidecars = new Dictionary<string, string>(PathUtil.Comparer);
+        foreach (var file in files)
+        {
+            if (Media.MediaTypes.Classify(file) == Media.MediaKind.Raw && Media.MediaTypes.SidecarPath(file) is var sidecar && fileExists(sidecar))
+            {
+                sidecars[sidecar] = file;
+            }
+        }
+
+        var scan = await ScanAsync([.. files, .. sidecars.Keys], onLine, progress, cancellationToken).ConfigureAwait(false);
+        var sidecarRecords = scan.Records.Where(r => sidecars.ContainsKey(r.FullPath)).ToDictionary(r => sidecars[r.FullPath], r => r.Record, PathUtil.Comparer);
+        var records = scan.Records
+            .Where(r => !sidecars.ContainsKey(r.FullPath))
+            .Select(r => sidecarRecords.TryGetValue(r.FullPath, out var x) ? (r.FullPath, ScanRecord.MergeSidecar(r.Record, x)) : r)
+            .ToList();
+        return new ScanResult(records, [.. scan.Missing.Where(m => !sidecars.ContainsKey(m.FullPath))]);
     }
 }
