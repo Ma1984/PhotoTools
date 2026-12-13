@@ -65,7 +65,7 @@ public sealed class ClipboardTests : IDisposable
             _folder.CopySample("tiny.orf", "c.ORF");
             await new ExifToolRunner(exiftool).RunAsync(new ExifToolCommand("prep", [new([
                 "-overwrite_original", "-GPSLatitude=50.087465", "-GPSLatitudeRef=N", "-GPSLongitude=14.421253", "-GPSLongitudeRef=E",
-                "-XMP-xmp:Rating=4", "-XMP-xmp:Label=Blue", "-XMP-lr:HierarchicalSubject=Places|Prague", "-XMP-dc:Subject=Places", "-XMP-dc:Subject=Prague"], "")], [source]), cancellationToken: ct);
+                "-XMP-xmp:Rating=4", "-XMP-xmp:Label=Blue", "-XMP-dc:Title=Old town", "-XMP-lr:HierarchicalSubject=Places|Prague", "-XMP-dc:Subject=Places", "-XMP-dc:Subject=Prague"], "")], [source]), cancellationToken: ct);
             using var settings = new TempSettings(new AppSettings { BrowserFolder = _folder.Root, ExifToolPath = exiftool!, SelectedToolId = "duplicates" });
             using var vm = new MainWindowViewModel(settings.Store, new AppearanceService());
             var window = new MainWindow { DataContext = vm, Width = 1300, Height = 850 };
@@ -82,7 +82,7 @@ public sealed class ClipboardTests : IDisposable
                 Assert.Equal("4", clip.Rating);
                 Assert.Equal("Blue", clip.Label);
                 Assert.Equal(["Places|Prague"], clip.Keywords);
-                Assert.Equal("a.jpg · 📍 50.087465, 14.421253 · ★★★★ · Blue · 1 keyword(s)", vm.Clipboard.ClipText);
+                Assert.Equal("a.jpg · 📍 50.087465, 14.421253 · ★★★★ · Blue · 1 keyword(s) · „Old town“", vm.Clipboard.ClipText);
 
                 vm.Browser.SetSelection([.. vm.Browser.Items.Where(i => i.Name != "a.jpg")]);
                 window.KeyPressQwerty(PhysicalKey.V, RawInputModifiers.Control | RawInputModifiers.Shift);
@@ -92,17 +92,20 @@ public sealed class ClipboardTests : IDisposable
                 Assert.Equal("Paste into 2 item(s) from a.jpg:", vm.Clipboard.PasteTargetText);
                 Screenshots.Save(window, "paste-metadata.png");
 
+                Assert.False(vm.Clipboard.PasteText);
+                vm.Clipboard.PasteText = true;
                 vm.Clipboard.PasteLabel = false;
                 await vm.Clipboard.ConfirmPasteCommand.ExecuteAsync(null);
 
                 Assert.False(vm.Clipboard.IsPasting);
-                Assert.Equal("Pasted into 2 item(s). Unsaved in: GPS, Rating, Keywords. Save there with Ctrl+S.", vm.Clipboard.StatusText);
+                Assert.Equal("Pasted into 2 item(s). Unsaved in: GPS, Rating & caption, Keywords. Save there with Ctrl+S.", vm.Clipboard.StatusText);
                 Assert.Equal(2, vm.Gps.PendingCount);
                 Assert.Equal(2, vm.Rating.PendingCount);
                 Assert.Equal(2, vm.Keywords.PendingCount);
                 var raw = vm.Browser.Items.Single(i => i.Name == "c.ORF").FullPath;
                 Assert.Equal("4", vm.Rating.Effective(raw, MetadataField.Rating));
                 Assert.Equal(string.Empty, vm.Rating.Effective(raw, MetadataField.Label));
+                Assert.Equal("Old town", vm.Rating.Effective(raw, MetadataField.Title));
                 Assert.Contains("Places|Prague", vm.Keywords.Effective(raw));
                 Assert.Equal(new GeoPoint(50.087465, 14.421253), vm.Gps.EffectivePosition(raw));
                 Assert.True(vm.Tools.Single(t => t.Tool == vm.Rating).HasUnsavedChanges);

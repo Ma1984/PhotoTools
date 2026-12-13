@@ -107,6 +107,33 @@ public sealed class MetadataTests : IDisposable
     }
 
     [Fact]
+    public void Title_and_caption_are_escaped_and_mirrored_to_iptc_only_when_the_photo_has_it()
+    {
+        Assert.Equal("Line 1\nTom & Jerry", MetadataValues.Normalize(MetadataField.Caption, "  Line 1  \r\nTom & Jerry\t "));
+        Assert.Equal("a&amp;b &lt;c&gt;&#xa;d", MetadataValues.EscapeForArgFile("a&b <c>\nd"));
+        var session = new MetadataEditSession();
+        session.SetReadings([
+            new MetadataReading(P("a.jpg"), new Dictionary<MetadataField, string>(), HasIptc: true),
+            new MetadataReading(P("b.jpg"), new Dictionary<MetadataField, string>()),
+            new MetadataReading(P("c.orf"), new Dictionary<MetadataField, string>(), HasIptc: true),
+        ]);
+
+        session.Set([P("a.jpg"), P("b.jpg"), P("c.orf")], MetadataField.Title, "Žďár");
+        session.Set([P("a.jpg"), P("b.jpg"), P("c.orf")], MetadataField.Caption, "Line 1\nA & B");
+        var plan = session.BuildPlan(fileExists: _ => true);
+
+        var iptc = plan.Groups.Single(g => g.Files.Contains(P("a.jpg")));
+        Assert.Equal(
+            ["-XMP-dc:Title=Žďár", "-IPTC:ObjectName=Žďár", "-XMP-dc:Description=Line 1&#xa;A &amp; B", "-IPTC:Caption-Abstract=Line 1&#xa;A &amp; B"],
+            iptc.Operations.SelectMany(o => o.Tokens));
+        var lines = iptc.BuildCommand(new WriteOptions()).ToArgFileLines();
+        Assert.Contains("-E", lines);
+        Assert.Contains("-codedcharacterset=utf8", lines);
+        Assert.DoesNotContain(plan.Groups.Single(g => g.Files.Contains(P("b.jpg"))).Operations.SelectMany(o => o.Tokens), t => t.StartsWith("-IPTC", StringComparison.Ordinal));
+        Assert.Equal(MetadataTarget.ExistingSidecar, plan.Groups.Single(g => g.Files.Contains(P("c.xmp"))).Target);
+    }
+
+    [Fact]
     public async Task Exiftool_writes_rating_and_label_to_photos_sidecars_and_videos()
     {
         var exiftool = ExifToolIntegrationTests.FindExifTool();
@@ -140,14 +167,31 @@ public sealed class MetadataTests : IDisposable
         var exif = await runner.RunAsync(new ExifToolCommand("read", [new ExifToolArgument(["-s3", "-EXIF:Rating"], "")], [photo]), echoStdout: false, cancellationToken: ct);
         Assert.Equal("4", exif.StandardOutput.Trim());
 
+        // Title and a caption with two lines, Czech letters and HTML characters; IPTC follows on a photo that has IPTC.
+        await runner.RunAsync(new ExifToolCommand("prep", [new ExifToolArgument(["-overwrite_original", "-IPTC:Keywords=x", "-codedcharacterset=utf8"], "")], [photo]), cancellationToken: ct);
+        session = new MetadataEditSession();
+        session.SetReadings(await service.ReadAsync(files, cancellationToken: ct));
+        Assert.True(session.Reading(photo)!.HasIptc);
+        session.Set(files, MetadataField.Title, "Výlet <Žďár>");
+        session.Set(files, MetadataField.Caption, "Řádek 1\nTom & Jerry");
+        results = await service.WriteAsync(session.BuildPlan(), new WriteOptions(OverwriteOriginal: true), cancellationToken: ct);
+        Assert.All(results, r => Assert.Equal(0, r.Result.ExitCode));
+        Assert.Empty(session.CompleteSave(await service.ReadAsync(files, cancellationToken: ct)));
+        Assert.All(files, f => Assert.Equal("Řádek 1\nTom & Jerry", session.Saved(f, MetadataField.Caption)));
+        Assert.All(files, f => Assert.Equal("Výlet <Žďár>", session.Saved(f, MetadataField.Title)));
+        var iptc = await runner.RunAsync(new ExifToolCommand("read", [new ExifToolArgument(["-s3", "-IPTC:ObjectName"], "")], [photo]), echoStdout: false, cancellationToken: ct);
+        Assert.Equal("Výlet <Žďár>", iptc.StandardOutput.Trim());
+
         // Clearing removes the tags again (the sidecar now exists and is edited in place).
+        session.Set(files, MetadataField.Title, null);
+        session.Set(files, MetadataField.Caption, null);
         session.Set(files, MetadataField.Rating, null);
         session.Set(files, MetadataField.Label, null);
         results = await service.WriteAsync(session.BuildPlan(), new WriteOptions(OverwriteOriginal: true), cancellationToken: ct);
         Assert.All(results, r => Assert.Equal(0, r.Result.ExitCode));
         Assert.Contains(results, r => r.Group.Target == MetadataTarget.ExistingSidecar);
         Assert.Empty(session.CompleteSave(await service.ReadAsync(files, cancellationToken: ct)));
-        Assert.All(files, f => Assert.Equal(string.Empty, session.Saved(f, MetadataField.Rating) + session.Saved(f, MetadataField.Label)));
+        Assert.All(files, f => Assert.Equal(string.Empty, session.Saved(f, MetadataField.Rating) + session.Saved(f, MetadataField.Label) + session.Saved(f, MetadataField.Title) + session.Saved(f, MetadataField.Caption)));
     }
 
     private string Copy(string sample, params string[] parts)

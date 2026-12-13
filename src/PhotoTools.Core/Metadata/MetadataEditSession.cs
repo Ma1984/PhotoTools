@@ -115,7 +115,8 @@ public sealed class MetadataEditSession
         var changes = _pending.Keys.Order(PathUtil.Comparer).Select(path => new MetadataWritePlan.FileChange(
             path,
             _pending[path],
-            _current.GetValueOrDefault(path)?.HasExifRating ?? false));
+            _current.GetValueOrDefault(path)?.HasExifRating ?? false,
+            _current.GetValueOrDefault(path)?.HasIptc ?? false));
         return MetadataWritePlan.Create(changes, videoExtensions, fileExists);
     }
 

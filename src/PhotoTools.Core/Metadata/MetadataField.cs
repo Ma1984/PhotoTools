@@ -10,6 +10,12 @@ public enum MetadataField
 
     /// <summary>Color label (XMP-xmp:Label), Lightroom's names: Red, Yellow, Green, Blue, Purple.</summary>
     Label,
+
+    /// <summary>Title (XMP-dc:Title; IPTC:ObjectName when the photo has IPTC).</summary>
+    Title,
+
+    /// <summary>Caption, may have several lines (XMP-dc:Description; IPTC:Caption-Abstract when the photo has IPTC).</summary>
+    Caption,
 }
 
 /// <summary>A Lightroom color label.</summary>
@@ -32,7 +38,20 @@ public static class MetadataValues
         return field switch
         {
             MetadataField.Rating => "XMP-xmp:Rating",
-            _ => "XMP-xmp:Label",
+            MetadataField.Label => "XMP-xmp:Label",
+            MetadataField.Title => "XMP-dc:Title",
+            _ => "XMP-dc:Description",
+        };
+    }
+
+    /// <summary>The IPTC twin of a field, written only when the photo already has IPTC data.</summary>
+    public static string? IptcTag(MetadataField field)
+    {
+        return field switch
+        {
+            MetadataField.Title => "IPTC:ObjectName",
+            MetadataField.Caption => "IPTC:Caption-Abstract",
+            _ => null,
         };
     }
 
@@ -40,15 +59,33 @@ public static class MetadataValues
     public static string Normalize(MetadataField field, string? value)
     {
         var text = (value ?? string.Empty).Trim();
+        if (field == MetadataField.Caption)
+        {
+            // Line breaks are kept (as \n); other control characters go.
+            text = string.Join('\n', text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Select(l => l.TrimEnd()));
+        }
+
         if (field != MetadataField.Rating)
         {
-            return text;
+            return new string([.. text.Where(c => c == '\n' || !char.IsControl(c))]);
         }
 
         return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
             && Math.Round(number) is var rounded && rounded is >= -1 and <= 5 && rounded != 0
             ? ((int)rounded).ToString(CultureInfo.InvariantCulture)
             : string.Empty;
+    }
+
+    /// <summary>
+    /// Escapes a value for ExifTool's -E option (HTML entities), so a caption can carry line breaks through an argfile.
+    /// </summary>
+    public static string EscapeForArgFile(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.Replace("&", "&amp;", StringComparison.Ordinal)
+            .Replace("<", "&lt;", StringComparison.Ordinal)
+            .Replace(">", "&gt;", StringComparison.Ordinal)
+            .Replace("\n", "&#xa;", StringComparison.Ordinal);
     }
 
     /// <summary>Stars for a rating value: "★★★", "✕" for rejected, empty for none.</summary>

@@ -13,7 +13,9 @@ namespace PhotoTools.App.ViewModels;
 /// <param name="Rating">Rating ("" = none).</param>
 /// <param name="Label">Color label ("" = none).</param>
 /// <param name="Keywords">Keyword paths.</param>
-public sealed record MetadataClip(string Source, GeoPoint? Position, string Rating, string Label, IReadOnlySet<string> Keywords);
+/// <param name="Title">Title ("" = none).</param>
+/// <param name="Caption">Caption ("" = none).</param>
+public sealed record MetadataClip(string Source, GeoPoint? Position, string Rating, string Label, IReadOnlySet<string> Keywords, string Title = "", string Caption = "");
 
 /// <summary>
 /// Copy and paste of location and metadata between items (Ctrl+Shift+C on one item, Ctrl+Shift+V on the selection).
@@ -62,6 +64,9 @@ public sealed partial class MetadataClipboard : ObservableObject
     public partial bool PasteKeywords { get; set; }
 
     [ObservableProperty]
+    public partial bool PasteText { get; set; }
+
+    [ObservableProperty]
     public partial string PasteTargetText { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -94,7 +99,9 @@ public sealed partial class MetadataClipboard : ObservableObject
                 paths.Select(_gps.EffectivePosition).FirstOrDefault(p => p is not null),
                 paths.Select(p => _rating.Effective(p, MetadataField.Rating)).FirstOrDefault(v => v.Length > 0) ?? string.Empty,
                 paths.Select(p => _rating.Effective(p, MetadataField.Label)).FirstOrDefault(v => v.Length > 0) ?? string.Empty,
-                paths.SelectMany(_keywords.Effective).ToHashSet(StringComparer.Ordinal));
+                paths.SelectMany(_keywords.Effective).ToHashSet(StringComparer.Ordinal),
+                paths.Select(p => _rating.Effective(p, MetadataField.Title)).FirstOrDefault(v => v.Length > 0) ?? string.Empty,
+                paths.Select(p => _rating.Effective(p, MetadataField.Caption)).FirstOrDefault(v => v.Length > 0) ?? string.Empty);
             Report(Loc.Format("ClipCopied", ClipText));
         }
         catch (ExifToolNotFoundException ex) { Report(Loc.Format("LogExifToolNotFound", ex.Message)); }
@@ -125,6 +132,7 @@ public sealed partial class MetadataClipboard : ObservableObject
         PasteRating = clip.Rating.Length > 0;
         PasteLabel = clip.Label.Length > 0;
         PasteKeywords = clip.Keywords.Count > 0;
+        PasteText = false;
         PasteTargetText = Loc.Format("ClipPasteTarget", _browser.Selection.Count, clip.Source);
         IsPasting = true;
     }
@@ -159,11 +167,12 @@ public sealed partial class MetadataClipboard : ObservableObject
                 }
             }
 
-            if (PasteRating || PasteLabel)
+            if (PasteRating || PasteLabel || PasteText)
             {
                 await _rating.EnsureReadAsync(targets);
                 var changed = (PasteRating ? _rating.SetValue(targets, MetadataField.Rating, clip.Rating) : 0)
-                    + (PasteLabel ? _rating.SetValue(targets, MetadataField.Label, clip.Label) : 0);
+                    + (PasteLabel ? _rating.SetValue(targets, MetadataField.Label, clip.Label) : 0)
+                    + (PasteText ? _rating.SetValue(targets, MetadataField.Title, clip.Title) + _rating.SetValue(targets, MetadataField.Caption, clip.Caption) : 0);
                 if (changed > 0)
                 {
                     tools.Add(Loc.Instance["ToolRating"]);
@@ -212,6 +221,11 @@ public sealed partial class MetadataClipboard : ObservableObject
         if (clip.Keywords.Count > 0)
         {
             parts.Add(Loc.Format("ClipKeywordCount", clip.Keywords.Count));
+        }
+
+        if (clip.Title.Length > 0)
+        {
+            parts.Add($"„{clip.Title}“");
         }
 
         return string.Join(" · ", parts);

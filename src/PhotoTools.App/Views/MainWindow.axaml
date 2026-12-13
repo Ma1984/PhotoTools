@@ -112,6 +112,7 @@
           <CheckBox Content="{l:Tr ClipRating}" IsChecked="{Binding Clipboard.PasteRating}" />
           <CheckBox Content="{l:Tr ClipLabel}" IsChecked="{Binding Clipboard.PasteLabel}" />
           <CheckBox Content="{l:Tr ClipKeywords}" IsChecked="{Binding Clipboard.PasteKeywords}" />
+          <CheckBox Content="{l:Tr ClipText}" IsChecked="{Binding Clipboard.PasteText}" ToolTip.Tip="{l:Tr ClipTipText}" />
         </WrapPanel>
         <TextBlock Text="{l:Tr ClipPasteHint}" TextWrapping="Wrap" Opacity="0.7" />
         <StackPanel Orientation="Horizontal" Spacing="6">

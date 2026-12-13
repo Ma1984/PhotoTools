@@ -61,7 +61,7 @@ the offset appended (`2026:07:15 12:00:00+05:30`), which is how Lightroom stores
 
 ## Window layout (shell)
 
-PhotoTools is one window with several tools, switched at the top (**Import**, **GPS**, **Time zone**, **Time shift**, **Keywords**, **Rating**, **Address**, **Duplicates**, **Backups**).
+PhotoTools is one window with several tools, switched at the top (**Import**, **GPS**, **Time zone**, **Time shift**, **Keywords**, **Rating & caption**, **Address**, **Duplicates**, **Backups**).
 
 - **Folder tree** (left): favorites (★) on top, then Pictures, Videos, OneDrive, Desktop, the home folder and the
   drives, like the file manager. **★** pins the current folder to the favorites (click again to unpin), **⟳** (F5)
@@ -85,10 +85,11 @@ Each tool works on the folder open in the tree and on the filmstrip selection.
 
 ### Copy and paste location and metadata
 
-**Ctrl+Shift+C** copies the GPS position, rating, color label and keywords of the one selected item; **Ctrl+Shift+V**
+**Ctrl+Shift+C** copies the GPS position, rating, color label, keywords, title and caption of the one selected item; **Ctrl+Shift+V**
 pastes them into the selection after asking which of them to use. Pasting writes nothing: the values become unsaved
-changes of the **GPS**, **Rating** and **Keywords** tools (their tabs show a dot), saved there with Ctrl+S and the
-usual confirmation. Keywords are added to the ones the files already have.
+changes of the **GPS**, **Rating & caption** and **Keywords** tools (their tabs show a dot), saved there with Ctrl+S and the
+usual confirmation. Keywords are added to the ones the files already have; title and caption are pasted only when
+checked.
 
 ## Import tool
 
@@ -170,9 +171,10 @@ already have IPTC keywords get the same changes in `IPTC:Keywords` (UTF-8). Raw 
 the XMP sidecar (created with `-o %d%f.xmp -tagsFromFile @ -all` when missing). MP4/MOV/M4V get XMP in the file;
 MTS/M2TS/AVI cannot be written.
 
-## Rating tool
+## Rating & caption tool
 
-The **Rating** tool sets the star rating (1–5) and the color label of the filmstrip selection, as in Lightroom Classic.
+The **Rating & caption** tool sets the star rating (1–5), the color label, the title and the caption of the filmstrip
+selection, as in Lightroom Classic.
 
 - Click the stars or a color, or use Lightroom's keys: **0–5** stars, **6** red, **7** yellow, **8** green, **9** blue
   (purple has no key). A color that every selected file already has is removed. Each item shows its stars and label
@@ -180,6 +182,10 @@ The **Rating** tool sets the star rating (1–5) and the color label of the film
 - Written to `XMP-xmp:Rating` and `XMP-xmp:Label`, which Lightroom reads (*Metadata → Read Metadata from Files*).
   Photos are written in place (and `EXIF:Rating`, as written by Windows Explorer, is kept in step when the photo has it),
   raw files through their XMP sidecar, MP4/MOV in place.
+- **Title and caption**: the boxes show the selection's common text (or "differs"); **Set for selection** applies the
+  edited box(es), an emptied box removes the text. Written to `XMP-dc:Title` and `XMP-dc:Description` (caption may have
+  several lines; ExifTool's `-E` carries them), and to `IPTC:ObjectName` / `IPTC:Caption-Abstract` when the photo
+  already has IPTC data.
 - Labels use the names of Lightroom's default English label set (`Red`, `Yellow`, `Green`, `Blue`, `Purple`); Czech
   names written by a Czech Lightroom (`Červená` …) are recognized when reading. A label of a custom set is shown and kept.
 

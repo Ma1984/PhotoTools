@@ -12,6 +12,8 @@ public sealed class MetadataService
 {
     public const int ReadBatchSize = 500;
 
+    private static readonly string[] IptcTags = ["IPTC:ObjectName", "IPTC:Caption-Abstract", "IPTC:Keywords"];
+
     private readonly ExifToolRunner _runner;
 
     public MetadataService(ExifToolRunner runner)
@@ -31,6 +33,12 @@ public sealed class MetadataService
             new("-XMP-xmp:Rating", Text.Format(CoreStrings.ShiftArgRead, "XMP-xmp:Rating")),
             new("-XMP-xmp:Label", Text.Format(CoreStrings.ShiftArgRead, "XMP-xmp:Label")),
             new("-EXIF:Rating", Text.Format(CoreStrings.ShiftArgRead, "EXIF:Rating")),
+            new("-XMP-dc:Title", Text.Format(CoreStrings.ShiftArgRead, "XMP-dc:Title")),
+            new("-XMP-dc:Description", Text.Format(CoreStrings.ShiftArgRead, "XMP-dc:Description")),
+            new("-IPTC:ObjectName", Text.Format(CoreStrings.ShiftArgRead, "IPTC:ObjectName")),
+            new("-IPTC:Caption-Abstract", Text.Format(CoreStrings.ShiftArgRead, "IPTC:Caption-Abstract")),
+            new("-IPTC:Keywords", Text.Format(CoreStrings.ShiftArgRead, "IPTC:Keywords")),
+            new("-E", CoreStrings.MetaArgEscape),
         ];
         return new ExifToolCommand(CoreStrings.MetaReadTitle, arguments, files);
     }
@@ -67,7 +75,12 @@ public sealed class MetadataService
             {
                 var key = PathUtil.MatchKey(sidecars.GetValueOrDefault(file) ?? file);
                 readings.Add(parsed.TryGetValue(key, out var reading)
-                    ? reading with { FullPath = file, HasExifRating = reading.HasExifRating && !sidecars.ContainsKey(file) && MediaTypes.Classify(file) == MediaKind.Photo }
+                    ? reading with
+                    {
+                        FullPath = file,
+                        HasExifRating = reading.HasExifRating && !sidecars.ContainsKey(file) && MediaTypes.Classify(file) == MediaKind.Photo,
+                        HasIptc = reading.HasIptc && !sidecars.ContainsKey(file) && MediaTypes.Classify(file) == MediaKind.Photo,
+                    }
                     : MetadataReading.Empty(file, Text.Format(CoreStrings.MissingNotReturned, result.ExitCode)));
             }
         }
@@ -116,9 +129,12 @@ public sealed class MetadataService
             {
                 [MetadataField.Rating] = MetadataValues.Normalize(MetadataField.Rating, Value(element, "XMP:Rating") ?? exifRating),
                 [MetadataField.Label] = MetadataValues.Normalize(MetadataField.Label, Value(element, "XMP:Label")),
+                [MetadataField.Title] = MetadataValues.Normalize(MetadataField.Title, Value(element, "XMP:Title") ?? Value(element, "IPTC:ObjectName")),
+                [MetadataField.Caption] = MetadataValues.Normalize(MetadataField.Caption, Value(element, "XMP:Description") ?? Value(element, "IPTC:Caption-Abstract")),
             };
+            var hasIptc = IptcTags.Any(n => element.TryGetProperty(n, out _));
             var error = element.TryGetProperty("ExifTool:Error", out var e) ? e.GetString() : null;
-            result[PathUtil.MatchKey(path)] = new MetadataReading(path, values, exifRating is not null, error);
+            result[PathUtil.MatchKey(path)] = new MetadataReading(path, values, exifRating is not null, error, hasIptc);
         }
 
         return result;
@@ -131,9 +147,10 @@ public sealed class MetadataService
             return null;
         }
 
+        // -E: text comes HTML-escaped (line breaks as &#xa;).
         return value.ValueKind switch
         {
-            JsonValueKind.String => value.GetString(),
+            JsonValueKind.String => System.Net.WebUtility.HtmlDecode(value.GetString()),
             JsonValueKind.Number => value.GetDouble().ToString(CultureInfo.InvariantCulture),
             JsonValueKind.Array => string.Join(", ", value.EnumerateArray().Select(v => v.ToString())),
             _ => value.GetRawText(),
