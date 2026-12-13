@@ -70,6 +70,12 @@ jobs:
           -p:Version=${{ steps.version.outputs.version }}
           --output publish/${{ matrix.rid }}
 
+      # PhotoTools.exe finds exiftool\exiftool.exe next to itself, so the zip works without installing anything.
+      - name: Bundle ExifTool (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/Get-ExifTool.ps1 -Destination publish/${{ matrix.rid }}/exiftool
+
       - name: Package (zip)
         if: runner.os == 'Windows'
         shell: pwsh

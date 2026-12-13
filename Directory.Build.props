@@ -14,7 +14,7 @@
     <Product>PhotoTools</Product>
     <Copyright>Copyright (c) PhotoTools contributors</Copyright>
     <!-- Overridden by the release workflow with the version from the git tag. -->
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <!-- Texts in the neutral .resx files are English; other languages are satellite resources (e.g. *.cs.resx). -->
     <NeutralLanguage>en</NeutralLanguage>
   </PropertyGroup>

@@ -41,7 +41,34 @@ public sealed class ExifToolRunner
     public ExifToolRunner(string exifToolPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(exifToolPath);
-        ExifToolPath = exifToolPath;
+        ExifToolPath = ResolvePath(exifToolPath);
+    }
+
+    /// <summary>
+    /// A bare program name ("exiftool.exe", the default) is first looked up next to the application, where the Windows
+    /// release bundles ExifTool (exiftool\exiftool.exe with its exiftool_files folder); otherwise the system PATH is
+    /// used. A path with a folder is used as it is.
+    /// </summary>
+    /// <param name="configured">The ExifTool setting.</param>
+    /// <param name="baseDirectory">The application folder; default <see cref="AppContext.BaseDirectory"/>.</param>
+    public static string ResolvePath(string configured, string? baseDirectory = null)
+    {
+        ArgumentNullException.ThrowIfNull(configured);
+        if (configured.Length == 0 || Path.GetFileName(configured) != configured)
+        {
+            return configured;
+        }
+
+        baseDirectory ??= AppContext.BaseDirectory;
+        foreach (var candidate in new[] { Path.Combine(baseDirectory, "exiftool", configured), Path.Combine(baseDirectory, configured) })
+        {
+            if (File.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return configured;
     }
 
     public string ExifToolPath { get; }

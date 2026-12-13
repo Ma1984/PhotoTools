@@ -43,6 +43,15 @@ jobs:
           sudo apt-get install -y libimage-exiftool-perl
           exiftool -ver
 
+      # The same ExifTool the Windows release bundles, so the integration tests run on Windows too.
+      - name: Install exiftool (Windows, integration tests)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "exiftool"
+          ./scripts/Get-ExifTool.ps1 -Destination $dir
+          $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
       - name: Restore
         run: dotnet restore
 
