@@ -2,7 +2,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PhotoTools.App.Localization;
 using PhotoTools.App.Services;
-using PhotoTools.Core.Address;
 using PhotoTools.Core.ExifTool;
 using PhotoTools.Core.Library;
 using PhotoTools.Core.Settings;
@@ -46,41 +45,29 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var zones = new TreeState(_settings.FolderZones, []);
         var index = new PhotoIndex((files, ct) => PhotoFactsReader.ReadAsync(new ExifToolRunner(_settings.ExifToolPath), files, cancellationToken: ct));
         Browser = new BrowserViewModel(_settings, SaveSettings, Log, thumbnails, zones, index);
-        Info = new InfoPanelViewModel(Browser, _settings, SaveSettings, (path, ct) => FileDetails.ReadAsync(new ExifToolRunner(_settings.ExifToolPath), path, ct));
+        Info = new InfoPanelViewModel(Browser);
         Browser.ItemsChanged += (_, _) => SelectedTool?.Tool.OnItemsChanged(Browser.Items);
         Browser.SelectionChanged += (_, _) => SelectedTool?.Tool.OnSelectionChanged(Browser.Selection);
 
         TimeZone = new TimeZoneToolViewModel(_settings, SaveSettings, Log, zones, () => Browser.CurrentFolder);
+        TimeZone.SelectItemsRequested += (_, items) => Browser.RequestSelection(items);
         Gps = new GpsViewModel(_settings, Log);
         Gps.SelectItemsRequested += (_, items) => Browser.RequestSelection(items);
-        TimeShift = new TimeShiftToolViewModel(_settings, Log, () => Browser.CurrentFolder);
-        Keywords = new KeywordsViewModel(_settings, SaveSettings, Log);
-        Rating = new RatingViewModel(_settings, Log, SaveSettings);
-        Backups = new BackupsViewModel(_settings, Log, () => Browser.CurrentFolder);
-        Updates = new UpdatesViewModel(_settings, SaveSettings, Log);
-        Settings.Updates = Updates;
-        Clipboard = new MetadataClipboard(Browser, Gps, Rating, Keywords, Log);
-        Import = new ImportViewModel(_settings, SaveSettings, Log, zones, () => Browser.CurrentFolder, Browser.NavigateTo);
-        Checks = new ChecksViewModel(_settings, Log, () => Browser.CurrentFolder);
-        Checks.SelectFilesRequested += (_, files) => SelectFiles(files);
-        Duplicates = new DuplicatesViewModel(_settings, Log, () => Browser.CurrentFolder);
-        Duplicates.SelectFilesRequested += (_, files) => SelectFiles(files);
-        Address = new AddressToolViewModel(_settings, SaveSettings, Log, new AddressCache(Path.Combine(Path.GetDirectoryName(store.FilePath)!, "AddressCache.json")));
         Tools =
         [
-            new ToolEntry(Import),
-            new ToolEntry(Gps),
             new ToolEntry(TimeZone),
-            new ToolEntry(TimeShift),
-            new ToolEntry(Keywords),
-            new ToolEntry(Rating),
-            new ToolEntry(Address),
-            new ToolEntry(Checks),
-            new ToolEntry(Duplicates),
-            new ToolEntry(Backups),
+            new ToolEntry(Gps),
         ];
+        foreach (var entry in Tools)
+        {
+            entry.Tool.FilesWritten += (_, files) =>
+            {
+                Browser.ForgetFacts(files);
+                _ = Info.RefreshAsync();
+            };
+        }
+
         SelectedTool = Tools.FirstOrDefault(t => t.Tool.Id == _settings.SelectedToolId) ?? Tools[0];
-        Tour = new TourViewModel(_settings, SaveSettings, SelectToolById, () => SelectedTool?.Tool.Id);
         _initialized = true;
         Log.Add(Loc.Format("LogSettingsFile", _store.FilePath));
     }
@@ -90,9 +77,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public SettingsViewModel Settings { get; }
 
     public BrowserViewModel Browser { get; }
-
-    /// <summary>The guided tour (F1, "?" button, once at the first start).</summary>
-    public TourViewModel Tour { get; }
 
     /// <summary>Switches to a tool by id; false when unknown.</summary>
     public bool SelectToolById(string id)
@@ -107,52 +91,21 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         return SelectedTool == entry;
     }
 
-    /// <summary>The info panel under the folder tree.</summary>
+    /// <summary>The panel on the right: preview and basic metadata of the selected file.</summary>
     public InfoPanelViewModel Info { get; }
 
     public GpsViewModel Gps { get; }
 
     public TimeZoneToolViewModel TimeZone { get; }
 
-    public TimeShiftToolViewModel TimeShift { get; }
-
-    public KeywordsViewModel Keywords { get; }
-
-    public RatingViewModel Rating { get; }
-
-    public AddressToolViewModel Address { get; }
-
-    public BackupsViewModel Backups { get; }
-
-    public DuplicatesViewModel Duplicates { get; }
-
-    public ImportViewModel Import { get; }
-
-    /// <summary>Update check against the GitHub releases.</summary>
-    public UpdatesViewModel Updates { get; }
-
-    public ChecksViewModel Checks { get; }
-
-    /// <summary>Selects the filmstrip items holding these files (a tool's list row was clicked).</summary>
-    private void SelectFiles(IReadOnlyList<string> files)
-    {
-        var set = new HashSet<string>(files, PhotoTools.Core.Files.PathUtil.Comparer);
-        Browser.RequestSelection([.. Browser.Items.Where(i => i.Paths.Any(set.Contains))]);
-    }
-
-    /// <summary>Copy and paste of location and metadata (Ctrl+Shift+C / Ctrl+Shift+V).</summary>
-    public MetadataClipboard Clipboard { get; }
-
     public IReadOnlyList<ToolEntry> Tools { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowBrowser), nameof(CurrentTool))]
+    [NotifyPropertyChangedFor(nameof(CurrentTool))]
     public partial ToolEntry? SelectedTool { get; set; }
 
     /// <summary>The active tool's view model (the content area picks its view by type).</summary>
     public object? CurrentTool => SelectedTool?.Tool;
-
-    public bool ShowBrowser => SelectedTool?.Tool.UsesBrowser ?? true;
 
     /// <summary>Raised to open the settings window.</summary>
     public event EventHandler? SettingsRequested;
@@ -165,19 +118,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _ui = ui;
         Settings.AttachUi(ui);
         Browser.AttachUi(ui);
-        Gps.AttachUi(ui);
-        TimeZone.AttachUi(ui);
-        TimeShift.AttachUi(ui);
-        Keywords.AttachUi(ui);
-        Rating.AttachUi(ui);
-        Import.AttachUi(ui);
-        Address.AttachUi(ui);
-    }
-
-    /// <summary>A plain key press outside text boxes: the active tool may use it (rating digits).</summary>
-    public bool HandleToolKey(char key)
-    {
-        return SelectedTool?.Tool is IKeyTool tool && tool.HandleKey(key);
     }
 
     public void Dispose()

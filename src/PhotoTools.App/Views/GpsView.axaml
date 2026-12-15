@@ -3,33 +3,18 @@
              xmlns:vm="using:PhotoTools.App.ViewModels"
              xmlns:l="using:PhotoTools.App.Localization"
              xmlns:map="using:MapControl"
-             xmlns:et="using:PhotoTools.Core.ExifTool"
-             xmlns:addr="using:PhotoTools.Core.Address"
              x:Class="PhotoTools.App.Views.GpsView"
              x:DataType="vm:GpsViewModel">
 
-  <!-- GPS tool. Texts come from Localization/Strings*.resx. -->
+  <!-- Location tab: what is selected and what to do with it on top, unsaved changes under it, the map below.
+       Texts come from Localization/Strings*.resx. -->
   <UserControl.Styles>
-    <Style Selector="TextBlock.muted">
-      <Setter Property="Opacity" Value="0.7" />
-    </Style>
-    <Style Selector="TextBlock.header">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Margin" Value="8,6" />
-    </Style>
-    <Style Selector="ListBox.files ListBoxItem">
-      <Setter Property="Padding" Value="8,3" />
-      <Setter Property="MinHeight" Value="0" />
-    </Style>
-    <Style Selector="TextBlock.pending">
-      <Setter Property="FontWeight" Value="Bold" />
-    </Style>
     <Style Selector="Border.overlay">
       <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}" />
       <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="4" />
-      <Setter Property="Padding" Value="8" />
+      <Setter Property="CornerRadius" Value="6" />
+      <Setter Property="Padding" Value="10,6" />
     </Style>
     <Style Selector="Border.pin">
       <Setter Property="Background" Value="#2D2D30" />
@@ -48,135 +33,104 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid ColumnDefinitions="*,4,300">
+  <DockPanel Margin="0,0,2,0">
 
-    <!-- Center: map -->
-    <Panel Grid.Column="0" ClipToBounds="True">
-      <map:Map x:Name="Map" MinZoomLevel="2" MaxZoomLevel="{Binding MaxZoom}" DragDrop.AllowDrop="True">
-        <map:Map.MapLayer>
-          <map:MapTileLayer TileSource="{Binding TileSource}" SourceName="{Binding TileSourceName}" />
-        </map:Map.MapLayer>
-        <map:MapItemsControl x:Name="MarkerLayer" ItemsSource="{Binding Markers}" LocationMemberPath="Location" SelectionMode="Single">
-          <map:MapItemsControl.ItemTemplate>
-            <DataTemplate DataType="vm:GpsMarkerViewModel">
-              <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" ToolTip.Tip="{Binding ToolTip}">
-                <Border Classes="pin" Classes.pending="{Binding IsPending}" Classes.selected="{Binding IsSelected}">
-                  <TextBlock Text="{Binding Label}" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                </Border>
-                <Path Data="M0,0 L10,0 L5,8 Z" Fill="#2D2D30" Stroke="White" StrokeThickness="1" HorizontalAlignment="Center" />
-              </StackPanel>
-            </DataTemplate>
-          </map:MapItemsControl.ItemTemplate>
-        </map:MapItemsControl>
-      </map:Map>
+    <!-- The selection and what to do with it -->
+    <Border x:Name="SelectionCard" Classes="card" DockPanel.Dock="Top">
+      <StackPanel Spacing="8">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+            <Button x:Name="ZoomSelectionButton" Content="{l:Tr GpsButtonShowOnMap}" Command="{Binding ZoomToSelectionCommand}" />
+            <Button x:Name="RemoveButton" Content="{l:Tr GpsButtonRemove}" Command="{Binding RemoveSelectedCommand}" ToolTip.Tip="{l:Tr GpsTipRemove}" />
+            <Button Classes="flat" Content="{l:Tr GpsButtonUndoSelection}" Command="{Binding RevertSelectedCommand}" ToolTip.Tip="{l:Tr GpsTipUndoSelection}" />
+          </StackPanel>
+          <StackPanel Spacing="2" VerticalAlignment="Center">
+            <TextBlock Classes="caption" Text="{l:Tr GpsHeaderSelection}" />
+            <TextBlock x:Name="SelectionText" Text="{Binding SelectionInfo}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+          </StackPanel>
+        </DockPanel>
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+            <Button Classes="flat" Content="{l:Tr GpsButtonShowFolder}" Command="{Binding ShowFolderOnMapCommand}" ToolTip.Tip="{l:Tr GpsTipShowFolder}" />
+            <Button Classes="flat" Content="{l:Tr GpsButtonSelectWithout}" Command="{Binding SelectWithoutPositionCommand}" ToolTip.Tip="{l:Tr GpsTipSelectWithout}" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <TextBox x:Name="CoordinateBox" Width="250" Text="{Binding CoordinateText}" PlaceholderText="{l:Tr GpsPlaceholderCoordinates}"
+                     ToolTip.Tip="{l:Tr GpsTipCoordinates}">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding AssignTypedCommand}" />
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Content="{l:Tr GpsButtonSet}" Command="{Binding AssignTypedCommand}" />
+          </StackPanel>
+        </DockPanel>
+        <TextBlock Classes="caption" Text="{l:Tr GpsDragHint}" TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
 
-      <!-- Top: unsaved changes, save, map settings -->
-      <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="8" MaxWidth="560">
-        <Border Classes="overlay">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <TextBlock Text="{Binding PendingText}" VerticalAlignment="Center" FontWeight="SemiBold" />
-            <Button Content="{Binding SaveButtonText}" Command="{Binding RequestSaveCommand}" Classes="accent" />
+    <!-- Unsaved changes -->
+    <Border Classes="notice" DockPanel.Dock="Top" Margin="0,8,0,0" IsVisible="{Binding HasPending}">
+      <StackPanel Spacing="8">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6">
+            <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" VerticalAlignment="Center" />
+            <Button x:Name="SaveButton" Classes="accent" Content="{Binding SaveButtonText}" Command="{Binding RequestSaveCommand}" ToolTip.Tip="{l:Tr GpsTipSave}" />
             <Button Content="{l:Tr GpsButtonDiscardAll}" Command="{Binding RevertAllCommand}" />
-            <ProgressBar IsIndeterminate="True" Width="80" IsVisible="{Binding IsBusy}" />
           </StackPanel>
-        </Border>
-
-        <Border Classes="overlay" IsVisible="{Binding IsConfirmingSave}" BorderBrush="OrangeRed">
-          <StackPanel Spacing="6">
-            <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" />
-            <StackPanel Orientation="Horizontal" Spacing="6">
-              <Button Content="{l:Tr ButtonConfirmWrite}" Command="{Binding ConfirmSaveCommand}" Classes="accent" />
-              <Button Content="{l:Tr ButtonCancel}" Command="{Binding CancelSaveCommand}" />
-            </StackPanel>
-            <Expander Header="{l:Tr GpsExpanderCommands}">
-              <ScrollViewer MaxHeight="320">
-                <ItemsControl ItemsSource="{Binding SavePreviews}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="vm:CommandPreviewViewModel">
-                      <StackPanel Spacing="2" Margin="0,0,0,8">
-                        <DockPanel>
-                          <Button DockPanel.Dock="Right" Content="{l:Tr GpsButtonCopyArgFile}" Command="{Binding CopyArgFileCommand}" Padding="6,1" />
-                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        </DockPanel>
-                        <ItemsControl ItemsSource="{Binding Arguments}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="et:ExifToolArgument">
-                              <SelectableTextBlock Text="{Binding Display}" ToolTip.Tip="{Binding Explanation}"
-                                                   FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" FontSize="12" />
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <SelectableTextBlock Text="{Binding FilesPreview}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
-                      </StackPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
-            </Expander>
+          <TextBlock Text="{Binding PendingText}" VerticalAlignment="Center" FontWeight="SemiBold" />
+        </DockPanel>
+        <DockPanel IsVisible="{Binding IsConfirmingSave}">
+          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0,0,0">
+            <Button x:Name="ConfirmButton" Classes="accent" Content="{l:Tr ButtonConfirmWrite}" Command="{Binding ConfirmSaveCommand}" />
+            <Button Content="{l:Tr ButtonCancel}" Command="{Binding CancelSaveCommand}" />
           </StackPanel>
+          <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+        </DockPanel>
+      </StackPanel>
+    </Border>
+
+    <!-- The map -->
+    <Border Margin="0,8,0,0" CornerRadius="6" ClipToBounds="True" BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}">
+      <Panel>
+        <map:Map x:Name="Map" MinZoomLevel="2" MaxZoomLevel="{Binding MaxZoom}" DragDrop.AllowDrop="True">
+          <map:Map.MapLayer>
+            <map:MapTileLayer TileSource="{Binding TileSource}" SourceName="{Binding TileSourceName}" />
+          </map:Map.MapLayer>
+          <map:MapItemsControl x:Name="MarkerLayer" ItemsSource="{Binding Markers}" LocationMemberPath="Location" SelectionMode="Single">
+            <map:MapItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:GpsMarkerViewModel">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" ToolTip.Tip="{Binding ToolTip}">
+                  <Border Classes="pin" Classes.pending="{Binding IsPending}" Classes.selected="{Binding IsSelected}">
+                    <TextBlock Text="{Binding Label}" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                  </Border>
+                  <Path Data="M0,0 L10,0 L5,8 Z" Fill="#2D2D30" Stroke="White" StrokeThickness="1" HorizontalAlignment="Center" />
+                </StackPanel>
+              </DataTemplate>
+            </map:MapItemsControl.ItemTemplate>
+          </map:MapItemsControl>
+        </map:Map>
+
+        <!-- What just happened, and the folder's count -->
+        <StackPanel HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Spacing="6" MaxWidth="520">
+          <Border Classes="overlay" IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <TextBlock x:Name="StatusLine" Text="{Binding StatusText}" TextWrapping="Wrap" />
+          </Border>
+        </StackPanel>
+        <Border Classes="overlay" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10" MaxWidth="520"
+                IsVisible="{Binding FolderInfo, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+          <TextBlock Text="{Binding FolderInfo}" TextWrapping="Wrap" FontSize="12" />
         </Border>
 
-        <Border Classes="overlay" IsVisible="{Binding StatusText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-          <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" />
+        <!-- Drop hint while dragging over the map -->
+        <Border x:Name="DropHint" Classes="overlay" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,48">
+          <TextBlock Text="{l:Tr GpsDropHint}" />
         </Border>
-      </StackPanel>
 
-      <!-- Drop hint while dragging over the map -->
-      <Border x:Name="DropHint" Classes="overlay" IsVisible="False" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,40">
-        <TextBlock Text="{l:Tr GpsDropHint}" />
-      </Border>
-
-      <!-- Attribution (required by the tile providers) -->
-      <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#B3FFFFFF" Padding="6,2" CornerRadius="3,0,0,0">
-        <TextBlock Text="{Binding Attribution}" Foreground="#333333" FontSize="11" />
-      </Border>
-    </Panel>
-
-    <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
-
-    <!-- Right: what is selected in the filmstrip and what to do with it -->
-    <ScrollViewer Grid.Column="2">
-      <StackPanel Spacing="8" Margin="8,0,4,0">
-        <TextBlock Classes="header" Text="{l:Tr GpsHeaderFindPlace}" Margin="0,0,0,0" />
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="{l:Tr GpsButtonFind}" Command="{Binding SearchPlaceCommand}" IsDefault="False" />
-          <TextBox x:Name="PlaceBox" Text="{Binding PlaceQuery}" PlaceholderText="{l:Tr GpsPlaceholderPlace}">
-            <TextBox.KeyBindings>
-              <KeyBinding Gesture="Enter" Command="{Binding SearchPlaceCommand}" />
-            </TextBox.KeyBindings>
-          </TextBox>
-        </DockPanel>
-        <TextBlock Text="{Binding PlaceStatus}" Classes="muted" TextWrapping="Wrap"
-                   IsVisible="{Binding PlaceStatus, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-        <ListBox Classes="files" ItemsSource="{Binding PlaceResults}" SelectedItem="{Binding SelectedPlace}" MaxHeight="160"
-                 IsVisible="{Binding PlaceResults.Count}">
-          <ListBox.ItemTemplate>
-            <DataTemplate x:DataType="addr:PlaceResult">
-              <TextBlock Text="{Binding Name}" TextWrapping="Wrap" FontSize="12" />
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-        <TextBlock Classes="header" Text="{l:Tr GpsHeaderSelection}" Margin="0,8,0,0" />
-        <TextBlock Text="{Binding SelectionInfo}" TextWrapping="Wrap" />
-        <DockPanel>
-          <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="{l:Tr GpsButtonSet}" Command="{Binding AssignTypedCommand}" />
-          <TextBox Text="{Binding CoordinateText}" PlaceholderText="{l:Tr GpsPlaceholderCoordinates}"
-                   ToolTip.Tip="{l:Tr GpsTipCoordinates}" />
-        </DockPanel>
-        <WrapPanel ItemSpacing="6" LineSpacing="6">
-          <Button Content="{l:Tr GpsButtonShowOnMap}" Command="{Binding ZoomToSelectionCommand}" />
-          <Button Content="{l:Tr GpsButtonUndoSelection}" Command="{Binding RevertSelectedCommand}" />
-        </WrapPanel>
-        <TextBlock Text="{l:Tr GpsDragHint}" TextWrapping="Wrap" Classes="muted" />
-        <TextBlock Classes="header" Text="{l:Tr GpsHeaderFolder}" Margin="0,8,0,0" />
-        <TextBlock Text="{Binding FolderInfo}" TextWrapping="Wrap" Classes="muted" />
-        <WrapPanel ItemSpacing="6" LineSpacing="6">
-          <Button Content="{l:Tr GpsButtonShowFolder}" Command="{Binding ShowFolderOnMapCommand}" />
-          <Button Content="{l:Tr GpsButtonSelectWithout}" Command="{Binding SelectWithoutPositionCommand}"
-                  ToolTip.Tip="{l:Tr GpsTipSelectWithout}" />
-        </WrapPanel>
-        <TextBlock Text="{l:Tr GpsPinHint}" TextWrapping="Wrap" Classes="muted" />
-      </StackPanel>
-    </ScrollViewer>
-  </Grid>
+        <!-- Attribution (required by the tile providers) -->
+        <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Background="#B3FFFFFF" Padding="6,2" CornerRadius="3,0,0,0">
+          <TextBlock Text="{Binding Attribution}" Foreground="#333333" FontSize="11" />
+        </Border>
+      </Panel>
+    </Border>
+  </DockPanel>
 </UserControl>

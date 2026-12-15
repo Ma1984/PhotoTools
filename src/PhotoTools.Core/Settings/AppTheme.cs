@@ -8,9 +8,9 @@ public enum AppTheme
 
     Light,
 
-    /// <summary>Dark, near-black panels.</summary>
+    /// <summary>Dark: muted mid-grey panels in the style of Lightroom Classic.</summary>
     Dark,
 
-    /// <summary>Muted mid-grey panels with soft contrast, in the style of Lightroom Classic.</summary>
+    /// <summary>Only read from settings of 0.2.0 and turned into <see cref="Dark"/>.</summary>
     Lightroom,
 }

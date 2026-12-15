@@ -1,3 +1,5 @@
+using PhotoTools.Core.Planning;
+using PhotoTools.Core.Model;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PhotoTools.App.Localization;
@@ -21,6 +23,9 @@ public enum SettingsArea
 
     /// <summary>Map provider.</summary>
     Map,
+
+    /// <summary>Default zone, ambiguous times, video time: the time zone tool plans again.</summary>
+    TimeZone,
 }
 
 /// <summary>The settings window: everything that applies to all tools. Changes apply and save immediately.</summary>
@@ -43,11 +48,13 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         ExifToolPath = settings.ExifToolPath;
         KeepBackups = settings.KeepBackups;
-        CheckForUpdates = settings.CheckForUpdates;
         PreserveModificationTime = settings.PreserveModificationTime;
         SkipCloudOnly = settings.SkipCloudOnly;
         VideoExtensions = settings.VideoExtensions;
         ShowRawJpgSeparately = settings.ShowRawJpgSeparately;
+        DefaultZoneId = settings.DefaultZoneId;
+        SelectedAmbiguousPolicy = AmbiguousPolicies.FirstOrDefault(o => o.Value == settings.AmbiguousPolicy) ?? AmbiguousPolicies[0];
+        SelectedVideoTime = VideoTimeOptions.FirstOrDefault(o => o.Value == settings.VideoTime) ?? VideoTimeOptions[0];
         SelectedLanguage = LanguageOptions.FirstOrDefault(o => o.Value == settings.Language) ?? LanguageOptions[0];
         SelectedTheme = ThemeOptions.FirstOrDefault(o => o.Value == settings.Theme) ?? ThemeOptions[0];
         SelectedProvider = ProviderOptions.FirstOrDefault(o => string.Equals(o.Id, settings.MapProviderId, StringComparison.OrdinalIgnoreCase))
@@ -74,7 +81,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         new(AppTheme.System, "ThemeSystem"),
         new(AppTheme.Light, "ThemeLight"),
         new(AppTheme.Dark, "ThemeDark"),
-        new(AppTheme.Lightroom, "ThemeLightroom"),
     ];
 
     /// <summary>Provider choices: the built-in key-free providers and "Custom".</summary>
@@ -82,6 +88,70 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         [.. MapProviders.BuiltIn.Select(p => new MapProviderOption(p.Id, p.Name)), new MapProviderOption(MapProviders.CustomId, "Custom URL", "GpsCustomUrl")];
 
     public static bool IsWindows => OperatingSystem.IsWindows();
+
+    public static IReadOnlyList<string> AllZones => OffsetCalculator.AllZoneIds;
+
+    public static IReadOnlyList<LocalizedOption<AmbiguousTimePolicy>> AmbiguousPolicies { get; } =
+    [
+        new(AmbiguousTimePolicy.Skip, "PolicySkip"),
+        new(AmbiguousTimePolicy.Earlier, "PolicyEarlier"),
+        new(AmbiguousTimePolicy.Later, "PolicyLater"),
+    ];
+
+    public static IReadOnlyList<LocalizedOption<VideoTimePolicy>> VideoTimeOptions { get; } =
+    [
+        new(VideoTimePolicy.Utc, "VideoTimeUtc"),
+        new(VideoTimePolicy.Local, "VideoTimeLocal"),
+    ];
+
+    /// <summary>Zone of folders that have none set (and no parent with one).</summary>
+    [ObservableProperty]
+    public partial string DefaultZoneId { get; set; }
+
+    [ObservableProperty]
+    public partial string DefaultZoneError { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial LocalizedOption<AmbiguousTimePolicy> SelectedAmbiguousPolicy { get; set; }
+
+    [ObservableProperty]
+    public partial LocalizedOption<VideoTimePolicy> SelectedVideoTime { get; set; }
+
+    partial void OnDefaultZoneIdChanged(string value)
+    {
+        if (!_initialized)
+        {
+            return;
+        }
+
+        if (OffsetCalculator.FindZone(value?.Trim() ?? string.Empty) is null)
+        {
+            DefaultZoneError = Loc.Instance["ErrorUnknownZone"];
+            return;
+        }
+
+        DefaultZoneError = string.Empty;
+        _settings.DefaultZoneId = value!.Trim();
+        Apply(SettingsArea.TimeZone);
+    }
+
+    partial void OnSelectedAmbiguousPolicyChanged(LocalizedOption<AmbiguousTimePolicy> value)
+    {
+        if (_initialized && value is not null)
+        {
+            _settings.AmbiguousPolicy = value.Value;
+            Apply(SettingsArea.TimeZone);
+        }
+    }
+
+    partial void OnSelectedVideoTimeChanged(LocalizedOption<VideoTimePolicy> value)
+    {
+        if (_initialized && value is not null)
+        {
+            _settings.VideoTime = value.Value;
+            Apply(SettingsArea.TimeZone);
+        }
+    }
 
     public string SettingsFile { get; init; } = string.Empty;
 
@@ -101,13 +171,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool KeepBackups { get; set; }
-
-    [ObservableProperty]
-    public partial bool CheckForUpdates { get; set; }
-
-    /// <summary>The shell's update check, for "Check now" (set by the main view model).</summary>
-    [ObservableProperty]
-    public partial UpdatesViewModel? Updates { get; set; }
 
     [ObservableProperty]
     public partial bool PreserveModificationTime { get; set; }
@@ -172,15 +235,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _settings.ExifToolPath = value;
         Apply(SettingsArea.Writing);
         _ = RefreshExifToolStatusAsync();
-    }
-
-    partial void OnCheckForUpdatesChanged(bool value)
-    {
-        if (_initialized)
-        {
-            _settings.CheckForUpdates = value;
-            Apply(SettingsArea.Writing);
-        }
     }
 
     partial void OnKeepBackupsChanged(bool value)

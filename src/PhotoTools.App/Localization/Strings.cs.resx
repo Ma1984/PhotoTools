@@ -5,59 +5,20 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="WindowTitle" xml:space="preserve"><value>PhotoTools</value></data>
-  <data name="LabelExifTool" xml:space="preserve"><value>ExifTool:</value></data>
   <data name="PlaceholderExifToolPath" xml:space="preserve"><value>cesta k exiftool</value></data>
   <data name="ButtonBrowse" xml:space="preserve"><value>Procházet…</value></data>
-  <data name="LabelRootFolder" xml:space="preserve"><value>Kořenová složka:</value></data>
-  <data name="PlaceholderRootFolder" xml:space="preserve"><value>Vyberte složku nebo ji přetáhněte do okna</value></data>
-  <data name="LabelExtensions" xml:space="preserve"><value>Přípony:</value></data>
-  <data name="TipExtensions" xml:space="preserve"><value>Oddělené čárkou, na velikosti písmen nezáleží</value></data>
-  <data name="LabelDefaultZone" xml:space="preserve"><value>Výchozí pásmo:</value></data>
+  <data name="LabelDefaultZone" xml:space="preserve"><value>Výchozí pásmo</value></data>
   <data name="ErrorUnknownZone" xml:space="preserve"><value>Neznámé pásmo IANA</value></data>
   <data name="ExifToolChecking" xml:space="preserve"><value>ověřuji…</value></data>
   <data name="ExifToolNotSet" xml:space="preserve"><value>nenastaveno</value></data>
   <data name="ExifToolNotFound" xml:space="preserve"><value>nenalezen</value></data>
   <data name="ExifToolVersion" xml:space="preserve"><value>verze {0}</value></data>
   <data name="PickExifTool" xml:space="preserve"><value>Vyberte program exiftool</value></data>
-  <data name="PickRootFolder" xml:space="preserve"><value>Vyberte kořenovou složku</value></data>
-  <data name="HeaderFolders" xml:space="preserve"><value>Složky (zaškrtnuté se zahrnou)</value></data>
   <data name="FolderLoading" xml:space="preserve"><value>Načítání…</value></data>
-  <data name="TabFiles" xml:space="preserve"><value>Soubory</value></data>
-  <data name="CheckHideSkipped" xml:space="preserve"><value>Skrýt přeskočené</value></data>
-  <data name="RowCount" xml:space="preserve"><value>Řádků: {0}</value></data>
-  <data name="ShortSummary" xml:space="preserve"><value>· k zápisu {0} · přeskočeno {1}</value></data>
-  <data name="ColumnFile" xml:space="preserve"><value>Soubor</value></data>
-  <data name="ColumnTaken" xml:space="preserve"><value>Pořízeno</value></data>
-  <data name="ColumnExisting" xml:space="preserve"><value>Stávající</value></data>
-  <data name="ColumnZone" xml:space="preserve"><value>Pásmo (zdroj)</value></data>
-  <data name="ColumnNew" xml:space="preserve"><value>Nový</value></data>
-  <data name="ColumnStatus" xml:space="preserve"><value>Stav</value></data>
-  <data name="TabCommand" xml:space="preserve"><value>Příkaz ExifTool</value></data>
-  <data name="CommandIntro" xml:space="preserve"><value>Toto jsou přesně ty příkazy, které se spustí. Každý argument je jeden řádek dočasného souboru argumentů v UTF-8, který se předá přes -@ a potom smaže.</value></data>
-  <data name="HeaderWriteCommands" xml:space="preserve"><value>Příkazy zápisu (jeden pro každý posun)</value></data>
-  <data name="NothingToWrite" xml:space="preserve"><value>Zatím není co zapsat – spusťte skenování.</value></data>
-  <data name="HeaderScanCommand" xml:space="preserve"><value>Příkaz skenování (jen čtení)</value></data>
-  <data name="ButtonCopyArgFile" xml:space="preserve"><value>Kopírovat celý soubor argumentů</value></data>
-  <data name="LabelFiles" xml:space="preserve"><value>Soubory:</value></data>
-  <data name="PreviewTitleFiles" xml:space="preserve"><value>{0} — souborů: {1}</value></data>
-  <data name="PreviewTitleNote" xml:space="preserve"><value>{0} — {1}</value></data>
-  <data name="PreviewInvocation" xml:space="preserve"><value>{0} -@ &lt;dočasný soubor argumentů&gt;</value></data>
-  <data name="PreviewMoreFiles" xml:space="preserve"><value>… a dalších {0}</value></data>
-  <data name="ScanNoteNoFiles" xml:space="preserve"><value>soubory ze zaškrtnutých složek (spusťte skenování)</value></data>
-  <data name="ScanNoteFiles" xml:space="preserve"><value>souborů: {0}, volání: {1}, nejvýše {2} souborů na volání</value></data>
-  <data name="HeaderSelectedFolder" xml:space="preserve"><value>Složka a její časové pásmo</value></data>
-  <data name="SelectedFolderHint" xml:space="preserve"><value>Vyberte vlevo složku a nastavte jí časové pásmo.</value></data>
-  <data name="EffectiveZone" xml:space="preserve"><value>Platné pásmo: {0} ({1})</value></data>
-  <data name="ZoneSourceDefault" xml:space="preserve"><value>výchozí pásmo</value></data>
-  <data name="ZoneSourceThisFolder" xml:space="preserve"><value>nastaveno na této složce</value></data>
-  <data name="ZoneSourceInherited" xml:space="preserve"><value>zděděno z {0}</value></data>
-  <data name="PlaceholderZoneSearch" xml:space="preserve"><value>Hledat pásmo IANA (např. prague, new york)</value></data>
-  <data name="ButtonResetZone" xml:space="preserve"><value>Vrátit na zděděné</value></data>
-  <data name="HeaderOptions" xml:space="preserve"><value>Možnosti</value></data>
-  <data name="LabelAmbiguousPolicy" xml:space="preserve"><value>Nejednoznačný čas (konec letního času):</value></data>
-  <data name="PolicySkip" xml:space="preserve"><value>Přeskočit</value></data>
-  <data name="PolicyEarlier" xml:space="preserve"><value>Dřívější</value></data>
-  <data name="PolicyLater" xml:space="preserve"><value>Pozdější</value></data>
+  <data name="LabelAmbiguousPolicy" xml:space="preserve"><value>Hodina, která nastane dvakrát</value></data>
+  <data name="PolicySkip" xml:space="preserve"><value>Fotku přeskočit</value></data>
+  <data name="PolicyEarlier" xml:space="preserve"><value>Použít letní čas</value></data>
+  <data name="PolicyLater" xml:space="preserve"><value>Použít zimní čas</value></data>
   <data name="CheckKeepBackups" xml:space="preserve"><value>Ponechat zálohy (*__original)</value></data>
   <data name="TipKeepBackups" xml:space="preserve"><value>Vypnuto přidá -overwrite_original: soubory se přepíší na místě bez zálohy.</value></data>
   <data name="CheckPreserveModificationTime" xml:space="preserve"><value>Zachovat čas změny souboru (-P)</value></data>
@@ -72,28 +33,14 @@
   <data name="ThemeSystem" xml:space="preserve"><value>Podle systému</value></data>
   <data name="ThemeLight" xml:space="preserve"><value>Světlý</value></data>
   <data name="ThemeDark" xml:space="preserve"><value>Tmavý</value></data>
-  <data name="ThemeLightroom" xml:space="preserve"><value>Lightroom (tlumeně šedý)</value></data>
-  <data name="HeaderActions" xml:space="preserve"><value>Akce</value></data>
   <data name="ButtonScan" xml:space="preserve"><value>Skenovat</value></data>
   <data name="ApplyButton" xml:space="preserve"><value>Zapsat do souborů: {0} (příkazů: {1})</value></data>
-  <data name="ConfirmWrite" xml:space="preserve"><value>Zapsat OffsetTimeOriginal/OffsetTime/OffsetTimeDigitized do souborů: {0}, počet volání exiftool: {1}?</value></data>
   <data name="ConfirmBackupsKept" xml:space="preserve"><value>Zálohy (*_original) zůstanou zachovány.</value></data>
   <data name="ConfirmNoBackups" xml:space="preserve"><value>Zálohy se NEVYTVOŘÍ (-overwrite_original).</value></data>
   <data name="ButtonConfirmWrite" xml:space="preserve"><value>Potvrdit a zapsat</value></data>
   <data name="ButtonCancel" xml:space="preserve"><value>Zrušit</value></data>
-  <data name="ProgressListing" xml:space="preserve"><value>Vypisuji soubory…</value></data>
   <data name="ProgressScanning" xml:space="preserve"><value>Skenuji… {0}/{1}</value></data>
   <data name="ProgressWriting" xml:space="preserve"><value>Zapisuji… {0}/{1}</value></data>
-  <data name="HeaderSummary" xml:space="preserve"><value>Souhrn</value></data>
-  <data name="SummaryFound" xml:space="preserve"><value>Nalezeno souborů: {0}</value></data>
-  <data name="SummaryToWrite" xml:space="preserve"><value>K zápisu: {0} (skupin podle posunu: {1})</value></data>
-  <data name="SummaryHasOffset" xml:space="preserve"><value>Už mají posun: {0}</value></data>
-  <data name="SummaryNoDate" xml:space="preserve"><value>Bez data: {0}</value></data>
-  <data name="SummaryAmbiguous" xml:space="preserve"><value>Nejednoznačné (konec letního času): {0}</value></data>
-  <data name="SummaryNonexistent" xml:space="preserve"><value>Neexistující (začátek letního času): {0}</value></data>
-  <data name="SummaryCloudOnly" xml:space="preserve"><value>OneDrive jen online: {0}</value></data>
-  <data name="SummaryReadErrors" xml:space="preserve"><value>Chyby čtení: {0}</value></data>
-  <data name="SummaryUnknownZone" xml:space="preserve"><value>Neznámé pásmo: {0}</value></data>
   <data name="HeaderLog" xml:space="preserve"><value>Protokol (stdout/stderr exiftool)</value></data>
   <data name="ButtonClear" xml:space="preserve"><value>Vymazat</value></data>
   <data name="LogSettingsFile" xml:space="preserve"><value>Nastavení: {0}</value></data>
@@ -106,57 +53,40 @@
   <data name="LogCancelled" xml:space="preserve"><value>Zrušeno.</value></data>
   <data name="LogExifToolNotFound" xml:space="preserve"><value>CHYBA: {0}. Nastavte cestu k ExifToolu v Nastavení.</value></data>
   <data name="LogError" xml:space="preserve"><value>CHYBA: {0}</value></data>
-  <data name="LogNothingToScan" xml:space="preserve"><value>Není co skenovat: zaškrtněte ve stromu aspoň jednu složku.</value></data>
-  <data name="LogFoundFiles" xml:space="preserve"><value>Souborů ke skenování: {0}{1}</value></data>
-  <data name="LogCloudOnlySkipped" xml:space="preserve"><value>, přeskočeno jen online: {0}</value></data>
-  <data name="LogSkippedLineBreak" xml:space="preserve"><value>Přeskočeno (zalomení řádku v názvu souboru): {0}</value></data>
   <data name="LogScanComplete" xml:space="preserve"><value>Skenování dokončeno: k zápisu {0}, přeskočeno {1}.</value></data>
   <data name="LogNotVerified" xml:space="preserve"><value>NEOVĚŘENO: {0}</value></data>
-  <data name="LogCopiedArgFile" xml:space="preserve"><value>Soubor argumentů zkopírován do schránky (znaků: {0}).</value></data>
   <data name="LogSaveFailed" xml:space="preserve"><value>Nastavení nelze uložit: {0}</value></data>
   <data name="VerifyNotPossible" xml:space="preserve"><value>Ověření není možné.</value></data>
   <data name="VerifyAllOk" xml:space="preserve"><value>Ověřeno: všechny zapsané soubory ({0}) mají očekávané posuny.</value></data>
   <data name="VerifyPartial" xml:space="preserve"><value>Ověření: očekávané posuny má {0} z {1} souborů, {2} je nemá (viz protokol).</value></data>
-  <data name="TabTimeZone" xml:space="preserve"><value>Časové pásmo</value></data>
-  <data name="TabGps" xml:space="preserve"><value>GPS</value></data>
-  <data name="GpsPlaceholderRoot" xml:space="preserve"><value>Kořenová složka (vyberte nebo přetáhněte)</value></data>
   <data name="GpsTipFilter" xml:space="preserve"><value>Zobrazit vše, jen fotky (včetně RAW) nebo jen videa</value></data>
   <data name="FilterAll" xml:space="preserve"><value>Vše</value></data>
   <data name="FilterPhotos" xml:space="preserve"><value>Fotky</value></data>
   <data name="FilterVideos" xml:space="preserve"><value>Videa</value></data>
-  <data name="GpsKindPhoto" xml:space="preserve"><value>FOTKA</value></data>
-  <data name="GpsKindRaw" xml:space="preserve"><value>RAW</value></data>
-  <data name="GpsKindVideo" xml:space="preserve"><value>VIDEO</value></data>
   <data name="GpsButtonSet" xml:space="preserve"><value>Nastavit</value></data>
   <data name="GpsPlaceholderCoordinates" xml:space="preserve"><value>Souřadnice, např. 50.087465, 14.421253</value></data>
   <data name="GpsTipCoordinates" xml:space="preserve"><value>Vložte zeměpisnou šířku a délku v desetinných stupních a vybrané soubory dostanou polohu bez přetahování</value></data>
   <data name="GpsButtonShowOnMap" xml:space="preserve"><value>Ukázat na mapě</value></data>
-  <data name="GpsButtonUndoSelection" xml:space="preserve"><value>Vrátit u výběru</value></data>
+  <data name="GpsButtonUndoSelection" xml:space="preserve"><value>Vrátit</value></data>
   <data name="GpsButtonDiscardAll" xml:space="preserve"><value>Zahodit vše</value></data>
-  <data name="GpsButtonMap" xml:space="preserve"><value>Mapa…</value></data>
   <data name="GpsMapProvider" xml:space="preserve"><value>Poskytovatel mapy</value></data>
   <data name="GpsPlaceholderAttribution" xml:space="preserve"><value>Uvedení autorství, které poskytovatel vyžaduje</value></data>
   <data name="GpsCustomUrl" xml:space="preserve"><value>Vlastní URL</value></data>
-  <data name="GpsExpanderCommands" xml:space="preserve"><value>Příkazy ExifTool</value></data>
-  <data name="GpsButtonCopyArgFile" xml:space="preserve"><value>Kopírovat soubor argumentů</value></data>
-  <data name="GpsDropHint" xml:space="preserve"><value>Pusťte a soubory se umístí sem (uloží se až tlačítkem Uložit)</value></data>
-  <data name="GpsPickFolder" xml:space="preserve"><value>Vyberte složku.</value></data>
-  <data name="GpsChooseRoot" xml:space="preserve"><value>Vyberte kořenovou složku (Procházet… nebo ji přetáhněte do okna).</value></data>
-  <data name="GpsSelectHint" xml:space="preserve"><value>Vyberte soubory a přetáhněte je na mapu.</value></data>
-  <data name="GpsSelectionOne" xml:space="preserve"><value>{0}: {1}</value></data>
-  <data name="GpsSelectionMany" xml:space="preserve"><value>Vybráno souborů: {0}, s polohou: {1}.</value></data>
-  <data name="GpsPendingCount" xml:space="preserve"><value>Neuložené polohy: {0}</value></data>
+  <data name="GpsDropHint" xml:space="preserve"><value>Pusťte a soubory se umístí sem</value></data>
+  <data name="GpsSelectHint" xml:space="preserve"><value>Nic není vybráno: vyberte fotky v pásu dole.</value></data>
+  <data name="GpsSelectionOne" xml:space="preserve"><value>{0} · {1}</value></data>
+  <data name="GpsSelectionMany" xml:space="preserve"><value>Souborů: {0}, s polohou: {1}</value></data>
+  <data name="GpsPendingCount" xml:space="preserve"><value>Neuložené změny: {0}</value></data>
   <data name="GpsNoPending" xml:space="preserve"><value>Žádné neuložené změny</value></data>
-  <data name="GpsSaveCount" xml:space="preserve"><value>Uložit {0} (Ctrl+S)</value></data>
+  <data name="GpsSaveCount" xml:space="preserve"><value>Uložit ({0})</value></data>
   <data name="GpsSave" xml:space="preserve"><value>Uložit (Ctrl+S)</value></data>
   <data name="GpsFinishSaveFirst" xml:space="preserve"><value>Nejdřív dokončete nebo zrušte ukládání.</value></data>
   <data name="GpsPlaced" xml:space="preserve"><value>Souborů umístěno na {1}: {0}, zatím neuloženo.</value></data>
   <data name="GpsPlacedRejected" xml:space="preserve"><value>Přeskočeno souborů: {0}, do tohoto formátu ExifTool zapisovat neumí.</value></data>
   <data name="GpsLogPlaced" xml:space="preserve"><value>GPS: souborů {0} → {1} (neuloženo)</value></data>
-  <data name="GpsPickRoot" xml:space="preserve"><value>Vyberte složku k procházení</value></data>
   <data name="GpsDiscarded" xml:space="preserve"><value>Neuložené polohy zahozeny.</value></data>
   <data name="GpsNoPositionSelected" xml:space="preserve"><value>Vybrané soubory nemají polohu.</value></data>
-  <data name="GpsConfirm" xml:space="preserve"><value>Zapsat polohy GPS do souborů: {0}, počet volání ExifTool: {1}?</value></data>
+  <data name="GpsConfirm" xml:space="preserve"><value>Zapsat změny do souborů ({0})?</value></data>
   <data name="GpsConfirmOverwrite" xml:space="preserve"><value>Z nich {0} už polohu má a ta bude nahrazena.</value></data>
   <data name="GpsConfirmRaw" xml:space="preserve"><value>RAW soubory ({0}) dostanou polohu do XMP sidecaru; samotné RAW soubory se nemění.</value></data>
   <data name="GpsLogSaving" xml:space="preserve"><value>GPS: ukládám souborů {0}, počet volání ExifTool {1}</value></data>
@@ -164,8 +94,7 @@
   <data name="GpsSavedVerified" xml:space="preserve"><value>Uloženo a ověřeno, souborů: {0}.</value></data>
   <data name="GpsNotVerified" xml:space="preserve"><value>Souborů neprošlo ověřením a zůstávají neuložené: {0} – viz protokol.</value></data>
   <data name="GpsLogNotVerified" xml:space="preserve"><value>GPS NEOVĚŘENO: {0}</value></data>
-  <data name="GpsFolderFiles" xml:space="preserve"><value>Souborů ve složce {1}: {0}</value></data>
-  <data name="GpsFolderPositions" xml:space="preserve"><value>Souborů: {0}, s polohou: {1}, bez polohy: {2}</value></data>
+  <data name="GpsFolderPositions" xml:space="preserve"><value>Souborů ve složce: {0}, s polohou: {1}, bez polohy: {2}</value></data>
   <data name="GpsFolderUnreadable" xml:space="preserve"><value>, nečitelných: {0}</value></data>
   <data name="GpsExifToolNotFound" xml:space="preserve"><value>ExifTool nenalezen ({0}). Nastavte cestu k němu v Nastavení.</value></data>
   <data name="GpsReadFailed" xml:space="preserve"><value>Polohy nelze načíst: {0}</value></data>
@@ -181,13 +110,11 @@
   <data name="BrowserPickFolder" xml:space="preserve"><value>Vyberte vlevo složku.</value></data>
   <data name="ButtonCloseWithoutSaving" xml:space="preserve"><value>Zavřít bez uložení</value></data>
   <data name="ButtonCopyAll" xml:space="preserve"><value>Kopírovat vše</value></data>
-  <data name="ButtonLog" xml:space="preserve"><value>Log</value></data>
   <data name="ButtonSettings" xml:space="preserve"><value>Nastavení</value></data>
   <data name="CheckShowRawJpgSeparately" xml:space="preserve"><value>Zobrazovat RAW a JPEG se stejným názvem odděleně</value></data>
   <data name="ConfirmCloseUnsaved" xml:space="preserve"><value>Máte neuložené změny. Zavřít a zahodit je?</value></data>
-  <data name="GpsDragHint" xml:space="preserve"><value>Přetáhněte vybrané položky z filmového pásu na mapu, nebo zadejte souřadnice. Nic se nezapíše, dokud nestisknete Uložit.</value></data>
-  <data name="GpsHeaderFolder" xml:space="preserve"><value>Složka</value></data>
-  <data name="GpsHeaderSelection" xml:space="preserve"><value>Výběr</value></data>
+  <data name="GpsDragHint" xml:space="preserve"><value>nebo přetáhněte výběr na mapu, případně klikněte na místo pravým tlačítkem.</value></data>
+  <data name="GpsHeaderSelection" xml:space="preserve"><value>Vybráno</value></data>
   <data name="HeaderBrowser" xml:space="preserve"><value>Prohlížeč</value></data>
   <data name="HeaderExifTool" xml:space="preserve"><value>ExifTool</value></data>
   <data name="HeaderSettingsFile" xml:space="preserve"><value>Soubor s nastavením</value></data>
@@ -207,403 +134,90 @@
   <data name="TipSettings" xml:space="preserve"><value>Nastavení (Ctrl+,)</value></data>
   <data name="TipShowRawJpgSeparately" xml:space="preserve"><value>Vypnuto: IMG_0001.ORF a IMG_0001.JPG jsou ve filmovém pásu jedna položka a metadata dostanou oba, jako v Lightroomu Classic.</value></data>
   <data name="TipVideoExtensions" xml:space="preserve"><value>Oddělené čárkou. Zapisovat lze do MP4, MOV a M4V, ostatní se jen zobrazí.</value></data>
-  <data name="ToolGps" xml:space="preserve"><value>GPS</value></data>
+  <data name="ToolGps" xml:space="preserve"><value>Poloha</value></data>
   <data name="ToolTimeZone" xml:space="preserve"><value>Časové pásmo</value></data>
   <data name="StatusExifTool" xml:space="preserve"><value>ExifTool: {0}</value></data>
-  <data name="TzScopeNoFolder" xml:space="preserve"><value>Vyberte vlevo složku.</value></data>
-  <data name="TzScopeTree" xml:space="preserve"><value>Skenovat: tuto složku i všechny podsložky (fotky).</value></data>
-  <data name="TzScopeSelection" xml:space="preserve"><value>Skenovat: vybrané položky ({0}).</value></data>
-  <data name="TzScopeFolder" xml:space="preserve"><value>Skenovat: všechny fotky ve složce ({0}); pro méně položky vyberte.</value></data>
   <data name="TzCheckSubfolders" xml:space="preserve"><value>Včetně podsložek</value></data>
-  <data name="TzTipSubfolders" xml:space="preserve"><value>Skenovat všechny fotky pod touto složkou, nejen filmový pás. Podsložky dědí pásmo této složky, pokud nemají vlastní.</value></data>
+  <data name="TzTipSubfolders" xml:space="preserve"><value>Načíst složku se všemi podsložkami; každá podsložka použije své pásmo.</value></data>
   <data name="TzConfirmSidecars" xml:space="preserve"><value>Raw soubory ({0}) dostanou časové pásmo do XMP sidecaru; samotné raw soubory se nemění.</value></data>
-  <data name="TzLogNothingToScan" xml:space="preserve"><value>Není co skenovat: ve složce ani ve výběru nejsou fotky.</value></data>
   <data name="TzItemWillWrite" xml:space="preserve"><value>→ {0}</value></data>
   <data name="TzItemHasOffset" xml:space="preserve"><value>má {0}</value></data>
   <data name="TzItemSkipped" xml:space="preserve"><value>přeskočeno</value></data>
-  <data name="ToolTimeShift" xml:space="preserve"><value>Posun času</value></data>
-  <data name="ShiftLater" xml:space="preserve"><value>Později</value></data>
-  <data name="ShiftEarlier" xml:space="preserve"><value>Dříve</value></data>
-  <data name="ShiftReferenceHint" xml:space="preserve"><value>Vyberte jednu fotku, u které znáte správný čas, a klikněte na „Použít vybranou fotku“.</value></data>
-  <data name="ShiftReferenceInfo" xml:space="preserve"><value>Reference: {0}, uložený čas {1}</value></data>
-  <data name="ShiftReferenceNoDate" xml:space="preserve"><value>Reference: {0} nemá čas pořízení.</value></data>
-  <data name="ShiftErrorTime" xml:space="preserve"><value>Zadejte čas ve tvaru 2024-07-15 14:30:00.</value></data>
-  <data name="ShiftScopeSelection" xml:space="preserve"><value>Posunout: {0} vybraných fotek.</value></data>
-  <data name="ShiftScopeFolder" xml:space="preserve"><value>Posunout: všech {0} fotek ve složce (pro méně fotek je vyberte).</value></data>
-  <data name="ShiftApplyButton" xml:space="preserve"><value>Použít na {0} souborů</value></data>
-  <data name="ShiftConfirm" xml:space="preserve"><value>Posunout čas pořízení u {0} souborů o {1} (DateTimeOriginal, CreateDate, ModifyDate; RAW v jejich XMP sidecaru)?</value></data>
-  <data name="ShiftSummaryWrite" xml:space="preserve"><value>Bude posunuto: {0}</value></data>
-  <data name="ShiftLogReference" xml:space="preserve"><value>Referenční fotka {0}: uložený čas {1}</value></data>
-  <data name="ShiftLogApplying" xml:space="preserve"><value>Posouvám {0} souborů o {1}…</value></data>
-  <data name="ShiftLogRead" xml:space="preserve"><value>Načtena data {0} souborů; {1} bez času pořízení.</value></data>
-  <data name="ShiftVerifyAllOk" xml:space="preserve"><value>Ověřeno: všech {0} zapsaných souborů má nový čas pořízení.</value></data>
-  <data name="ShiftVerifyPartial" xml:space="preserve"><value>Ověření: {0} z {1} souborů má nový čas pořízení; {2} ne (viz log).</value></data>
-  <data name="ShiftReadNoteNoFiles" xml:space="preserve"><value>fotky ze složky nebo výběru (klikněte na Načíst data)</value></data>
-  <data name="ShiftReadNoteFiles" xml:space="preserve"><value>{0} souborů</value></data>
-  <data name="ShiftItemWillWrite" xml:space="preserve"><value>{0} → {1}</value></data>
-  <data name="ShiftTargetSidecar" xml:space="preserve"><value>XMP sidecar</value></data>
-  <data name="ShiftTargetNewSidecar" xml:space="preserve"><value>nový XMP sidecar</value></data>
-  <data name="ShiftTargetFile" xml:space="preserve"><value>v souboru</value></data>
-  <data name="ShiftStatusWillWrite" xml:space="preserve"><value>bude posunuto</value></data>
-  <data name="ShiftStatusNoShift" xml:space="preserve"><value>posun je nulový</value></data>
-  <data name="ShiftStatusNoDate" xml:space="preserve"><value>bez času pořízení</value></data>
-  <data name="ShiftStatusError" xml:space="preserve"><value>chyba čtení: {0}</value></data>
-  <data name="ShiftModeFixed" xml:space="preserve"><value>O pevnou hodnotu</value></data>
-  <data name="ShiftModeReference" xml:space="preserve"><value>Podle referenční fotky</value></data>
-  <data name="ShiftLabelDays" xml:space="preserve"><value>Dny</value></data>
-  <data name="ShiftLabelHours" xml:space="preserve"><value>Hodiny</value></data>
-  <data name="ShiftLabelMinutes" xml:space="preserve"><value>Minuty</value></data>
-  <data name="ShiftLabelSeconds" xml:space="preserve"><value>Sekundy</value></data>
-  <data name="ShiftButtonUseSelected" xml:space="preserve"><value>Použít vybranou fotku</value></data>
-  <data name="ShiftLabelCorrectTime" xml:space="preserve"><value>Správný čas referenční fotky</value></data>
-  <data name="ShiftLabelShift" xml:space="preserve"><value>Posun:</value></data>
-  <data name="ShiftButtonRead" xml:space="preserve"><value>Načíst data</value></data>
-  <data name="ShiftHeaderHow" xml:space="preserve"><value>Posun</value></data>
-  <data name="ShiftHeaderRead" xml:space="preserve"><value>Načítací příkaz (jen čtení)</value></data>
-  <data name="ShiftHeaderWrite" xml:space="preserve"><value>Zapisovací příkaz (blok pro každý soubor)</value></data>
-  <data name="ShiftColumnCamera" xml:space="preserve"><value>Fotoaparát</value></data>
-  <data name="ShiftColumnCurrent" xml:space="preserve"><value>Současný čas</value></data>
-  <data name="ShiftColumnNew" xml:space="preserve"><value>Nový čas</value></data>
-  <data name="ShiftColumnTarget" xml:space="preserve"><value>Zapisuje se do</value></data>
-  <data name="ShiftNothingToWrite" xml:space="preserve"><value>Zatím není co zapsat – načtěte data a nastavte posun.</value></data>
-  <data name="ShiftIntro" xml:space="preserve"><value>Posune DateTimeOriginal, CreateDate a ModifyDate (EXIF, a XMP pokud je). RAW soubory se nemění: data jdou do XMP sidecaru. Časová pásma zůstávají beze změny.</value></data>
-  <data name="ToolKeywords" xml:space="preserve"><value>Klíčová slova</value></data>
-  <data name="KwLibraryCount" xml:space="preserve"><value>{0} klíčových slov</value></data>
-  <data name="KwPendingCount" xml:space="preserve"><value>Neuložené změny klíčových slov: {0} souborů</value></data>
-  <data name="KwNoPending" xml:space="preserve"><value>Žádné neuložené změny</value></data>
-  <data name="KwRemoved" xml:space="preserve"><value>„{0}“ odebráno z {1} souborů (zatím neuloženo).</value></data>
-  <data name="KwAdded" xml:space="preserve"><value>„{0}“ přidáno k {1} souborům (zatím neuloženo).</value></data>
-  <data name="KwLibraryDeleted" xml:space="preserve"><value>„{0}“ smazáno z knihovny ({1} klíčových slov vč. podřízených). Fotky se nemění.</value></data>
-  <data name="KwImportedFromFolder" xml:space="preserve"><value>Do knihovny přidáno {0} klíčových slov nalezených v této složce.</value></data>
-  <data name="KwPickImport" xml:space="preserve"><value>Import souboru klíčových slov z Lightroomu</value></data>
-  <data name="KwPickExport" xml:space="preserve"><value>Export klíčových slov pro Lightroom</value></data>
-  <data name="KwImported" xml:space="preserve"><value>Importováno {0} nových klíčových slov z {1}.</value></data>
-  <data name="KwExported" xml:space="preserve"><value>Exportováno {0} klíčových slov do {1}.</value></data>
-  <data name="KwConfirm" xml:space="preserve"><value>Zapsat klíčová slova do {0} souborů pomocí {1} volání exiftool?</value></data>
-  <data name="KwConfirmSkipped" xml:space="preserve"><value>{0} souborů nemůže mít klíčová slova (formát) a vynechají se.</value></data>
-  <data name="KwLogSaving" xml:space="preserve"><value>Ukládám klíčová slova {0} souborů v {1} voláních…</value></data>
-  <data name="KwSavedVerified" xml:space="preserve"><value>Uloženo a ověřeno: {0} souborů.</value></data>
-  <data name="KwNotVerified" xml:space="preserve"><value>{0} souborů po uložení nemá očekávaná klíčová slova (viz log).</value></data>
-  <data name="KwSelectFirst" xml:space="preserve"><value>Nejdřív vyberte fotky nebo videa ve filmovém pásu.</value></data>
-  <data name="KwSelectHint" xml:space="preserve"><value>Vyberte fotky nebo videa ve filmovém pásu, uvidíte a změníte jejich klíčová slova.</value></data>
-  <data name="KwSelectionInfo" xml:space="preserve"><value>{0} vybraných položek, {1} klíčových slov.</value></data>
-  <data name="KwFolderInfo" xml:space="preserve"><value>{0} položek, {1} s klíčovými slovy.</value></data>
-  <data name="KwHeaderLibrary" xml:space="preserve"><value>Knihovna klíčových slov</value></data>
-  <data name="KwPlaceholderSearch" xml:space="preserve"><value>Hledat klíčová slova</value></data>
-  <data name="KwButtonAssign" xml:space="preserve"><value>Přiřadit výběru</value></data>
-  <data name="KwButtonDelete" xml:space="preserve"><value>Smazat z knihovny</value></data>
-  <data name="KwButtonFromFolder" xml:space="preserve"><value>Přidat klíčová slova z této složky</value></data>
-  <data name="KwTipFromFolder" xml:space="preserve"><value>Přidá do knihovny klíčová slova, která už fotky v této složce mají.</value></data>
-  <data name="KwButtonImport" xml:space="preserve"><value>Import z Lightroomu…</value></data>
-  <data name="KwButtonExport" xml:space="preserve"><value>Export pro Lightroom…</value></data>
-  <data name="KwTipLightroomFile" xml:space="preserve"><value>Lightroom Classic: Metadata → Import/Export Keywords (textový soubor, jeden tabulátor na úroveň). Synonyma se přeskočí.</value></data>
-  <data name="KwLibraryHint" xml:space="preserve"><value>Dvojklikem přiřadíte klíčové slovo vybraným fotkám. ✓ mají ho všechny vybrané, – jen některé; číslo je počet souborů v této složce.</value></data>
-  <data name="KwHeaderSelection" xml:space="preserve"><value>Klíčová slova výběru</value></data>
-  <data name="KwButtonAdd" xml:space="preserve"><value>Přidat</value></data>
-  <data name="KwPlaceholderNew" xml:space="preserve"><value>Nové klíčové slovo, např. Místa|Norsko</value></data>
-  <data name="KwTipNew" xml:space="preserve"><value>Úrovně oddělte | nebo &gt;. Nové klíčové slovo se přidá i do knihovny.</value></data>
-  <data name="KwTipRemove" xml:space="preserve"><value>Odebrat z vybraných souborů</value></data>
-  <data name="ToolAddress" xml:space="preserve"><value>Adresa</value></data>
-  <data name="AddrScopeSelection" xml:space="preserve"><value>{0} vybraných položek, {1} souborů s GPS.</value></data>
-  <data name="AddrScopeFolder" xml:space="preserve"><value>Všech {0} položek složky, {1} souborů s GPS (pro méně je vyberte).</value></data>
-  <data name="AddrNothingToLookUp" xml:space="preserve"><value>Žádný soubor v rozsahu nemá GPS polohu.</value></data>
-  <data name="AddrProgress" xml:space="preserve"><value>Hledám {0}/{1} ({2} dotazů na OpenStreetMap)…</value></data>
-  <data name="AddrLookedUp" xml:space="preserve"><value>Adresy pro {0} souborů nalezeny pomocí {1} dotazů na OpenStreetMap (zbytek z mezipaměti nebo blízkých fotek).</value></data>
-  <data name="AddrConfirm" xml:space="preserve"><value>Zapsat adresu do {0} souborů pomocí {1} volání exiftool?</value></data>
-  <data name="AddrLogSaving" xml:space="preserve"><value>Ukládám adresy {0} souborů v {1} voláních…</value></data>
-  <data name="AddrSavedVerified" xml:space="preserve"><value>Uloženo a ověřeno: {0} souborů.</value></data>
-  <data name="AddrNotVerified" xml:space="preserve"><value>{0} souborů po uložení nemá očekávanou adresu (viz log).</value></data>
-  <data name="AddrLookupFailed" xml:space="preserve"><value>Hledání adresy selhalo: {0}</value></data>
-  <data name="AddrStatusNoGps" xml:space="preserve"><value>bez GPS polohy</value></data>
-  <data name="AddrStatusWillWrite" xml:space="preserve"><value>bude zapsáno</value></data>
-  <data name="AddrStatusUnchanged" xml:space="preserve"><value>beze změny</value></data>
-  <data name="AddrHeader" xml:space="preserve"><value>Adresa z GPS</value></data>
-  <data name="AddrIntro" xml:space="preserve"><value>Najde místo každé GPS polohy v OpenStreetMap (Nominatim) a vyplní Místo, Město, Kraj/stát, Zemi a kód země, jak je ukazuje Lightroom. Fotky do 100 m od sebe sdílí jeden dotaz; nejvýš jeden dotaz za sekundu.</value></data>
-  <data name="AddrCheckOnlyEmpty" xml:space="preserve"><value>Vyplnit jen prázdná pole</value></data>
-  <data name="AddrButtonLookUp" xml:space="preserve"><value>Najít adresy</value></data>
-  <data name="AddrButtonDiscard" xml:space="preserve"><value>Zahodit nalezené adresy</value></data>
-  <data name="AddrColumnPosition" xml:space="preserve"><value>GPS</value></data>
-  <data name="AddrColumnCurrent" xml:space="preserve"><value>Současná adresa</value></data>
-  <data name="AddrColumnNew" xml:space="preserve"><value>Nová adresa</value></data>
-  <data name="AddrAttribution" xml:space="preserve"><value>Adresy © přispěvatelé OpenStreetMap (ODbL).</value></data>
-  <data name="GpsHeaderFindPlace" xml:space="preserve"><value>Najít místo</value></data>
-  <data name="GpsButtonFind" xml:space="preserve"><value>Najít</value></data>
-  <data name="GpsPlaceholderPlace" xml:space="preserve"><value>Město, adresa nebo místo</value></data>
-  <data name="GpsSearching" xml:space="preserve"><value>Hledám v OpenStreetMap…</value></data>
-  <data name="GpsNoPlaceFound" xml:space="preserve"><value>Nic nenalezeno.</value></data>
-  <data name="ToolBackups" xml:space="preserve"><value>Zálohy</value></data>
-  <data name="BakConfirmDelete" xml:space="preserve"><value>Přesunout {0} záloh ({1}) do koše? Změny zapsané do fotek tím zůstanou; vrátit je půjde už jen z koše.</value></data>
-  <data name="BakConfirmRestore" xml:space="preserve"><value>Obnovit {0} souborů ze záloh? Všechny změny zapsané od vytvoření zálohy se vrátí a záloha se odstraní.</value></data>
-  <data name="BakDeleted" xml:space="preserve"><value>Do koše přesunuto {0} z {1} záloh.</value></data>
-  <data name="BakRestored" xml:space="preserve"><value>Obnoveno {0} souborů ze záloh (návratový kód {1}).</value></data>
-  <data name="BakNone" xml:space="preserve"><value>Žádné zálohy _original.</value></data>
-  <data name="BakSummary" xml:space="preserve"><value>{0} záloh, {1}. Označeno: {2} ({3}). Bez původního souboru: {4}.</value></data>
-  <data name="BakOriginalExists" xml:space="preserve"><value>soubor existuje</value></data>
-  <data name="BakOriginalMissing" xml:space="preserve"><value>soubor chybí</value></data>
-  <data name="BakHeader" xml:space="preserve"><value>Zálohy ExifToolu (*_original)</value></data>
-  <data name="BakIntro" xml:space="preserve"><value>Když je zapnuté „Ponechat zálohy“, ExifTool si před každou změnou uloží kopii souboru (IMG_1.JPG → IMG_1.JPG_original). Až budete se změnami spokojeni, přesuňte zálohy do koše; nebo je obnovte a změny tím vraťte.</value></data>
-  <data name="BakButtonRescan" xml:space="preserve"><value>Znovu načíst</value></data>
-  <data name="BakButtonAll" xml:space="preserve"><value>Označit vše</value></data>
-  <data name="BakButtonNone" xml:space="preserve"><value>Zrušit označení</value></data>
-  <data name="BakButtonDelete" xml:space="preserve"><value>Přesunout označené zálohy do koše</value></data>
-  <data name="BakButtonRestore" xml:space="preserve"><value>Obnovit označené (vrátit změny)</value></data>
-  <data name="BakTipRestore" xml:space="preserve"><value>Soubor dostane zpět svou zálohu (ExifTool -restore_original); zálohy bez souboru se přeskočí.</value></data>
-  <data name="BakButtonConfirm" xml:space="preserve"><value>Potvrdit</value></data>
-  <data name="BakColumnSize" xml:space="preserve"><value>Velikost</value></data>
-  <data name="BakColumnDate" xml:space="preserve"><value>Datum zálohy</value></data>
-  <data name="BakColumnOriginal" xml:space="preserve"><value>Upravený soubor</value></data>
   <data name="GpsFolderNoPositions" xml:space="preserve"><value>Žádný soubor v této složce zatím nemá polohu.</value></data>
   <data name="GpsAllHavePositions" xml:space="preserve"><value>Všechny soubory v této složce mají polohu.</value></data>
   <data name="GpsSelectedWithout" xml:space="preserve"><value>Vybráno souborů bez polohy: {0}. Přetáhněte je na mapu.</value></data>
-  <data name="GpsButtonShowFolder" xml:space="preserve"><value>Ukázat vše na mapě</value></data>
-  <data name="GpsButtonSelectWithout" xml:space="preserve"><value>Vybrat soubory bez GPS</value></data>
+  <data name="GpsButtonShowFolder" xml:space="preserve"><value>Celá složka</value></data>
+  <data name="GpsButtonSelectWithout" xml:space="preserve"><value>Vybrat soubory bez polohy</value></data>
   <data name="GpsTipSelectWithout" xml:space="preserve"><value>Vybere všechny soubory ve složce, které ještě nemají polohu</value></data>
-  <data name="GpsPinHint" xml:space="preserve"><value>Mapa ukazuje všechny soubory ve složce, které mají polohu. Kliknutím na špendlík vyberete jeho soubory.</value></data>
-  <data name="ToolRating" xml:space="preserve"><value>Hodnocení a popis</value></data>
-  <data name="RatingPendingCount" xml:space="preserve"><value>Neuložené hodnocení, štítek nebo text: {0} soubor(ů)</value></data>
-  <data name="RatingNoPending" xml:space="preserve"><value>Žádné neuložené změny</value></data>
-  <data name="RatingConfirm" xml:space="preserve"><value>Zapsat hodnocení, štítek a text do {0} soubor(ů) v {1} volání ExifToolu?</value></data>
-  <data name="RatingLogSaving" xml:space="preserve"><value>Ukládám hodnocení, štítek a text: {0} soubor(ů), {1} volání</value></data>
-  <data name="RatingSelectFirst" xml:space="preserve"><value>Nejdřív vyberte fotky ve filmovém pásu.</value></data>
-  <data name="RatingChanged" xml:space="preserve"><value>Změněno souborů: {0}. Zapíše se až po Uložit.</value></data>
-  <data name="RatingSelectHint" xml:space="preserve"><value>Vyberte fotky ve filmovém pásu a klikněte na hvězdičky nebo barvu, případně stiskněte 0–5 a 6–9.</value></data>
-  <data name="RatingNotRead" xml:space="preserve"><value>Vybrané soubory ještě nejsou načtené (nebo chybí ExifTool).</value></data>
-  <data name="RatingSelectionInfo" xml:space="preserve"><value>Vybráno položek: {0}</value></data>
-  <data name="RatingMixed" xml:space="preserve"><value>různé</value></data>
-  <data name="RatingNone" xml:space="preserve"><value>žádné</value></data>
-  <data name="RatingFolderInfo" xml:space="preserve"><value>Souborů: {0}, s hodnocením: {1}, se štítkem: {2}</value></data>
-  <data name="RatingHeaderSelection" xml:space="preserve"><value>Výběr</value></data>
-  <data name="RatingHeaderStars" xml:space="preserve"><value>Hvězdičky</value></data>
-  <data name="RatingHeaderLabel" xml:space="preserve"><value>Barevný štítek</value></data>
-  <data name="RatingButtonNoStars" xml:space="preserve"><value>Bez hvězdiček</value></data>
-  <data name="RatingButtonNoLabel" xml:space="preserve"><value>Bez štítku</value></data>
-  <data name="RatingKeysHint" xml:space="preserve"><value>Klávesy jako v Lightroomu: 0–5 hvězdičky, 6 červená, 7 žlutá, 8 zelená, 9 modrá. Barva, kterou už mají všechny vybrané soubory, se odebere.</value></data>
-  <data name="RatingWhereHint" xml:space="preserve"><value>Zapisuje se do XMP (xmp:Rating, xmp:Label, dc:title, dc:description), které čte Lightroom; fotky, které už mají IPTC, dostanou i IPTC titulek a popis; RAW soubory dostanou XMP sidecar. Štítky mají anglické názvy jako v Lightroomu (Red, Yellow …).</value></data>
-  <data name="LabelRed" xml:space="preserve"><value>Červená</value></data>
-  <data name="LabelYellow" xml:space="preserve"><value>Žlutá</value></data>
-  <data name="LabelGreen" xml:space="preserve"><value>Zelená</value></data>
-  <data name="LabelBlue" xml:space="preserve"><value>Modrá</value></data>
-  <data name="LabelPurple" xml:space="preserve"><value>Fialová</value></data>
-  <data name="ToolDuplicates" xml:space="preserve"><value>Duplicity</value></data>
-  <data name="DupModeContent" xml:space="preserve"><value>Shodné soubory (stejný obsah)</value></data>
-  <data name="DupModeTime" xml:space="preserve"><value>Stejný čas pořízení a fotoaparát</value></data>
-  <data name="DupScanning" xml:space="preserve"><value>Hledám duplicity…</value></data>
-  <data name="DupLogScanned" xml:space="preserve"><value>Duplicity v {0}: zkontrolováno souborů {1}, nalezeno skupin {2}</value></data>
-  <data name="DupNothingChecked" xml:space="preserve"><value>Není zaškrtnutý žádný soubor.</value></data>
-  <data name="DupWholeGroup" xml:space="preserve"><value>Skupin, které by přišly o všechny soubory: {0}. V každé skupině nechte aspoň jeden soubor nezaškrtnutý.</value></data>
-  <data name="DupConfirmDelete" xml:space="preserve"><value>Přesunout {0} soubor(ů) ({1}) do koše?</value></data>
-  <data name="DupDeleted" xml:space="preserve"><value>Do koše přesunuto {0} z {1} souborů.</value></data>
-  <data name="DupNotScanned" xml:space="preserve"><value>Stiskněte Hledat a najdu duplicity v této složce.</value></data>
-  <data name="DupNone" xml:space="preserve"><value>Žádné duplicity nenalezeny.</value></data>
-  <data name="DupSummary" xml:space="preserve"><value>Skupin: {0}, souborů: {1}; zaškrtnuto {2} ({3}).</value></data>
-  <data name="DupKeep" xml:space="preserve"><value>ponechat</value></data>
-  <data name="DupColumnGroup" xml:space="preserve"><value>Skupina</value></data>
-  <data name="DupColumnKeep" xml:space="preserve"><value>Návrh</value></data>
-  <data name="DupHeader" xml:space="preserve"><value>Duplicity</value></data>
-  <data name="DupIntro" xml:space="preserve"><value>Shodné soubory se hledají podle obsahu (k odstranění jsou zaškrtnuté všechny kromě ponechaného). Stejný čas pořízení najde znovu exportované nebo upravené kopie; ty zaškrtněte sami. Soubory jednoho snímku (RAW+JPG) nejsou duplicity. Odstraněné soubory jdou do koše.</value></data>
-  <data name="DupButtonScan" xml:space="preserve"><value>Hledat</value></data>
-  <data name="DupButtonCheckCopies" xml:space="preserve"><value>Zaškrtnout kopie</value></data>
-  <data name="DupButtonDelete" xml:space="preserve"><value>Přesunout zaškrtnuté do koše…</value></data>
-  <data name="DupColumnModified" xml:space="preserve"><value>Změněno</value></data>
   <data name="TipToolUnsaved" xml:space="preserve"><value>Neuložené změny v tomto nástroji</value></data>
-  <data name="ClipSelectOne" xml:space="preserve"><value>Pro kopírování polohy a metadat (Ctrl+Shift+C) vyberte právě jednu položku.</value></data>
-  <data name="ClipCopied" xml:space="preserve"><value>Zkopírováno: {0}. Vyberte položky a vložte pomocí Ctrl+Shift+V.</value></data>
-  <data name="ClipEmpty" xml:space="preserve"><value>Zatím nic nezkopírováno: vyberte jednu položku a stiskněte Ctrl+Shift+C.</value></data>
-  <data name="ClipSelectTargets" xml:space="preserve"><value>Vyberte položky, do kterých se má vložit.</value></data>
-  <data name="ClipPasteTarget" xml:space="preserve"><value>Vložit do {0} položek z {1}:</value></data>
-  <data name="ClipNothingChanged" xml:space="preserve"><value>Nic se nezměnilo: vybrané položky už tyto hodnoty mají.</value></data>
-  <data name="ClipPasted" xml:space="preserve"><value>Vloženo do {0} položek. Neuloženo v: {1}. Uložte tam pomocí Ctrl+S.</value></data>
-  <data name="ClipKeywordCount" xml:space="preserve"><value>klíčová slova: {0}</value></data>
-  <data name="ClipLocation" xml:space="preserve"><value>Poloha</value></data>
-  <data name="ClipRating" xml:space="preserve"><value>Hodnocení</value></data>
-  <data name="ClipLabel" xml:space="preserve"><value>Barevný štítek</value></data>
-  <data name="ClipKeywords" xml:space="preserve"><value>Klíčová slova (přidat)</value></data>
-  <data name="ClipPasteHint" xml:space="preserve"><value>Zatím se nic nezapisuje: hodnoty se stanou neuloženými změnami v nástrojích GPS, Hodnocení a popis a Klíčová slova. Zaškrtnutá prázdná hodnota se smaže.</value></data>
-  <data name="ClipButtonPaste" xml:space="preserve"><value>Vložit</value></data>
-  <data name="ToolImport" xml:space="preserve"><value>Import</value></data>
-  <data name="ImpPatternInvalid" xml:space="preserve"><value>Neplatný vzor složek</value></data>
-  <data name="ImpPickSource" xml:space="preserve"><value>Složka karty, ze které importovat</value></data>
-  <data name="ImpPickDestination" xml:space="preserve"><value>Složka, do které importovat</value></data>
-  <data name="ImpSourceMissing" xml:space="preserve"><value>Vyberte složku karty (například E:\DCIM).</value></data>
-  <data name="ImpDestinationMissing" xml:space="preserve"><value>Vyberte cílovou složku (celou cestu).</value></data>
-  <data name="ImpNested" xml:space="preserve"><value>Složka karty a cíl nesmí být jedna v druhé.</value></data>
-  <data name="ImpReading" xml:space="preserve"><value>Načítám časy pořízení {0} souborů…</value></data>
-  <data name="ImpLogPreview" xml:space="preserve"><value>Náhled importu z {0}: souborů {1}, ke zkopírování {2}</value></data>
-  <data name="ImpConfirm" xml:space="preserve"><value>Zkopírovat {0} soubor(ů) ({1}) do {2}? Z karty se jen čte.</value></data>
-  <data name="ImpConfirmZone" xml:space="preserve"><value>Nové složky dostanou časové pásmo {0} a fotky hned dostanou jeho posun.</value></data>
-  <data name="ImpConfirmZoneFolders" xml:space="preserve"><value>Nové složky dostanou časové pásmo {0} (posun zapíšete později v nástroji Časové pásmo).</value></data>
-  <data name="ImpCopying" xml:space="preserve"><value>Kopíruji {0} z {1}…</value></data>
-  <data name="ImpDone" xml:space="preserve"><value>Zkopírováno {0} z {1} souborů do {2} složek.</value></data>
-  <data name="ImpFailed" xml:space="preserve"><value>Nezdařilo se: {0} soubor(ů), viz log.</value></data>
-  <data name="ImpWritingZone" xml:space="preserve"><value>Zapisuji časové pásmo {1} do {0} fotek…</value></data>
-  <data name="ImpZoneWritten" xml:space="preserve"><value>Časové pásmo {1} zapsáno do {0} fotek.</value></data>
-  <data name="ImpZoneFailed" xml:space="preserve"><value>Zápis časového pásma selhal v {0} volání ExifToolu, viz log.</value></data>
-  <data name="ImpNotPreviewed" xml:space="preserve"><value>Vyberte složku karty a stiskněte Náhled.</value></data>
-  <data name="ImpSummary" xml:space="preserve"><value>Souborů: {0}; ke zkopírování {1} ({2}), už importováno {3}, složek {4}. Bez času pořízení (použito datum souboru, označeno *): {5}.</value></data>
-  <data name="ImpStatusCopy" xml:space="preserve"><value>zkopírovat</value></data>
-  <data name="ImpStatusThere" xml:space="preserve"><value>už importováno</value></data>
-  <data name="ImpColumnTaken" xml:space="preserve"><value>Pořízeno</value></data>
-  <data name="ImpColumnTarget" xml:space="preserve"><value>Cíl</value></data>
-  <data name="ImpHeaderSource" xml:space="preserve"><value>Paměťová karta</value></data>
-  <data name="ImpPlaceholderSource" xml:space="preserve"><value>Například E:\DCIM</value></data>
-  <data name="ImpButtonBrowse" xml:space="preserve"><value>Procházet…</value></data>
-  <data name="ImpButtonCurrent" xml:space="preserve"><value>Aktuální složka</value></data>
-  <data name="ImpHeaderDestination" xml:space="preserve"><value>Cíl a složky</value></data>
-  <data name="ImpTipPattern" xml:space="preserve"><value>Složky podle data pořízení: formát data, / odděluje složky (yyyy/yyyy-MM-dd, yyyy/MM, …)</value></data>
-  <data name="ImpHeaderZone" xml:space="preserve"><value>Časové pásmo fotek</value></data>
-  <data name="ImpCheckWriteZone" xml:space="preserve"><value>Hned po zkopírování zapsat posun časového pásma do fotek</value></data>
-  <data name="ImpButtonPreview" xml:space="preserve"><value>Náhled</value></data>
-  <data name="ImpButtonImport" xml:space="preserve"><value>Importovat…</value></data>
-  <data name="ImpButtonConfirm" xml:space="preserve"><value>Zkopírovat</value></data>
-  <data name="ImpButtonOpen" xml:space="preserve"><value>Otevřít importovanou složku</value></data>
-  <data name="ImpIntro" xml:space="preserve"><value>Fotky a videa se kopírují (nikdy nepřesouvají) podle data pořízení; RAW a jeho JPEG zůstanou spolu. Nic se nepřepíše: obsazené jméno dostane _1, _2 …, už importované soubory se přeskočí. Z karty se jen čte.</value></data>
-  <data name="RatingHeaderText" xml:space="preserve"><value>Titulek a popis</value></data>
-  <data name="RatingPlaceholderTitle" xml:space="preserve"><value>Titulek</value></data>
-  <data name="RatingPlaceholderCaption" xml:space="preserve"><value>Popis (může mít více řádků)</value></data>
-  <data name="RatingPlaceholderDiffers" xml:space="preserve"><value>(různé, napsáním nahradíte u všech)</value></data>
-  <data name="RatingButtonApplyText" xml:space="preserve"><value>Nastavit výběru</value></data>
-  <data name="RatingTextHint" xml:space="preserve"><value>Vyprázdněné pole text odstraní.</value></data>
-  <data name="ClipText" xml:space="preserve"><value>Titulek a popis</value></data>
-  <data name="ClipTipText" xml:space="preserve"><value>Nahradí titulek a popis výběru (výchozí vypnuto: bývají u každé fotky jiné)</value></data>
-  <data name="ToolChecks" xml:space="preserve"><value>Kontrola</value></data>
-  <data name="ChkRunning" xml:space="preserve"><value>Kontroluji časy pořízení…</value></data>
-  <data name="ChkLog" xml:space="preserve"><value>Kontrola {0}: fotek {1}, nálezů {2}</value></data>
-  <data name="ChkNotRun" xml:space="preserve"><value>Stiskněte Zkontrolovat a prohlédnu fotky v této složce.</value></data>
-  <data name="ChkNone" xml:space="preserve"><value>Vše sedí: každá fotka má datum i časové pásmo a časy jdou podle čísel souborů.</value></data>
-  <data name="ChkSummary" xml:space="preserve"><value>Bez data: {0}, bez časového pásma: {1}, jiný posun: {2}, čas mimo sérii: {3}.</value></data>
-  <data name="ChkKindNoDate" xml:space="preserve"><value>Chybí datum pořízení</value></data>
-  <data name="ChkKindNoOffset" xml:space="preserve"><value>Chybí časové pásmo</value></data>
-  <data name="ChkKindOtherOffset" xml:space="preserve"><value>Jiné časové pásmo</value></data>
-  <data name="ChkKindTimeOutOfSeries" xml:space="preserve"><value>Čas mimo sérii</value></data>
-  <data name="ChkDetailOffset" xml:space="preserve"><value>Posun {0}, většina fotek ve složce má {1}</value></data>
-  <data name="ChkDetailTime" xml:space="preserve"><value>o {0} mimo sousední snímky ze stejného fotoaparátu</value></data>
-  <data name="ChkDetailNoOffset" xml:space="preserve"><value>Nastavte ho v nástroji Časové pásmo</value></data>
-  <data name="ChkDetailNoDate" xml:space="preserve"><value>Chybí DateTimeOriginal i CreateDate</value></data>
-  <data name="ChkColumnProblem" xml:space="preserve"><value>Problém</value></data>
-  <data name="ChkColumnDetail" xml:space="preserve"><value>Podrobnosti</value></data>
-  <data name="ChkHeader" xml:space="preserve"><value>Kontrola časů</value></data>
-  <data name="ChkIntro" xml:space="preserve"><value>Najde fotky bez data pořízení nebo časového pásma, s jiným posunem než zbytek složky a s časem, který nesedí mezi sousední snímky stejného fotoaparátu (podle čísla souboru). Nic se nemění.</value></data>
-  <data name="ChkTolerance" xml:space="preserve"><value>Tolerance (minuty)</value></data>
-  <data name="ChkButtonRun" xml:space="preserve"><value>Zkontrolovat</value></data>
-  <data name="ChkButtonSelectAll" xml:space="preserve"><value>Vybrat všechny nalezené</value></data>
-  <data name="ChkFixHint" xml:space="preserve"><value>Kliknutím na řádek vyberete fotku ve filmovém pásu; opravte ji pak v nástroji Časové pásmo nebo Posun času.</value></data>
-  <data name="UpdBanner" xml:space="preserve"><value>Je k dispozici PhotoTools {0} (máte {1}).</value></data>
-  <data name="UpdSkipped" xml:space="preserve"><value>Aktualizace {0} přeskočena; při startu už nebude nabízena.</value></data>
-  <data name="UpdChecking" xml:space="preserve"><value>Hledám aktualizace…</value></data>
-  <data name="UpdAvailable" xml:space="preserve"><value>Je k dispozici verze {0}.</value></data>
-  <data name="UpdUpToDate" xml:space="preserve"><value>PhotoTools {0} je aktuální.</value></data>
-  <data name="UpdFailed" xml:space="preserve"><value>Kontrola aktualizací selhala: {0}</value></data>
-  <data name="UpdButtonDownload" xml:space="preserve"><value>Stáhnout…</value></data>
-  <data name="UpdButtonLater" xml:space="preserve"><value>Později</value></data>
-  <data name="UpdButtonSkip" xml:space="preserve"><value>Přeskočit tuto verzi</value></data>
-  <data name="UpdHeader" xml:space="preserve"><value>Aktualizace</value></data>
-  <data name="UpdCheckAtStart" xml:space="preserve"><value>Při startu zkontrolovat novou verzi (jednou denně)</value></data>
-  <data name="UpdTipCheckAtStart" xml:space="preserve"><value>Zeptá se GitHubu na nejnovější vydání PhotoTools. Nic se nestahuje ani neinstaluje bez vás.</value></data>
-  <data name="UpdButtonCheckNow" xml:space="preserve"><value>Zkontrolovat teď</value></data>
-  <data name="FltRatingAny" xml:space="preserve"><value>Jakékoli hodnocení</value></data>
-  <data name="FltRating1" xml:space="preserve"><value>★ a více</value></data>
-  <data name="FltRating2" xml:space="preserve"><value>★★ a více</value></data>
-  <data name="FltRating3" xml:space="preserve"><value>★★★ a více</value></data>
-  <data name="FltRating4" xml:space="preserve"><value>★★★★ a více</value></data>
-  <data name="FltRating5" xml:space="preserve"><value>★★★★★</value></data>
-  <data name="FltLabelAny" xml:space="preserve"><value>Jakýkoli štítek</value></data>
-  <data name="FltLabelNone" xml:space="preserve"><value>Bez štítku</value></data>
-  <data name="FltPositionAny" xml:space="preserve"><value>S polohou i bez</value></data>
-  <data name="FltPositionWith" xml:space="preserve"><value>S polohou</value></data>
-  <data name="FltPositionWithout" xml:space="preserve"><value>Bez polohy</value></data>
-  <data name="FltAny" xml:space="preserve"><value>— libovolný —</value></data>
-  <data name="FltReading" xml:space="preserve"><value>Načítám metadata pro filtr…</value></data>
   <data name="FltReadFailed" xml:space="preserve"><value>Filtr nemohl načíst metadata: {0}</value></data>
   <data name="FltShown" xml:space="preserve"><value>{0} z {1} položek (filtrováno)</value></data>
-  <data name="FltButton" xml:space="preserve"><value>Filtr</value></data>
-  <data name="FltTip" xml:space="preserve"><value>Zobrazit jen fotky s daným hodnocením, štítkem, klíčovým slovem, polohou, fotoaparátem nebo objektivem</value></data>
-  <data name="FltRating" xml:space="preserve"><value>Hodnocení</value></data>
-  <data name="FltLabel" xml:space="preserve"><value>Štítek</value></data>
-  <data name="FltKeyword" xml:space="preserve"><value>Klíčové slovo</value></data>
-  <data name="FltKeywordHint" xml:space="preserve"><value>Část klíčového slova, např. praha</value></data>
-  <data name="FltPosition" xml:space="preserve"><value>Poloha</value></data>
-  <data name="FltCamera" xml:space="preserve"><value>Fotoaparát</value></data>
-  <data name="FltLens" xml:space="preserve"><value>Objektiv</value></data>
-  <data name="FltClear" xml:space="preserve"><value>Zrušit filtr</value></data>
-  <data name="InfoHeader" xml:space="preserve"><value>Info</value></data>
-  <data name="InfoNoSelection" xml:space="preserve"><value>není vybraná fotka</value></data>
-  <data name="InfoManySelected" xml:space="preserve"><value>vybráno {0}</value></data>
+  <data name="InfoNoSelection" xml:space="preserve"><value>Nic není vybráno</value></data>
+  <data name="InfoManySelected" xml:space="preserve"><value>Vybráno: {0}</value></data>
   <data name="InfoTaken" xml:space="preserve"><value>Pořízeno</value></data>
-  <data name="InfoCamera" xml:space="preserve"><value>Fotoaparát</value></data>
+  <data name="InfoCamera" xml:space="preserve"><value>Přístroj</value></data>
   <data name="InfoLens" xml:space="preserve"><value>Objektiv</value></data>
   <data name="InfoExposure" xml:space="preserve"><value>Expozice</value></data>
-  <data name="InfoDimensions" xml:space="preserve"><value>Rozměr</value></data>
-  <data name="InfoRating" xml:space="preserve"><value>Hodnocení</value></data>
-  <data name="InfoKeywords" xml:space="preserve"><value>Klíč. slova</value></data>
-  <data name="InfoPosition" xml:space="preserve"><value>Poloha</value></data>
-  <data name="InfoYes" xml:space="preserve"><value>ano</value></data>
-  <data name="InfoNo" xml:space="preserve"><value>ne</value></data>
-  <data name="InfoFile" xml:space="preserve"><value>Soubor</value></data>
-  <data name="InfoShowAll" xml:space="preserve"><value>Všechna metadata…</value></data>
-  <data name="InfoHideAll" xml:space="preserve"><value>Skrýt všechna metadata</value></data>
-  <data name="InfoSearchHint" xml:space="preserve"><value>Hledat, např. lens</value></data>
+  <data name="InfoDimensions" xml:space="preserve"><value>Rozměry</value></data>
+  <data name="InfoPosition" xml:space="preserve"><value>GPS</value></data>
+  <data name="InfoFile" xml:space="preserve"><value>Typ</value></data>
   <data name="InfoError" xml:space="preserve"><value>Chyba</value></data>
-  <data name="TplHeader" xml:space="preserve"><value>Autor a autorská práva</value></data>
-  <data name="TplNone" xml:space="preserve"><value>Zatím žádná šablona – vytvořte ji tlačítkem Nová</value></data>
-  <data name="TplApply" xml:space="preserve"><value>Použít na výběr</value></data>
-  <data name="TplEdit" xml:space="preserve"><value>Upravit</value></data>
-  <data name="TplNew" xml:space="preserve"><value>Nová</value></data>
-  <data name="TplDelete" xml:space="preserve"><value>Smazat</value></data>
-  <data name="TplName" xml:space="preserve"><value>Název šablony</value></data>
-  <data name="TplCreator" xml:space="preserve"><value>Autor</value></data>
-  <data name="TplCreatorHint" xml:space="preserve"><value>např. Jan Novák</value></data>
-  <data name="TplRights" xml:space="preserve"><value>Autorská práva</value></data>
-  <data name="TplRightsHint" xml:space="preserve"><value>např. © {year} Jan Novák</value></data>
-  <data name="TplEmail" xml:space="preserve"><value>E-mail</value></data>
-  <data name="TplWebsite" xml:space="preserve"><value>Web</value></data>
-  <data name="TplPhone" xml:space="preserve"><value>Telefon</value></data>
-  <data name="TplHint" xml:space="preserve"><value>Prázdná pole se nepoužijí. {year} se nahradí aktuálním rokem. Zapisuje se do XMP (dc:creator, dc:rights, kontakt IPTC) a do IPTC By-line / Copyright Notice, pokud fotka IPTC má.</value></data>
-  <data name="TplSave" xml:space="preserve"><value>Uložit šablonu</value></data>
-  <data name="TplNewName" xml:space="preserve"><value>Moje šablona</value></data>
-  <data name="TplApplied" xml:space="preserve"><value>Šablona {0} nastavena u {1} souborů; uložte Ctrl+S.</value></data>
-  <data name="TplSaved" xml:space="preserve"><value>Šablona {0} uložena.</value></data>
-  <data name="TplDeleted" xml:space="preserve"><value>Šablona {0} smazána.</value></data>
-  <data name="TplNoValueCreator" xml:space="preserve"><value>bez autora</value></data>
-  <data name="TplNoValueRights" xml:space="preserve"><value>bez autorských práv</value></data>
-  <data name="TourTip" xml:space="preserve"><value>Průvodce aplikací (F1)</value></data>
-  <data name="TourClose" xml:space="preserve"><value>Zavřít průvodce (F1 nebo ? ho spustí znovu)</value></data>
-  <data name="TourBack" xml:space="preserve"><value>Zpět</value></data>
-  <data name="TourNext" xml:space="preserve"><value>Další</value></data>
-  <data name="TourDone" xml:space="preserve"><value>Hotovo</value></data>
-  <data name="TourWelcomeTitle" xml:space="preserve"><value>Vítejte v PhotoTools</value></data>
-  <data name="TourWelcomeText" xml:space="preserve"><value>PhotoTools spravuje metadata fotek a videí: datum a časové pásmo, GPS, klíčová slova, hodnocení, popisky, adresy. Pixely nikdy nemění. Tahle krátká prohlídka ukáže, kde co je; kdykoli ji znovu spustíte klávesou F1 nebo tlačítkem ? vpravo nahoře.</value></data>
-  <data name="TourToolsTitle" xml:space="preserve"><value>Nástroje</value></data>
-  <data name="TourToolsText" xml:space="preserve"><value>Každá záložka je jeden nástroj. Všechny pracují se stejnou složkou a stejným výběrem ve filmovém pásu. Tečka u záložky znamená neuložené změny v tom nástroji.</value></data>
-  <data name="TourFoldersTitle" xml:space="preserve"><value>Složky</value></data>
-  <data name="TourFoldersText" xml:space="preserve"><value>Tady vyberete složku. ★ připne aktuální složku mezi oblíbené nahoře, ⟳ (F5) ji načte znovu. Vedle názvu složky je vidět nastavené časové pásmo.</value></data>
-  <data name="TourFilmstripTitle" xml:space="preserve"><value>Filmový pás</value></data>
-  <data name="TourFilmstripText" xml:space="preserve"><value>Fotky a videa ze složky. Klik, Ctrl+klik nebo Shift+klik vybírá; nástroje pracují s výběrem. RAW a jeho JPEG jsou jedna položka. Dvojklik otevře soubor v systémovém prohlížeči. Přetažením oddělovače nad pásem zvětšíte náhledy.</value></data>
-  <data name="TourFilterTitle" xml:space="preserve"><value>Filtr</value></data>
-  <data name="TourFilterText" xml:space="preserve"><value>Zobrazí jen některé fotky: podle hodnocení, barevného štítku, klíčového slova, s polohou nebo bez, podle fotoaparátu či objektivu. Aktivní filtr ukazuje vedle tlačítka souhrn s ✕.</value></data>
-  <data name="TourInfoTitle" xml:space="preserve"><value>Info</value></data>
-  <data name="TourInfoText" xml:space="preserve"><value>Fotoaparát, objektiv, expozice, datum, hodnocení a klíčová slova vybrané fotky. Všechna metadata… vypíšou všechny údaje i s hledáním. Klikem na záhlaví panel sbalíte.</value></data>
-  <data name="TourImportTitle" xml:space="preserve"><value>Import</value></data>
-  <data name="TourImportText" xml:space="preserve"><value>Zkopíruje fotky z paměťové karty do složek podle data (vzor jako yyyy/yyyy-MM-dd) a rovnou může zapsat časové pásmo cesty. Už importované soubory pozná a přeskočí.</value></data>
-  <data name="TourGpsTitle" xml:space="preserve"><value>GPS</value></data>
-  <data name="TourGpsText" xml:space="preserve"><value>Umístění fotek na mapu: přetáhněte je z filmového pásu (nebo ze správce souborů) na mapu, vyhledejte místo, nebo vložte souřadnice. Mapa složky ukáže všechny fotky s polohou a vybere ty bez ní.</value></data>
-  <data name="TourTimeZoneTitle" xml:space="preserve"><value>Časové pásmo</value></data>
-  <data name="TourTimeZoneText" xml:space="preserve"><value>Doplní fotkám chybějící posun časového pásma (OffsetTimeOriginal …) podle pásma zvoleného pro složku. Samotné časy zůstanou, jak jsou.</value></data>
-  <data name="TourTimeShiftTitle" xml:space="preserve"><value>Posun času</value></data>
-  <data name="TourTimeShiftText" xml:space="preserve"><value>Opraví špatně nastavené hodiny fotoaparátu: o pevný posun, nebo podle jedné referenční fotky, u které znáte správný čas.</value></data>
-  <data name="TourKeywordsTitle" xml:space="preserve"><value>Klíčová slova</value></data>
-  <data name="TourKeywordsText" xml:space="preserve"><value>Hierarchická klíčová slova jako v Lightroomu (Místa &gt; Česko &gt; Praha) z vlastní knihovny; import a export textového souboru klíčových slov z Lightroomu.</value></data>
-  <data name="TourRatingTitle" xml:space="preserve"><value>Hodnocení a popis</value></data>
-  <data name="TourRatingText" xml:space="preserve"><value>Hvězdičky a barevné štítky (klávesy 0–5 a 6–9 jako v Lightroomu), titulek a popis a šablony autora a autorských práv jedním klikem.</value></data>
-  <data name="TourAddressTitle" xml:space="preserve"><value>Adresa</value></data>
-  <data name="TourAddressText" xml:space="preserve"><value>Doplní město, kraj, zemi a místo podle GPS polohy (OpenStreetMap Nominatim), abyste fotky našli podle místa.</value></data>
-  <data name="TourChecksTitle" xml:space="preserve"><value>Kontrola</value></data>
-  <data name="TourChecksText" xml:space="preserve"><value>Najde, co nesedí: fotky bez data nebo časového pásma, s jiným posunem než zbytek, nebo s časem daleko mimo řadu.</value></data>
-  <data name="TourDuplicatesTitle" xml:space="preserve"><value>Duplicity</value></data>
-  <data name="TourDuplicatesText" xml:space="preserve"><value>Najde stejné soubory nebo snímky pořízené ve stejný okamžik a přebytečné kopie přesune do koše, nikdy celou skupinu.</value></data>
-  <data name="TourBackupsTitle" xml:space="preserve"><value>Zálohy</value></data>
-  <data name="TourBackupsText" xml:space="preserve"><value>ExifTool při zápisu nechává originál jako NÁZEV_original. Tady originály obnovíte nebo zálohy uklidíte, až budete spokojení.</value></data>
-  <data name="TourSaveTitle" xml:space="preserve"><value>Nic se nezapíše, dokud neuložíte</value></data>
-  <data name="TourSaveText" xml:space="preserve"><value>Změny čekají (vyznačené u náhledů) až do Uložit (Ctrl+S) a potvrzení, které ukáže i přesné příkazy ExifToolu. Ctrl+Shift+C / Ctrl+Shift+V zkopírují polohu, hodnocení, klíčová slova a texty z jedné fotky na další.</value></data>
-  <data name="TourSettingsTitle" xml:space="preserve"><value>Nastavení a log</value></data>
-  <data name="TourSettingsText" xml:space="preserve"><value>Nastavení: jazyk, vzhled, ExifTool, typy videí, mapa, kontrola aktualizací. Log (Ctrl+L) ukazuje každé volání ExifToolu a jeho výstup. ? spustí tohoto průvodce znovu.</value></data>
+  <data name="HeaderTimeZone" xml:space="preserve"><value>Časové pásmo</value></data>
+  <data name="TipDefaultZone" xml:space="preserve"><value>Použije se pro složky bez vlastního pásma (a bez nadřazené složky, která ho má).</value></data>
+  <data name="TipAmbiguousPolicy" xml:space="preserve"><value>Při konci letního času nastane jedna hodina dvakrát; fotky z ní lze přeskočit, nebo jim dát dřívější či pozdější posun.</value></data>
+  <data name="LabelVideoTime" xml:space="preserve"><value>Čas uložený ve videích</value></data>
+  <data name="TipVideoTime" xml:space="preserve"><value>Telefony a většina fotoaparátů ukládají čas videa v UTC, jak říká standard. Některé fotoaparáty místo toho ukládají místní čas svých hodin.</value></data>
+  <data name="VideoTimeUtc" xml:space="preserve"><value>UTC (telefony, většina fotoaparátů)</value></data>
+  <data name="VideoTimeLocal" xml:space="preserve"><value>Místní čas fotoaparátu</value></data>
+  <data name="TzNoFolder" xml:space="preserve"><value>Vlevo vyberte složku.</value></data>
+  <data name="TzSourceDefault" xml:space="preserve"><value>výchozí pásmo z nastavení</value></data>
+  <data name="TzSourceThisFolder" xml:space="preserve"><value>nastaveno pro tuto složku</value></data>
+  <data name="TzSourceInherited" xml:space="preserve"><value>převzato ze složky {0}</value></data>
+  <data name="TzReading" xml:space="preserve"><value>Načítám složku…</value></data>
+  <data name="TzNoFiles" xml:space="preserve"><value>Nejsou tu žádné fotky ani videa.</value></data>
+  <data name="TzHeadlineMissing" xml:space="preserve"><value>Bez časového pásma: {0}</value></data>
+  <data name="TzHeadlineAllDone" xml:space="preserve"><value>Všechny soubory mají časové pásmo</value></data>
+  <data name="TzDetailsFiles" xml:space="preserve"><value>souborů: {0}</value></data>
+  <data name="TzDetailsSelected" xml:space="preserve"><value>vybráno: {0}</value></data>
+  <data name="TzDetailsHasZone" xml:space="preserve"><value>už má: {0}</value></data>
+  <data name="TzDetailsSkipped" xml:space="preserve"><value>přeskočeno: {0}</value></data>
+  <data name="TzApplyButton" xml:space="preserve"><value>Doplnit pásmo ({0})</value></data>
+  <data name="TzConfirm" xml:space="preserve"><value>Zapsat časové pásmo do souborů ({0})? Soubory, které ho už mají, zůstanou beze změny.</value></data>
+  <data name="TzRowWillWrite" xml:space="preserve"><value>dostane {0}</value></data>
+  <data name="TzRowDone" xml:space="preserve"><value>má pásmo</value></data>
+  <data name="TzLabelZone" xml:space="preserve"><value>Časové pásmo složky</value></data>
+  <data name="TzButtonReset" xml:space="preserve"><value>Použít převzaté</value></data>
+  <data name="TzTipReset" xml:space="preserve"><value>Zrušit vlastní pásmo složky a použít pásmo nadřazené složky nebo výchozí.</value></data>
+  <data name="TzCheckOnlyMissing" xml:space="preserve"><value>Jen soubory bez pásma</value></data>
+  <data name="TzButtonSelectMissing" xml:space="preserve"><value>Vybrat soubory bez pásma</value></data>
+  <data name="TzButtonRescan" xml:space="preserve"><value>Načíst znovu</value></data>
+  <data name="TzColFile" xml:space="preserve"><value>Soubor</value></data>
+  <data name="TzColTaken" xml:space="preserve"><value>Pořízeno</value></data>
+  <data name="TzColZone" xml:space="preserve"><value>Pásmo teď</value></data>
+  <data name="TzColStatus" xml:space="preserve"><value>Po uložení</value></data>
+  <data name="TzSelectionHint" xml:space="preserve"><value>Tip: vyberte soubory v pásu dole a pásmo se doplní jen jim.</value></data>
+  <data name="TzTipApply" xml:space="preserve"><value>Před zápisem se zeptá (Ctrl+S).</value></data>
+  <data name="GpsButtonRemove" xml:space="preserve"><value>Odebrat polohu</value></data>
+  <data name="GpsTipRemove" xml:space="preserve"><value>Při uložení odebere polohu GPS z vybraných souborů.</value></data>
+  <data name="GpsTipUndoSelection" xml:space="preserve"><value>Zahodit neuložené změny vybraných souborů.</value></data>
+  <data name="GpsTipShowFolder" xml:space="preserve"><value>Přiblížit mapu na všechny soubory složky, které mají polohu.</value></data>
+  <data name="GpsTipSave" xml:space="preserve"><value>Před zápisem se zeptá (Ctrl+S).</value></data>
+  <data name="GpsConfirmRemove" xml:space="preserve"><value>Souborů, které přijdou o polohu: {0}.</value></data>
+  <data name="GpsConfirmSkipped" xml:space="preserve"><value>Vynechané soubory ({0}): {1}</value></data>
+  <data name="GpsRemovedPending" xml:space="preserve"><value>Po uložení přijdou o polohu soubory: {0}.</value></data>
+  <data name="GpsLogRemoved" xml:space="preserve"><value>Poloha označena k odebrání: souborů {0}</value></data>
+  <data name="GpsNoPositionPending" xml:space="preserve"><value>bez polohy</value></data>
+  <data name="GpsSelectFirst" xml:space="preserve"><value>Nejdřív vyberte soubory v pásu.</value></data>
+  <data name="InfoGroupDate" xml:space="preserve"><value>Datum a čas</value></data>
+  <data name="InfoGroupPlace" xml:space="preserve"><value>Poloha</value></data>
+  <data name="InfoGroupCamera" xml:space="preserve"><value>Fotoaparát</value></data>
+  <data name="InfoGroupFile" xml:space="preserve"><value>Soubor</value></data>
+  <data name="InfoZone" xml:space="preserve"><value>Časové pásmo</value></data>
+  <data name="InfoZoneMissing" xml:space="preserve"><value>chybí</value></data>
+  <data name="InfoAltitude" xml:space="preserve"><value>Nadm. výška</value></data>
+  <data name="InfoNoPosition" xml:space="preserve"><value>bez polohy</value></data>
+  <data name="InfoDuration" xml:space="preserve"><value>Délka</value></data>
+  <data name="InfoSelectHint" xml:space="preserve"><value>Vyberte fotku v pásu dole a uvidíte její údaje.</value></data>
+  <data name="TzDetailsVideos" xml:space="preserve"><value>z toho videí: {0}</value></data>
+  <data name="TzDetailsRaw" xml:space="preserve"><value>RAW do XMP souborů: {0}</value></data>
 </root>

@@ -1,39 +1,51 @@
 using System.Globalization;
-using PhotoTools.Core.Metadata;
 
 namespace PhotoTools.Core.Library;
 
-/// <summary>
-/// What the browser knows about one file for filtering and for the info panel: rating, label, keywords, position, camera,
-/// lens and exposure. For a raw file with an XMP sidecar the sidecar's rating, label, keywords and position are used.
-/// </summary>
-public sealed record PhotoFacts(
-    string FullPath,
-    int Rating,
-    string Label,
-    IReadOnlyList<string> Keywords,
-    bool HasPosition,
-    string Camera,
-    string Lens,
-    string Exposure,
-    string Aperture,
-    string Iso,
-    string FocalLength,
-    string Taken,
-    string? Error = null)
+/// <summary>The basic facts of one photo or video, shown in the info panel.</summary>
+/// <param name="FullPath">The file.</param>
+/// <param name="Error">ExifTool's error for the file, if any.</param>
+public sealed record PhotoFacts(string FullPath, string? Error = null)
 {
-    /// <summary>Facts for a file ExifTool did not return.</summary>
-    public static PhotoFacts Empty(string fullPath, string? error = null)
-    {
-        return new PhotoFacts(fullPath, 0, string.Empty, [], false, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, error);
-    }
+    public static PhotoFacts Empty(string fullPath, string? error = null) => new(fullPath, error);
 
-    /// <summary>"6000x4000" when known.</summary>
+    /// <summary>Capture time as ExifTool writes it ("2026:09:14 18:42:07"), or empty.</summary>
+    public string Taken { get; init; } = string.Empty;
+
+    /// <summary>True for a video whose only time is QuickTime CreateDate (UTC).</summary>
+    public bool TakenIsUtc { get; init; }
+
+    /// <summary>Time zone offset ("+02:00"), or null when the file has none.</summary>
+    public string? Offset { get; init; }
+
+    public double? Latitude { get; init; }
+
+    public double? Longitude { get; init; }
+
+    /// <summary>Altitude in metres (negative below sea level), when the file has a position.</summary>
+    public double? Altitude { get; init; }
+
+    public bool HasPosition => Latitude is not null && Longitude is not null;
+
+    public string Camera { get; init; } = string.Empty;
+
+    public string Lens { get; init; } = string.Empty;
+
+    public string Exposure { get; init; } = string.Empty;
+
+    public string Aperture { get; init; } = string.Empty;
+
+    public string Iso { get; init; } = string.Empty;
+
+    public string FocalLength { get; init; } = string.Empty;
+
+    /// <summary>"6000x4000" as ExifTool reports ImageSize.</summary>
     public string Dimensions { get; init; } = string.Empty;
 
-    public ColorLabel Color => MetadataValues.ColorOf(Label);
+    /// <summary>A video's length as ExifTool reports it ("0:00:12" or "4.5 s").</summary>
+    public string Duration { get; init; } = string.Empty;
 
-    /// <summary>"1/250 s · f/5.6 · ISO 400 · 35 mm", leaving out what is unknown.</summary>
+    /// <summary>"1/250 s · f/5.6 · ISO 200 · 24.0 mm" from the parts that are known.</summary>
     public string ExposureSummary
     {
         get
@@ -63,7 +75,7 @@ public sealed record PhotoFacts(
         }
     }
 
-    /// <summary>"Canon EOS R6": the model, with the maker's first word in front when the model does not name it.</summary>
+    /// <summary>"Canon EOS R6" from make and model without repeating the brand ("Canon" + "Canon EOS R6").</summary>
     public static string CameraName(string? make, string? model)
     {
         make = make?.Trim() ?? string.Empty;

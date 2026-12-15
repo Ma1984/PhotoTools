@@ -50,3 +50,13 @@ public enum PlanStatus
     /// <summary>The resolved time zone id is not known to the bundled tz database.</summary>
     UnknownZone,
 }
+
+/// <summary>How a video's QuickTime CreateDate is to be read.</summary>
+public enum VideoTimePolicy
+{
+    /// <summary>UTC, as the QuickTime standard says (phones, most current cameras).</summary>
+    Utc,
+
+    /// <summary>Local time of the camera's clock (some older or action cameras).</summary>
+    Local,
+}

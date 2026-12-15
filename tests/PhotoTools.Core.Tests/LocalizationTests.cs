@@ -141,12 +141,12 @@ public partial class LocalizationTests
             Assert.Equal(AppLanguage.System, store.Load().Language);
             Assert.Equal(AppTheme.System, store.Load().Theme);
 
-            store.Save(new AppSettings { Language = AppLanguage.Czech, Theme = AppTheme.Lightroom });
+            store.Save(new AppSettings { Language = AppLanguage.Czech, Theme = AppTheme.Dark });
             var loaded = store.Load();
 
             Assert.Equal(AppLanguage.Czech, loaded.Language);
-            Assert.Equal(AppTheme.Lightroom, loaded.Theme);
-            Assert.Contains("\"Lightroom\"", File.ReadAllText(path), StringComparison.Ordinal);
+            Assert.Equal(AppTheme.Dark, loaded.Theme);
+            Assert.Contains("\"Dark\"", File.ReadAllText(path), StringComparison.Ordinal);
         }
         finally
         {

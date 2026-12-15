@@ -7,12 +7,18 @@ using PhotoTools.Core.Localization;
 namespace PhotoTools.Core.Gps;
 
 /// <summary>One ExifTool call: a target kind, a position and the files (or sidecars) it goes to.</summary>
-public sealed record GpsWriteGroup(GpsTarget Target, GeoPoint Point, IReadOnlyList<string> Files)
+public sealed record GpsWriteGroup(GpsTarget Target, GeoPoint? Point, IReadOnlyList<string> Files)
 {
     public ExifToolCommand BuildCommand(WriteOptions options)
     {
-        return GpsArgs.BuildWrite(Target, Point, Files, options);
+        return Point is { } point ? GpsArgs.BuildWrite(Target, point, Files, options) : GpsArgs.BuildRemove(Target, Files, options);
     }
+
+    /// <summary>The group removes the position instead of writing one.</summary>
+    public bool IsRemoval => Point is null;
+
+    /// <summary>"50.0875, 14.4214" or the removal label, for the log.</summary>
+    public string PointText => Point?.ToString() ?? CoreStrings.GpsRemoved;
 }
 
 /// <summary>A file that cannot get a position, with the reason shown to the user.</summary>
@@ -54,10 +60,14 @@ public sealed class GpsWritePlan
     /// <param name="assignments">Media file path → position. A later assignment of the same file wins.</param>
     /// <param name="videoExtensions">Which extensions count as video; default <see cref="MediaTypes.DefaultVideoExtensions"/>.</param>
     /// <param name="fileExists">File existence check, used for sidecars. Default <see cref="File.Exists(string)"/>.</param>
+    /// <param name="removals">Media files whose position is removed (ignored for files that also get an assignment).</param>
+    /// <param name="sourceOf">Where a file's current position is stored; a raw file with it inside cannot lose it.</param>
     public static GpsWritePlan Create(
         IEnumerable<KeyValuePair<string, GeoPoint>> assignments,
         IReadOnlySet<string>? videoExtensions = null,
-        Func<string, bool>? fileExists = null)
+        Func<string, bool>? fileExists = null,
+        IEnumerable<string>? removals = null,
+        Func<string, GpsSource>? sourceOf = null)
     {
         ArgumentNullException.ThrowIfNull(assignments);
         fileExists ??= File.Exists;
@@ -74,11 +84,11 @@ public sealed class GpsWritePlan
             latest[path] = point;
         }
 
-        var buckets = new Dictionary<(GpsTarget, GeoPoint), List<string>>();
+        var buckets = new Dictionary<(GpsTarget, GeoPoint?), List<string>>();
         var skipped = new List<GpsSkippedFile>();
         var count = 0;
 
-        void Add(GpsTarget target, GeoPoint point, string file)
+        void Add(GpsTarget target, GeoPoint? point, string file)
         {
             if (!buckets.TryGetValue((target, point), out var list))
             {
@@ -124,11 +134,47 @@ public sealed class GpsWritePlan
             }
         }
 
+        foreach (var path in removals ?? [])
+        {
+            if (latest.ContainsKey(path))
+            {
+                continue;
+            }
+
+            switch (MediaTypes.Classify(path, videoExtensions))
+            {
+                case MediaKind.Photo:
+                    Add(GpsTarget.RemovePhoto, null, path);
+                    count++;
+                    break;
+                case MediaKind.Raw when sourceOf?.Invoke(path) == GpsSource.File:
+                    skipped.Add(new GpsSkippedFile(path, CoreStrings.GpsSkipRawRemove));
+                    break;
+                case MediaKind.Raw when fileExists(MediaTypes.SidecarPath(path)):
+                    Add(GpsTarget.RemoveSidecar, null, MediaTypes.SidecarPath(path));
+                    count++;
+                    break;
+                case MediaKind.Raw:
+                    skipped.Add(new GpsSkippedFile(path, CoreStrings.GpsSkipRawRemove));
+                    break;
+                case MediaKind.Video when MediaTypes.WritableVideoExtensions.Contains(Path.GetExtension(path).TrimStart('.')):
+                    Add(GpsTarget.RemoveVideo, null, path);
+                    count++;
+                    break;
+                case MediaKind.Video:
+                    skipped.Add(new GpsSkippedFile(path, CoreStrings.GpsSkipVideoFormat));
+                    break;
+                default:
+                    skipped.Add(new GpsSkippedFile(path, CoreStrings.GpsSkipUnsupported));
+                    break;
+            }
+        }
+
         // Stable order: by target (photos, XMP refresh, videos, sidecars), then by position as first assigned.
         var groups = buckets
             .Select(b => new GpsWriteGroup(b.Key.Item1, b.Key.Item2, b.Value))
             .OrderBy(g => g.Target)
-            .ThenBy(g => order.FindIndex(p => latest[p] == g.Point))
+            .ThenBy(g => g.Point is null ? int.MaxValue : order.FindIndex(p => latest[p] == g.Point))
             .ToList();
         return new GpsWritePlan(groups, skipped, count);
     }

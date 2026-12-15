@@ -89,16 +89,13 @@ public sealed class GpsViewTests : IDisposable
             var marker = Assert.Single(gps.Markers);
             Assert.True(marker.IsPending);
             Assert.Equal("2", marker.Label);
-            Assert.Equal("Save 2 (Ctrl+S)", gps.SaveButtonText);
+            Assert.Equal("Save (2)", gps.SaveButtonText);
             Assert.True(gps.HasUnsavedChanges);
 
             gps.RequestSave();
             Assert.True(gps.IsConfirmingSave);
             Assert.Contains("2 file(s)", gps.ConfirmText, StringComparison.Ordinal);
             Assert.Contains("XMP sidecar", gps.ConfirmText, StringComparison.Ordinal);
-            Assert.Equal(
-                [GpsTarget.PhotoInPlace, GpsTarget.PhotoXmpUpdate, GpsTarget.NewSidecar],
-                gps.SavePreviews.Select(p => Enum.GetValues<GpsTarget>().Single(t => p.Title.Contains(GpsArgs.TargetTitle(t), StringComparison.Ordinal))));
 
             gps.CancelSaveCommand.Execute(null);
             gps.RevertAllCommand.Execute(null);

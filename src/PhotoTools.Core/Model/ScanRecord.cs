@@ -14,6 +14,7 @@ namespace PhotoTools.Core.Model;
 /// A zone suffix on DateTimeOriginal ("+02:00" or "Z"). EXIF dates never have one; XMP dates (sidecars) do once a time
 /// zone was set, so a raw file whose sidecar has it counts as having an offset.
 /// </param>
+/// <param name="VideoZone">The offset of a video's local creation date (QuickTime Keys CreationDate), or null.</param>
 public sealed record ScanRecord(
     string SourceFile,
     LocalDateTime? DateTimeOriginal,
@@ -22,16 +23,17 @@ public sealed record ScanRecord(
     string? OffsetTime,
     string? OffsetTimeDigitized,
     string? Error = null,
-    string? DateZone = null)
+    string? DateZone = null,
+    string? VideoZone = null)
 {
     /// <summary>Capture time: DateTimeOriginal, falling back to CreateDate.</summary>
     public LocalDateTime? CaptureTime => DateTimeOriginal ?? CreateDate;
 
     /// <summary>True when ANY of the three offset tags is present (whatever its value).</summary>
-    public bool HasAnyOffset => OffsetTimeOriginal is not null || OffsetTime is not null || OffsetTimeDigitized is not null || DateZone is not null;
+    public bool HasAnyOffset => OffsetTimeOriginal is not null || OffsetTime is not null || OffsetTimeDigitized is not null || DateZone is not null || VideoZone is not null;
 
     /// <summary>The first present offset value, for display.</summary>
-    public string? ExistingOffset => OffsetTimeOriginal ?? OffsetTime ?? OffsetTimeDigitized ?? DateZone;
+    public string? ExistingOffset => OffsetTimeOriginal ?? OffsetTime ?? OffsetTimeDigitized ?? DateZone ?? VideoZone;
 
     /// <summary>
     /// A raw file's record combined with its XMP sidecar's (Lightroom reads the sidecar first): the sidecar's capture time

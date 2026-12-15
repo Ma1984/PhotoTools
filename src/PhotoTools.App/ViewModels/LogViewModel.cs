@@ -20,6 +20,11 @@ public sealed partial class LogViewModel : ObservableObject
     /// <summary>Adds a line (UI thread).</summary>
     public void Add(string line)
     {
+        Add(line, showInStatus: true);
+    }
+
+    private void Add(string line, bool showInStatus)
+    {
         var text = $"{DateTime.Now:HH:mm:ss}  {line}";
         Lines.Add(text);
         while (Lines.Count > MaxLines)
@@ -27,14 +32,17 @@ public sealed partial class LogViewModel : ObservableObject
             Lines.RemoveAt(0);
         }
 
-        LastLine = line;
+        if (showInStatus)
+        {
+            LastLine = line;
+        }
     }
 
-    /// <summary>For ExifTool output that arrives on worker threads.</summary>
+    /// <summary>For ExifTool output that arrives on worker threads: kept in the log, but the status bar keeps the app's own messages.</summary>
     public void AddFromWorker(OutputKind kind, string line)
     {
         var text = kind == OutputKind.StandardError ? $"[stderr] {line}" : line;
-        Dispatcher.UIThread.Post(() => Add(text));
+        Dispatcher.UIThread.Post(() => Add(text, showInStatus: false));
     }
 
     [RelayCommand]

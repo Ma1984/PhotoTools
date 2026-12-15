@@ -2,159 +2,99 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:PhotoTools.App.ViewModels"
              xmlns:l="using:PhotoTools.App.Localization"
-             xmlns:et="using:PhotoTools.Core.ExifTool"
              x:Class="PhotoTools.App.Views.TimeZoneView"
              x:DataType="vm:TimeZoneToolViewModel">
 
-  <!-- Time zone tool on the shell's browser: the zone of the current folder (shown in the tree), what to scan, the plan
-       and the exact commands. Backups, -P, OneDrive and the ExifTool path are in the settings window. -->
-  <UserControl.Resources>
-    <DataTemplate x:Key="OptionTemplate" DataType="l:LocalizedOption">
-      <TextBlock Text="{Binding Label}" />
-    </DataTemplate>
-    <DataTemplate x:Key="CommandPreviewTemplate" DataType="vm:CommandPreviewViewModel">
-      <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8">
-        <StackPanel Spacing="6">
-          <DockPanel>
-            <Button DockPanel.Dock="Right" Content="{l:Tr ButtonCopyArgFile}" Command="{Binding CopyArgFileCommand}" />
-            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" VerticalAlignment="Center" />
-          </DockPanel>
-          <SelectableTextBlock Text="{Binding Invocation}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
-          <ItemsControl ItemsSource="{Binding Arguments}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="et:ExifToolArgument">
-                <Grid ColumnDefinitions="260,*" Margin="0,1">
-                  <SelectableTextBlock Grid.Column="0" Text="{Binding Display}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" />
-                  <TextBlock Grid.Column="1" Text="{Binding Explanation}" TextWrapping="Wrap" />
-                </Grid>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Text="{l:Tr LabelFiles}" Classes="muted" />
-          <SelectableTextBlock Text="{Binding FilesPreview}" FontFamily="Cascadia Mono,Consolas,DejaVu Sans Mono,monospace" TextWrapping="Wrap" />
-        </StackPanel>
-      </Border>
-    </DataTemplate>
-  </UserControl.Resources>
-
+  <!-- Time zone tab: the folder's zone on top, what is missing with the one button that fixes it, then the files.
+       Default zone, the hour that occurs twice and the video time are in the settings window. -->
   <UserControl.Styles>
-    <Style Selector="TextBlock.label">
-      <Setter Property="VerticalAlignment" Value="Center" />
-      <Setter Property="Margin" Value="0,0,6,0" />
-    </Style>
-    <Style Selector="TextBlock.header">
-      <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Margin" Value="0,8,0,4" />
-    </Style>
-    <Style Selector="ListBox.compact ListBoxItem">
-      <Setter Property="Padding" Value="8,2" />
-      <Setter Property="MinHeight" Value="0" />
-    </Style>
     <Style Selector="DataGridCell">
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="MinHeight" Value="26" />
-    </Style>
-    <Style Selector="TextBlock.muted">
-      <Setter Property="Opacity" Value="0.7" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="MinHeight" Value="28" />
     </Style>
   </UserControl.Styles>
 
-<Grid ColumnDefinitions="*,4,320">
+  <DockPanel Margin="0,0,2,0">
 
-  <!-- Center: tabs -->
-  <TabControl Grid.Column="0">
-    <TabItem Header="{l:Tr TabFiles}">
+    <!-- The folder and its zone -->
+    <Border x:Name="ZoneCard" Classes="card" DockPanel.Dock="Top">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,6">
-          <CheckBox Content="{l:Tr CheckHideSkipped}" IsChecked="{Binding HideSkipped}" />
-          <TextBlock Classes="label muted" Text="{Binding RowCountText}" />
-          <TextBlock Classes="label" Text="{Binding ShortSummary}" />
-        </StackPanel>
-        <DataGrid ItemsSource="{Binding VisibleRows}" IsReadOnly="True" CanUserSortColumns="True" CanUserResizeColumns="True"
-                  GridLinesVisibility="Horizontal" HeadersVisibility="Column">
-          <DataGrid.Columns>
-            <DataGridTextColumn Header="{l:Tr ColumnFile}" Binding="{Binding File}" x:DataType="vm:FileRowViewModel" Width="*" MinWidth="120" />
-            <DataGridTextColumn Header="{l:Tr ColumnTaken}" Binding="{Binding Taken}" x:DataType="vm:FileRowViewModel" Width="135" />
-            <DataGridTextColumn Header="{l:Tr ColumnExisting}" Binding="{Binding ExistingOffset}" x:DataType="vm:FileRowViewModel" Width="100" />
-            <DataGridTextColumn Header="{l:Tr ColumnZone}" Binding="{Binding Zone}" x:DataType="vm:FileRowViewModel" Width="170" />
-            <DataGridTextColumn Header="{l:Tr ColumnNew}" Binding="{Binding NewOffset}" x:DataType="vm:FileRowViewModel" Width="72" />
-            <DataGridTextColumn Header="{l:Tr ColumnStatus}" Binding="{Binding Status}" x:DataType="vm:FileRowViewModel" Width="180" />
-          </DataGrid.Columns>
-        </DataGrid>
-      </DockPanel>
-    </TabItem>
-
-    <TabItem Header="{l:Tr TabCommand}">
-      <ScrollViewer>
-        <StackPanel Spacing="10" Margin="0,0,12,0">
-          <TextBlock TextWrapping="Wrap" Classes="muted" Text="{l:Tr CommandIntro}" />
-          <TextBlock Classes="header" Text="{l:Tr HeaderWriteCommands}" />
-          <TextBlock Classes="muted" Text="{l:Tr NothingToWrite}" IsVisible="{Binding !WritePreviews.Count}" />
-          <ItemsControl ItemsSource="{Binding WritePreviews}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:CommandPreviewViewModel">
-                <ContentControl Content="{Binding}" ContentTemplate="{StaticResource CommandPreviewTemplate}" Margin="0,0,0,10" />
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-          <TextBlock Classes="header" Text="{l:Tr HeaderScanCommand}" />
-          <ContentControl Content="{Binding ScanPreview}" ContentTemplate="{StaticResource CommandPreviewTemplate}" />
-        </StackPanel>
-      </ScrollViewer>
-    </TabItem>
-  </TabControl>
-
-  <GridSplitter Grid.Column="1" ResizeDirection="Columns" />
-
-  <!-- Right: zone of the current folder, default zone, options, actions, summary -->
-  <ScrollViewer Grid.Column="2">
-    <StackPanel Margin="8,0,4,0" Spacing="4">
-      <TextBlock Classes="header" Text="{l:Tr HeaderSelectedFolder}" Margin="0,0,0,4" />
-      <TextBlock Text="{Binding SelectedFolderInfo}" TextWrapping="Wrap" MaxHeight="72" TextTrimming="CharacterEllipsis" />
-      <StackPanel IsEnabled="{Binding HasFolder}" Spacing="4">
-        <TextBox PlaceholderText="{l:Tr PlaceholderZoneSearch}" Text="{Binding ZoneFilter}" />
-        <ListBox Classes="compact" Height="130" ItemsSource="{Binding FilteredZones}" SelectedItem="{Binding SelectedZone}" />
-        <Button Content="{l:Tr ButtonResetZone}" Command="{Binding ResetZoneCommand}" />
-      </StackPanel>
-      <DockPanel Margin="0,6,0,0">
-        <TextBlock DockPanel.Dock="Left" Classes="label" Text="{l:Tr LabelDefaultZone}" />
-        <AutoCompleteBox ItemsSource="{x:Static vm:TimeZoneToolViewModel.AllZones}" Text="{Binding DefaultZoneId, Mode=TwoWay}"
-                         FilterMode="ContainsOrdinal" MinimumPrefixLength="1" MaxDropDownHeight="300" />
-      </DockPanel>
-      <TextBlock Foreground="OrangeRed" Text="{Binding DefaultZoneError}" IsVisible="{Binding DefaultZoneError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-
-      <TextBlock Classes="header" Text="{l:Tr HeaderOptions}" />
-      <!-- Label above the combo: the Czech label is too long to share a line in the 320 px panel. -->
-      <TextBlock Classes="label" Text="{l:Tr LabelAmbiguousPolicy}" TextWrapping="Wrap" />
-      <ComboBox ItemsSource="{x:Static vm:TimeZoneToolViewModel.AmbiguousPolicies}" SelectedItem="{Binding SelectedAmbiguousPolicy}" MinWidth="140"
-                ItemTemplate="{StaticResource OptionTemplate}" />
-
-      <TextBlock Classes="header" Text="{l:Tr HeaderActions}" />
-      <TextBlock Text="{Binding ScopeText}" TextWrapping="Wrap" />
-      <CheckBox Content="{l:Tr TzCheckSubfolders}" IsChecked="{Binding IncludeSubfolders}" ToolTip.Tip="{l:Tr TzTipSubfolders}" />
-      <Button Content="{l:Tr ButtonScan}" Command="{Binding ScanCommand}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" />
-      <Button Content="{Binding ApplyButtonText}" Command="{Binding RequestApplyCommand}" HorizontalAlignment="Stretch"
-              HorizontalContentAlignment="Center" Classes="accent" />
-      <Border IsVisible="{Binding IsConfirmingApply}" BorderBrush="OrangeRed" BorderThickness="1" CornerRadius="4" Padding="8">
-        <StackPanel Spacing="6">
-          <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" />
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <Button Content="{l:Tr ButtonConfirmWrite}" Command="{Binding ConfirmApplyCommand}" Classes="accent" />
-            <Button Content="{l:Tr ButtonCancel}" Command="{Binding CancelApplyCommand}" />
+        <CheckBox x:Name="SubfoldersCheck" DockPanel.Dock="Right" VerticalAlignment="Bottom" Content="{l:Tr TzCheckSubfolders}"
+                  IsChecked="{Binding IncludeSubfolders}" ToolTip.Tip="{l:Tr TzTipSubfolders}" IsEnabled="{Binding HasFolder}" />
+        <StackPanel Spacing="4">
+          <TextBlock Classes="caption" Text="{l:Tr TzLabelZone}" />
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <AutoCompleteBox x:Name="ZoneBox" Width="280" ItemsSource="{x:Static vm:TimeZoneToolViewModel.AllZones}"
+                             Text="{Binding ZoneText, Mode=TwoWay}" FilterMode="ContainsOrdinal" MinimumPrefixLength="1"
+                             MaxDropDownHeight="320" IsEnabled="{Binding HasFolder}" />
+            <TextBlock Classes="muted" VerticalAlignment="Center" Text="{Binding ZoneSourceText}" />
+            <Button Classes="flat" Content="{l:Tr TzButtonReset}" Command="{Binding ResetZoneCommand}" IsVisible="{Binding HasOwnZone}"
+                    ToolTip.Tip="{l:Tr TzTipReset}" />
           </StackPanel>
+          <TextBlock Foreground="OrangeRed" Text="{Binding ZoneError}" IsVisible="{Binding ZoneError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
         </StackPanel>
-      </Border>
-      <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding IsBusy}">
-        <ProgressBar IsIndeterminate="True" Width="120" />
-        <Button Content="{l:Tr ButtonCancel}" Command="{Binding CancelCommand}" />
-      </StackPanel>
-      <TextBlock Text="{Binding ProgressText}" Classes="muted" />
-      <TextBlock Text="{Binding VerificationText}" TextWrapping="Wrap" FontWeight="SemiBold" />
+      </DockPanel>
+    </Border>
 
-      <TextBlock Classes="header" Text="{l:Tr HeaderSummary}" />
-      <TextBlock Text="{Binding SummaryText}" />
+    <!-- What is missing, and the action -->
+    <DockPanel DockPanel.Dock="Top" Margin="2,16,2,8">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+        <Button x:Name="SelectMissingButton" Content="{l:Tr TzButtonSelectMissing}" Command="{Binding SelectMissingCommand}" IsVisible="{Binding HasMissing}" />
+        <Button x:Name="ApplyButton" Classes="accent" Content="{Binding ApplyButtonText}" Command="{Binding RequestApplyCommand}"
+                IsVisible="{Binding HasMissing}" ToolTip.Tip="{l:Tr TzTipApply}" />
+      </StackPanel>
+      <StackPanel Spacing="2">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Classes="headline good" Text="✓" IsVisible="{Binding AllDone}" />
+          <TextBlock x:Name="Headline" Classes="headline" Text="{Binding Headline}" TextWrapping="Wrap" />
+        </StackPanel>
+        <TextBlock Classes="muted" Text="{Binding Details}" />
+      </StackPanel>
+    </DockPanel>
+
+    <Border Classes="notice" DockPanel.Dock="Top" Margin="0,0,0,8" IsVisible="{Binding IsConfirmingApply}">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Margin="12,0,0,0">
+          <Button x:Name="ConfirmButton" Classes="accent" Content="{l:Tr ButtonConfirmWrite}" Command="{Binding ConfirmApplyCommand}" />
+          <Button Content="{l:Tr ButtonCancel}" Command="{Binding CancelApplyCommand}" />
+        </StackPanel>
+        <TextBlock Text="{Binding ConfirmText}" TextWrapping="Wrap" VerticalAlignment="Center" />
+      </DockPanel>
+    </Border>
+
+    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="8" Margin="2,0,0,8" IsVisible="{Binding IsBusy}">
+      <ProgressBar IsIndeterminate="True" Width="140" VerticalAlignment="Center" />
+      <TextBlock Classes="muted" Text="{Binding ProgressText}" VerticalAlignment="Center" />
+      <Button Classes="flat" Content="{l:Tr ButtonCancel}" Command="{Binding CancelCommand}" />
     </StackPanel>
-  </ScrollViewer>
-</Grid>
+
+    <TextBlock DockPanel.Dock="Top" Classes="good" Margin="2,0,0,8" Text="{Binding VerificationText}" TextWrapping="Wrap"
+               IsVisible="{Binding VerificationText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+    <!-- The files -->
+    <DockPanel DockPanel.Dock="Top" Margin="2,0,0,4">
+      <Button DockPanel.Dock="Right" Classes="flat" Content="{l:Tr TzButtonRescan}" Command="{Binding RescanCommand}" />
+      <CheckBox x:Name="OnlyMissingCheck" Content="{l:Tr TzCheckOnlyMissing}" IsChecked="{Binding OnlyMissing}" />
+    </DockPanel>
+    <TextBlock DockPanel.Dock="Bottom" Classes="caption" Margin="2,6,0,0" Text="{l:Tr TzSelectionHint}" />
+
+    <DataGrid x:Name="FileGrid" ItemsSource="{Binding VisibleRows}" IsReadOnly="True" CanUserSortColumns="True" CanUserResizeColumns="True"
+              GridLinesVisibility="Horizontal" HeadersVisibility="Column" SelectionMode="Single">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="{l:Tr TzColFile}" Binding="{Binding File}" x:DataType="vm:FileRowViewModel" Width="*" MinWidth="160" />
+        <DataGridTextColumn Header="{l:Tr TzColTaken}" Binding="{Binding Taken}" x:DataType="vm:FileRowViewModel" Width="150" />
+        <DataGridTextColumn Header="{l:Tr TzColZone}" Binding="{Binding ExistingOffset}" x:DataType="vm:FileRowViewModel" Width="120" />
+        <DataGridTemplateColumn Header="{l:Tr TzColStatus}" Width="220" SortMemberPath="Status">
+          <DataGridTemplateColumn.CellTemplate>
+            <DataTemplate DataType="vm:FileRowViewModel">
+              <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis"
+                         Classes.accent="{Binding IsWillWrite}" Classes.muted="{Binding IsDone}" Classes.warn="{Binding IsProblem}"
+                         ToolTip.Tip="{Binding Status}" />
+            </DataTemplate>
+          </DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
 
 </UserControl>

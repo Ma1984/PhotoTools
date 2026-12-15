@@ -16,7 +16,7 @@ public class ExifToolArgsTests
 
         Assert.Equal(
             ["-charset", "filename=utf8", "-json", "-n", "-DateTimeOriginal", "-CreateDate", "-OffsetTimeOriginal", "-OffsetTime",
-                "-OffsetTimeDigitized", files[0], files[1]],
+                "-OffsetTimeDigitized", "-CreationDate", files[0], files[1]],
             lines);
     }
 

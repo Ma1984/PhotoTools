@@ -7,7 +7,7 @@ using PhotoTools.Core.Gps;
 namespace PhotoTools.App.Views;
 
 /// <summary>
-/// GPS tool view. Drop target: items dragged from the filmstrip (in-process format with their paths) or files from the
+/// Location tab view. A right click places the selection. Drop target: items dragged from the filmstrip (in-process format with their paths) or files from the
 /// file manager, dropped on the map at the pointer position.
 /// </summary>
 public sealed partial class GpsView : UserControl
@@ -22,6 +22,23 @@ public sealed partial class GpsView : UserControl
         Map.AddHandler(DragDrop.DropEvent, OnMapDrop);
         MarkerLayer.SelectionChanged += (_, _) => ViewModel?.SelectMarker(MarkerLayer.SelectedItem as GpsMarkerViewModel);
         Map.ViewportChanged += (_, _) => ViewModel?.OnViewportChanged(Map.Center.Latitude, Map.Center.Longitude, Map.ZoomLevel);
+        Map.AddHandler(PointerPressedEvent, OnMapPointerPressed, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+    }
+
+    /// <summary>A right click on the map places the selected files there.</summary>
+    private void OnMapPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (ViewModel is not { } vm || !e.GetCurrentPoint(Map).Properties.IsRightButtonPressed)
+        {
+            return;
+        }
+
+        var location = Map.ViewToLocation(e.GetPosition(Map));
+        if (location is not null && location.Latitude is >= -90 and <= 90)
+        {
+            vm.PlaceSelection(new GeoPoint(location.Latitude, location.Longitude));
+            e.Handled = true;
+        }
     }
 
     private GpsViewModel? ViewModel => DataContext as GpsViewModel;

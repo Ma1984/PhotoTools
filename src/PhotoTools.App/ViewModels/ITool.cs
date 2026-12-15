@@ -34,4 +34,7 @@ public interface ITool : IDisposable
 
     /// <summary>True while the tool holds changes that are not written yet.</summary>
     bool HasUnsavedChanges { get; }
+
+    /// <summary>Raised after the tool wrote these files (the info panel reads them again).</summary>
+    event EventHandler<IReadOnlyList<string>>? FilesWritten;
 }

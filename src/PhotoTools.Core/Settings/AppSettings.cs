@@ -38,7 +38,7 @@ public sealed class AppSettings
     // ---- Shell ------------------------------------------------------------------------------------
 
     /// <summary>The active tool: "timezone", "gps", … (see the shell's tool list).</summary>
-    public string SelectedToolId { get; set; } = "gps";
+    public string SelectedToolId { get; set; } = "timezone";
 
     /// <summary>Folder shown in the browser (filmstrip).</summary>
     public string BrowserFolder { get; set; } = string.Empty;
@@ -61,51 +61,8 @@ public sealed class AppSettings
     /// <summary>Time zone tool: scan the folder with its subfolders instead of the filmstrip items.</summary>
     public bool TimeZoneIncludeSubfolders { get; set; }
 
-    /// <summary>Address tool: keep address fields that already have a value (fill only empty ones).</summary>
-    public bool AddressOnlyEmpty { get; set; } = true;
-
-    /// <summary>Address tool: Nominatim server; empty means the public OpenStreetMap server.</summary>
-    public string NominatimUrl { get; set; } = string.Empty;
-
-    /// <summary>The keyword library: hierarchical paths "Places|Europe|Norway" (ancestors implied).</summary>
-    public List<string> Keywords { get; set; } = [];
-
-    /// <summary>Author / copyright / contact templates of the rating tool.</summary>
-    public List<Metadata.MetadataTemplate> MetadataTemplates { get; set; } = [];
-
-    // ---- Updates -----------------------------------------------------------------------------------
-
-    /// <summary>The guided tour was shown (finished or closed) once; it no longer starts by itself.</summary>
-    public bool TourShown { get; set; }
-
-    /// <summary>The info panel under the folder tree is open.</summary>
-    public bool InfoPanelExpanded { get; set; } = true;
-
-    /// <summary>Ask GitHub at start (at most once a day) whether a newer release exists.</summary>
-    public bool CheckForUpdates { get; set; } = true;
-
-    /// <summary>When GitHub was last asked.</summary>
-    public DateTime? LastUpdateCheckUtc { get; set; }
-
-    /// <summary>A version the user chose to skip ("0.3.0"); it is not offered again.</summary>
-    public string SkippedUpdateVersion { get; set; } = string.Empty;
-
-    // ---- Import tool -------------------------------------------------------------------------------
-
-    /// <summary>Last card folder imported from.</summary>
-    public string ImportSource { get; set; } = string.Empty;
-
-    /// <summary>Root the imported files go below; empty means the Pictures folder.</summary>
-    public string ImportDestination { get; set; } = string.Empty;
-
-    /// <summary>Folders below the destination, a date format with "/" between folders.</summary>
-    public string ImportPattern { get; set; } = Import.ImportPlanner.DefaultPattern;
-
-    /// <summary>Time zone the photos of the import were taken in.</summary>
-    public string ImportZoneId { get; set; } = DefaultZone;
-
-    /// <summary>Write the time zone offsets into the imported photos right after copying.</summary>
-    public bool ImportWriteZone { get; set; } = true;
+    /// <summary>Time zone tool: how the QuickTime CreateDate of videos is read (UTC by the standard).</summary>
+    public VideoTimePolicy VideoTime { get; set; } = VideoTimePolicy.Utc;
 
     // ---- GPS tool ---------------------------------------------------------------------------------
 

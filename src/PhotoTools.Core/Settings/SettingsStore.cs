@@ -48,7 +48,11 @@ public sealed class SettingsStore
             // Re-create the dictionary with the platform path comparer (deserialization uses the default comparer).
             settings.FolderZones = new Dictionary<string, string>(settings.FolderZones ?? [], PathUtil.Comparer);
             settings.FavoriteFolders ??= [];
-            settings.Keywords ??= [];
+            if (settings.Theme == AppTheme.Lightroom)
+            {
+                // 0.2.0 had a separate Lightroom theme; its grey is now the dark theme.
+                settings.Theme = AppTheme.Dark;
+            }
             return settings;
         }
         catch (IOException) { return new AppSettings(); }

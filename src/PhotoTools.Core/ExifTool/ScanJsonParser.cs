@@ -48,7 +48,8 @@ public static class ScanJsonParser
                 GetString(element, "OffsetTime"),
                 GetString(element, "OffsetTimeDigitized"),
                 GetString(element, "Error"),
-                ParseZoneSuffix(GetString(element, "DateTimeOriginal"))));
+                ParseZoneSuffix(GetString(element, "DateTimeOriginal")),
+                ParseZoneSuffix(GetString(element, "CreationDate"))));
         }
 
         return records;

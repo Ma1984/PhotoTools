@@ -38,14 +38,14 @@ public sealed class AppearanceTests : IAsyncDisposable
     [InlineData(AppTheme.System, "Default")]
     [InlineData(AppTheme.Light, "Light")]
     [InlineData(AppTheme.Dark, "Dark")]
-    [InlineData(AppTheme.Lightroom, "Dark")]
+    [InlineData(AppTheme.Lightroom, "Dark")] // only read from 0.2.0 settings
     public void Theme_setting_maps_to_a_theme_variant(AppTheme theme, string variant)
     {
         Assert.Equal(variant, ThemeMapping.Variant(theme).Key.ToString());
     }
 
     [Fact]
-    public Task Lightroom_theme_is_the_dark_variant_with_muted_grey_colors()
+    public Task Dark_theme_is_the_muted_grey_of_Lightroom_and_only_light_and_dark_are_offered()
     {
         return Ui.RunAsync(() =>
         {
@@ -53,18 +53,21 @@ public sealed class AppearanceTests : IAsyncDisposable
             var appearance = new AppearanceService();
 
             appearance.ApplyTheme(AppTheme.Dark);
-            var dark = DarkRegionColor();
             Assert.Equal(ThemeVariant.Dark, Application.Current!.ActualThemeVariant);
-
-            appearance.ApplyTheme(AppTheme.Lightroom);
-            var lightroom = DarkRegionColor();
-            Assert.Equal(ThemeVariant.Dark, Application.Current.ActualThemeVariant);
-            Assert.NotEqual(dark, lightroom);
-            Assert.True(lightroom.R > dark.R, "Lightroom grey should be lighter than the plain dark theme");
+            Assert.Equal(Color.Parse("#FF3C3C3C"), DarkRegionColor());
 
             appearance.ApplyTheme(AppTheme.Light);
             Assert.Equal(ThemeVariant.Light, Application.Current.ActualThemeVariant);
+            Assert.Equal([AppTheme.System, AppTheme.Light, AppTheme.Dark], SettingsViewModel.ThemeOptions.Select(o => o.Value));
         });
+    }
+
+    [Fact]
+    public void Lightroom_theme_of_old_settings_becomes_dark()
+    {
+        using var settings = new TempSettings();
+        File.WriteAllText(settings.Store.FilePath, """{ "Theme": "Lightroom" }""");
+        Assert.Equal(AppTheme.Dark, settings.Store.Load().Theme);
     }
 
     [Fact]
@@ -80,11 +83,11 @@ public sealed class AppearanceTests : IAsyncDisposable
 
             vm.Settings.SelectedTheme = SettingsViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Light);
             var light = ((ISolidColorBrush)window.Background!).Color;
-            vm.Settings.SelectedTheme = SettingsViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Lightroom);
-            var lightroom = ((ISolidColorBrush)window.Background!).Color;
+            vm.Settings.SelectedTheme = SettingsViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Dark);
+            var dark = ((ISolidColorBrush)window.Background!).Color;
 
-            Assert.NotEqual(light, lightroom);
-            Assert.Equal(Color.Parse("#FF3C3C3C"), lightroom);
+            Assert.NotEqual(light, dark);
+            Assert.Equal(Color.Parse("#FF3C3C3C"), dark);
             window.Close();
         });
     }
@@ -108,11 +111,10 @@ public sealed class AppearanceTests : IAsyncDisposable
             Dispatcher.UIThread.RunJobs();
 
             Assert.Contains(toolSwitch.GetVisualDescendants().OfType<TextBlock>(), t => t.Text == "Časové pásmo");
-            var scanButton = window.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Command, vm.TimeZone.ScanCommand));
-            Assert.Equal("Skenovat", scanButton.Content);
-            Assert.Equal("Přeskočit", TimeZoneToolViewModel.AmbiguousPolicies[0].Label);
-            Assert.Equal("Vyberte vlevo složku a nastavte jí časové pásmo.", vm.TimeZone.SelectedFolderInfo);
-            Assert.Contains("Skenování (jen čtení)", vm.TimeZone.ScanPreview!.Title, StringComparison.Ordinal);
+            var rescan = window.GetVisualDescendants().OfType<Button>().First(b => Equals(b.Command, vm.TimeZone.RescanCommand));
+            Assert.Equal("Načíst znovu", rescan.Content);
+            Assert.Equal("Fotku přeskočit", SettingsViewModel.AmbiguousPolicies[0].Label);
+            Assert.Equal("Vlevo vyberte složku.", vm.TimeZone.Headline);
             window.Close();
         });
     }
@@ -127,17 +129,17 @@ public sealed class AppearanceTests : IAsyncDisposable
             using (var vm = new MainWindowViewModel(settings.Store, new AppearanceService()))
             {
                 vm.Settings.SelectedLanguage = SettingsViewModel.LanguageOptions.Single(o => o.Value == AppLanguage.Czech);
-                vm.Settings.SelectedTheme = SettingsViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Lightroom);
+                vm.Settings.SelectedTheme = SettingsViewModel.ThemeOptions.Single(o => o.Value == AppTheme.Dark);
             }
 
             var saved = settings.Store.Load();
             Assert.Equal(AppLanguage.Czech, saved.Language);
-            Assert.Equal(AppTheme.Lightroom, saved.Theme);
+            Assert.Equal(AppTheme.Dark, saved.Theme);
 
             Loc.Instance.SetCulture(UiLanguage.English);
             using var restored = new MainWindowViewModel(settings.Store, new AppearanceService());
             Assert.Equal(AppLanguage.Czech, restored.Settings.SelectedLanguage.Value);
-            Assert.Equal(AppTheme.Lightroom, restored.Settings.SelectedTheme.Value);
+            Assert.Equal(AppTheme.Dark, restored.Settings.SelectedTheme.Value);
             Assert.Equal("cs", Loc.Instance.Culture.Name);
             Assert.Equal(ThemeVariant.Dark, Application.Current!.ActualThemeVariant);
         });
