@@ -208,12 +208,31 @@ public class GpsArgsTests
     [Fact]
     public void Every_argument_has_an_explanation()
     {
-        foreach (var target in Enum.GetValues<GpsTarget>())
+        foreach (var target in (GpsTarget[])[GpsTarget.PhotoInPlace, GpsTarget.PhotoXmpUpdate, GpsTarget.Video, GpsTarget.ExistingSidecar, GpsTarget.NewSidecar])
         {
             var command = GpsArgs.BuildWrite(target, Prague, [P("x")], new WriteOptions(true, true));
             Assert.All(command.Arguments, a => Assert.False(string.IsNullOrWhiteSpace(a.Explanation)));
             Assert.Contains("50.087465", command.Title, StringComparison.Ordinal);
         }
+
+        foreach (var target in (GpsTarget[])[GpsTarget.RemovePhoto, GpsTarget.RemoveVideo, GpsTarget.RemoveSidecar])
+        {
+            var command = GpsArgs.BuildRemove(target, [P("x")], new WriteOptions(true, true));
+            Assert.All(command.Arguments, a => Assert.False(string.IsNullOrWhiteSpace(a.Explanation)));
+        }
+    }
+
+    [Fact]
+    public void Remove_commands_delete_exif_xmp_and_quicktime_positions()
+    {
+        var photo = GpsArgs.BuildRemove(GpsTarget.RemovePhoto, [P("a.jpg")], new WriteOptions()).ToArgFileLines();
+        Assert.Equal(["-charset", "filename=utf8", "-P", "-gps:all=", "-XMP-exif:GPS*=", P("a.jpg")], photo);
+        var video = GpsArgs.BuildRemove(GpsTarget.RemoveVideo, [P("v.mp4")], new WriteOptions(OverwriteOriginal: true)).ToArgFileLines();
+        Assert.Equal(["-charset", "filename=utf8", "-P", "-overwrite_original", "-XMP-exif:GPS*=", "-Keys:GPSCoordinates=", "-UserData:GPSCoordinates=",
+            "-ItemList:GPSCoordinates=", P("v.mp4")], video);
+        var sidecar = GpsArgs.BuildRemove(GpsTarget.RemoveSidecar, [P("a.xmp")], new WriteOptions()).ToArgFileLines();
+        Assert.Equal(["-charset", "filename=utf8", "-P", "-XMP-exif:GPS*=", P("a.xmp")], sidecar);
+        Assert.Throws<ArgumentOutOfRangeException>(() => GpsArgs.BuildRemove(GpsTarget.PhotoInPlace, [P("a.jpg")], new WriteOptions()));
     }
 }
 
@@ -404,6 +423,78 @@ public class GpsEditSessionTests
         Assert.Equal([P("b.mts")], failed);
         Assert.Equal(1, session.PendingCount);
         Assert.Equal(Prague, session.Saved(P("a.jpg")));
+    }
+}
+
+public class GpsRemovalTests
+{
+    private static readonly GeoPoint Prague = new(50.087465, 14.421253);
+
+    [Fact]
+    public void Remove_marks_only_files_with_a_saved_position_and_drops_pending_ones()
+    {
+        var session = new GpsEditSession();
+        session.SetReadings([new GpsReading(P("a.jpg"), Prague, GpsSource.File), new GpsReading(P("b.jpg"), null, GpsSource.None)]);
+        session.Assign([P("b.jpg")], Prague);
+
+        var removed = session.Remove([P("a.jpg"), P("b.jpg")]);
+
+        Assert.Equal(1, removed);
+        Assert.True(session.IsRemoval(P("a.jpg")));
+        Assert.Null(session.Effective(P("a.jpg")));
+        Assert.False(session.IsPending(P("b.jpg")));
+        Assert.Equal(1, session.PendingRemovalCount);
+        Assert.Equal(1, session.PendingCount);
+    }
+
+    [Fact]
+    public void Assign_or_revert_cancels_a_removal()
+    {
+        var session = new GpsEditSession();
+        session.SetReadings([new GpsReading(P("a.jpg"), Prague, GpsSource.File), new GpsReading(P("b.jpg"), Prague, GpsSource.File)]);
+        session.Remove([P("a.jpg"), P("b.jpg")]);
+
+        session.Assign([P("a.jpg")], new GeoPoint(1, 2));
+        session.Revert([P("b.jpg")]);
+
+        Assert.False(session.IsRemoval(P("a.jpg")));
+        Assert.False(session.IsRemoval(P("b.jpg")));
+        Assert.Equal(0, session.PendingRemovalCount);
+    }
+
+    [Fact]
+    public void Plan_routes_removals_by_kind_and_skips_raw_files_with_the_position_inside()
+    {
+        var session = new GpsEditSession();
+        session.SetReadings([
+            new GpsReading(P("a.jpg"), Prague, GpsSource.File),
+            new GpsReading(P("c.mp4"), Prague, GpsSource.File),
+            new GpsReading(P("r1.ORF"), Prague, GpsSource.Sidecar),
+            new GpsReading(P("r2.ORF"), Prague, GpsSource.File),
+        ]);
+        session.Remove([P("a.jpg"), P("c.mp4"), P("r1.ORF"), P("r2.ORF")]);
+
+        var plan = session.BuildPlan(fileExists: p => p == P("r1.xmp"));
+
+        Assert.All(plan.Groups, g => Assert.True(g.IsRemoval));
+        Assert.Equal([P("a.jpg")], plan.Groups.Single(g => g.Target == GpsTarget.RemovePhoto).Files);
+        Assert.Equal([P("c.mp4")], plan.Groups.Single(g => g.Target == GpsTarget.RemoveVideo).Files);
+        Assert.Equal([P("r1.xmp")], plan.Groups.Single(g => g.Target == GpsTarget.RemoveSidecar).Files);
+        Assert.Equal(P("r2.ORF"), Assert.Single(plan.Skipped).FullPath);
+    }
+
+    [Fact]
+    public void Complete_save_forgets_removals_that_verified()
+    {
+        var session = new GpsEditSession();
+        session.SetReadings([new GpsReading(P("a.jpg"), Prague, GpsSource.File), new GpsReading(P("b.jpg"), Prague, GpsSource.File)]);
+        session.Remove([P("a.jpg"), P("b.jpg")]);
+
+        var failed = session.CompleteSave([new GpsReading(P("a.jpg"), null, GpsSource.None), new GpsReading(P("b.jpg"), Prague, GpsSource.File)]);
+
+        Assert.Equal([P("b.jpg")], failed);
+        Assert.False(session.IsRemoval(P("a.jpg")));
+        Assert.True(session.IsRemoval(P("b.jpg")));
     }
 }
 

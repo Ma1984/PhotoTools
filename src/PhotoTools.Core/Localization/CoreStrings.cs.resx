@@ -68,18 +68,16 @@
   <data name="ShiftArgGroups" xml:space="preserve"><value>Ke každé značce přidat její skupinu (EXIF, XMP), aby se data z EXIF a XMP rozlišila.</value></data>
   <data name="ShiftArgRead" xml:space="preserve"><value>Načíst {0}.</value></data>
   <data name="ShiftArgDuplicates" xml:space="preserve"><value>Vypsat stejnojmenné značky ze všech skupin (CreateDate z EXIF i z XMP).</value></data>
-  <data name="KwArgIptcUtf8" xml:space="preserve"><value>Text v IPTC je v UTF-8 (nutné pro č, ř, ž …).</value></data>
-  <data name="MetaWriteTitle" xml:space="preserve"><value>Hodnocení, štítek a text pro {0} soubor(ů): {1}</value></data>
-  <data name="MetaArgClear" xml:space="preserve"><value>Odstranit {0}.</value></data>
-  <data name="MetaArgSet" xml:space="preserve"><value>Nastavit {0} na „{1}“.</value></data>
-  <data name="MetaReadTitle" xml:space="preserve"><value>Načíst hodnocení, štítek, titulek a popis (jen čtení)</value></data>
   <data name="MetaArgEscape" xml:space="preserve"><value>Hodnoty používají HTML entity (&amp;amp; &amp;#xa; …), aby se text s konci řádků vešel na jeden řádek argfile.</value></data>
-  <data name="LibReadTitle" xml:space="preserve"><value>Načtení hodnocení, klíčových slov, polohy, fotoaparátu a objektivu</value></data>
-  <data name="LibArgGroups" xml:space="preserve"><value>Každý údaj se jménem jeho konkrétní skupiny (IFD0, ExifIFD, XMP-dc …).</value></data>
-  <data name="LibArgShortNames" xml:space="preserve"><value>Názvy značek místo popisů.</value></data>
-  <data name="LibDetailsTitle" xml:space="preserve"><value>Načtení všech metadat jednoho souboru</value></data>
+  <data name="LibReadTitle" xml:space="preserve"><value>Načíst datum, časové pásmo, polohu, fotoaparát a objektiv</value></data>
   <data name="ArgReadCreationDate" xml:space="preserve"><value>Načte místní datum vytvoření videa (QuickTime Keys); pokud má posun časového pásma, video se nikdy nemění.</value></data>
   <data name="ArgKeysCreationDate" xml:space="preserve"><value>Datum vytvoření videa v místním čase s posunem časového pásma (QuickTime Keys, čtou ho Fotky Apple a další).</value></data>
   <data name="CommandVideoTitle" xml:space="preserve"><value>Zapsat časové pásmo do videí (souborů: {0})</value></data>
   <data name="ArgVideoFile" xml:space="preserve"><value>Video, do kterého se zapisuje.</value></data>
+  <data name="GpsArgRemoveExif" xml:space="preserve"><value>Smazat blok GPS v EXIF (poloha, výška, směr).</value></data>
+  <data name="GpsArgRemoveXmp" xml:space="preserve"><value>Smazat GPS značky v XMP (čte je Lightroom).</value></data>
+  <data name="GpsArgRemoveQuickTime" xml:space="preserve"><value>Smazat polohu videa v QuickTime.</value></data>
+  <data name="GpsRemoveTitle" xml:space="preserve"><value>Odebrat polohu: {0}</value></data>
+  <data name="GpsRemoved" xml:space="preserve"><value>bez polohy</value></data>
+  <data name="GpsSkipRawRemove" xml:space="preserve"><value>Poloha je uložená přímo v raw souboru a raw soubory se nikdy nemění.</value></data>
 </root>

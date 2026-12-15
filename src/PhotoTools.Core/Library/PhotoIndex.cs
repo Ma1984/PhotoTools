@@ -5,19 +5,18 @@ using PhotoTools.Core.ExifTool;
 using PhotoTools.Core.Files;
 using PhotoTools.Core.Localization;
 using PhotoTools.Core.Media;
-using PhotoTools.Core.Metadata;
 
 namespace PhotoTools.Core.Library;
 
-/// <summary>Reads <see cref="PhotoFacts"/> through ExifTool, one call per batch of files.</summary>
+/// <summary>Reads the basic facts of photos and videos for the info panel, in one ExifTool call per batch.</summary>
 public static class PhotoFactsReader
 {
     public const int BatchSize = 500;
 
     private static readonly string[] Tags =
     [
-        "XMP-xmp:Rating", "EXIF:Rating", "XMP-xmp:Label", "XMP-lr:HierarchicalSubject", "XMP-dc:Subject", "IPTC:Keywords",
-        "Make", "Model", "LensModel", "LensID", "Lens", "ExposureTime", "FNumber", "ISO", "FocalLength", "DateTimeOriginal", "ImageSize",
+        "Make", "Model", "LensModel", "LensID", "Lens", "ExposureTime", "FNumber", "ISO", "FocalLength", "DateTimeOriginal", "CreateDate",
+        "OffsetTimeOriginal", "OffsetTime", "CreationDate", "ImageSize", "Duration",
     ];
 
     public static ExifToolCommand BuildRead(IReadOnlyList<string> files)
@@ -31,12 +30,15 @@ public static class PhotoFactsReader
             new("-E", CoreStrings.MetaArgEscape),
         };
         arguments.AddRange(Tags.Select(t => new ExifToolArgument("-" + t, Text.Format(CoreStrings.ShiftArgRead, t))));
-        arguments.Add(new("-GPSLatitude#", Text.Format(CoreStrings.ShiftArgRead, "GPSLatitude")));
-        arguments.Add(new("-GPSLongitude#", Text.Format(CoreStrings.ShiftArgRead, "GPSLongitude")));
+        foreach (var tag in (string[])["GPSLatitude", "GPSLongitude", "GPSAltitude"])
+        {
+            arguments.Add(new("-" + tag + "#", Text.Format(CoreStrings.ShiftArgRead, tag)));
+        }
+
         return new ExifToolCommand(CoreStrings.LibReadTitle, arguments, files);
     }
 
-    /// <summary>Reads the facts; a raw file's sidecar (when it exists) gives rating, label, keywords and position.</summary>
+    /// <summary>Reads the files (raw files merged with their XMP sidecar).</summary>
     public static async Task<IReadOnlyList<PhotoFacts>> ReadAsync(
         ExifToolRunner runner,
         IReadOnlyList<string> files,
@@ -89,21 +91,21 @@ public static class PhotoFactsReader
         return facts;
     }
 
-    /// <summary>Raw file + sidecar: the sidecar owns rating, label and keywords (as in Lightroom); position from either.</summary>
+    /// <summary>A raw file with its sidecar: the sidecar's time zone and position win (that is where this app writes them).</summary>
     public static PhotoFacts Merge(PhotoFacts raw, PhotoFacts sidecar)
     {
         ArgumentNullException.ThrowIfNull(raw);
         ArgumentNullException.ThrowIfNull(sidecar);
         return raw with
         {
-            Rating = sidecar.Rating,
-            Label = sidecar.Label,
-            Keywords = sidecar.Keywords,
-            HasPosition = sidecar.HasPosition || raw.HasPosition,
+            Offset = sidecar.Offset ?? raw.Offset,
+            Latitude = sidecar.HasPosition ? sidecar.Latitude : raw.Latitude,
+            Longitude = sidecar.HasPosition ? sidecar.Longitude : raw.Longitude,
+            Altitude = sidecar.HasPosition ? sidecar.Altitude ?? raw.Altitude : raw.Altitude,
         };
     }
 
-    /// <summary>Parses -json -G0 -a output.</summary>
+    /// <summary>Parses ExifTool's -json -G0 -a output, keyed by <see cref="PathUtil.MatchKey"/>.</summary>
     public static Dictionary<string, PhotoFacts> Parse(string json)
     {
         var result = new Dictionary<string, PhotoFacts>(PathUtil.Comparer);
@@ -120,52 +122,48 @@ public static class PhotoFactsReader
                 continue;
             }
 
-            var rating = int.TryParse(First(element, "XMP:Rating") ?? First(element, "EXIF:Rating"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var r)
-                ? Math.Clamp(r, -1, 5)
-                : 0;
-            var keywords = new List<string>();
-            foreach (var name in (string[])["XMP:HierarchicalSubject", "XMP:Subject", "IPTC:Keywords"])
-            {
-                foreach (var keyword in List(element, name))
-                {
-                    if (!keywords.Contains(keyword, StringComparer.OrdinalIgnoreCase))
-                    {
-                        keywords.Add(keyword);
-                    }
-                }
-            }
-
-            var hasPosition = Number(element, "GPSLatitude") is { } lat && Number(element, "GPSLongitude") is { } lon && (lat != 0 || lon != 0);
+            // Capture time: the local date of a video (QuickTime Keys) or the photo's DateTimeOriginal; else a video's
+            // CreateDate, which is UTC by the standard.
+            var creation = First(element, "CreationDate");
+            var original = First(element, "EXIF:DateTimeOriginal") ?? First(element, "DateTimeOriginal");
+            var isVideo = MediaTypes.Classify(path) == MediaKind.Video;
+            var create = First(element, "QuickTime:CreateDate") ?? First(element, "EXIF:CreateDate");
+            var taken = creation ?? original ?? create ?? string.Empty;
+            var offset = First(element, "OffsetTimeOriginal") ?? First(element, "OffsetTime")
+                ?? ScanJsonParser.ParseZoneSuffix(creation)
+                ?? ScanJsonParser.ParseZoneSuffix(First(element, "XMP:DateTimeOriginal"));
+            var lat = Number(element, "GPSLatitude");
+            var lon = Number(element, "GPSLongitude");
+            var hasPosition = lat is { } la && lon is { } lo && (la != 0 || lo != 0);
             var lens = First(element, "LensModel") ?? First(element, "LensID") ?? First(element, "Lens") ?? string.Empty;
-            var error = element.TryGetProperty("ExifTool:Error", out var e) ? e.GetString() : null;
-            result[PathUtil.MatchKey(path)] = new PhotoFacts(
-                path,
-                rating,
-                MetadataValues.Normalize(MetadataField.Label, First(element, "XMP:Label")),
-                keywords,
-                hasPosition,
-                PhotoFacts.CameraName(First(element, "Make"), First(element, "Model")),
-                lens.Trim(),
-                First(element, "ExposureTime") ?? string.Empty,
-                First(element, "FNumber") ?? string.Empty,
-                First(element, "ISO") ?? string.Empty,
-                First(element, "FocalLength") ?? string.Empty,
-                First(element, "DateTimeOriginal") ?? string.Empty,
-                error)
+            result[PathUtil.MatchKey(path)] = new PhotoFacts(path, element.TryGetProperty("ExifTool:Error", out var e) ? e.GetString() : null)
             {
+                Taken = taken.Length >= 19 ? taken[..19] : taken,
+                TakenIsUtc = creation is null && original is null && create is not null && isVideo,
+                Offset = offset,
+                Latitude = hasPosition ? lat : null,
+                Longitude = hasPosition ? lon : null,
+                Altitude = hasPosition ? Number(element, "GPSAltitude") : null,
+                Camera = PhotoFacts.CameraName(First(element, "Make"), First(element, "Model")),
+                Lens = lens.Trim(),
+                Exposure = First(element, "ExposureTime") ?? string.Empty,
+                Aperture = First(element, "FNumber") ?? string.Empty,
+                Iso = First(element, "ISO") ?? string.Empty,
+                FocalLength = First(element, "FocalLength") ?? string.Empty,
                 Dimensions = First(element, "ImageSize") ?? string.Empty,
+                Duration = isVideo ? First(element, "Duration") ?? string.Empty : string.Empty,
             };
         }
 
         return result;
     }
 
-    /// <summary>The first value of a tag: an exact group:name, or a bare name in any group.</summary>
+    /// <summary>The first non-empty value of a tag: "Group:Name" exactly, or "Name" in any group.</summary>
     private static string? First(JsonElement element, string name)
     {
         foreach (var property in element.EnumerateObject())
         {
-            if (Is(property.Name, name) && ValueText(property.Value) is { Length: > 0 } text)
+            if (Is(property.Name, name) && ValueText(property.Value) is { Length: > 0 } text && !text.StartsWith("0000:00:00", StringComparison.Ordinal))
             {
                 return text;
             }
@@ -195,23 +193,6 @@ public static class PhotoFactsReader
         return null;
     }
 
-    private static IEnumerable<string> List(JsonElement element, string name)
-    {
-        if (!element.TryGetProperty(name, out var value))
-        {
-            yield break;
-        }
-
-        var items = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().ToList() : [value];
-        foreach (var item in items)
-        {
-            if (ValueText(item) is { Length: > 0 } text)
-            {
-                yield return text;
-            }
-        }
-    }
-
     private static bool Is(string property, string name)
     {
         return name.Contains(':', StringComparison.Ordinal)
@@ -233,7 +214,7 @@ public static class PhotoFactsReader
 
 /// <summary>
 /// Facts of the files the browser has seen, re-read only for files that changed on disk (size, time, sidecar). Tools that
-/// save metadata need not tell the index: the next update sees the new file times.
+/// save metadata call <see cref="Forget"/>, because ExifTool keeps the file time (-P).
 /// </summary>
 public sealed class PhotoIndex
 {
@@ -294,6 +275,19 @@ public sealed class PhotoIndex
         }
 
         return stale.Count;
+    }
+
+    /// <summary>Forgets these files, so the next update reads them again.</summary>
+    public void Forget(IEnumerable<string> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        lock (_gate)
+        {
+            foreach (var file in files)
+            {
+                _entries.Remove(file);
+            }
+        }
     }
 
     /// <summary>Forgets everything (another ExifTool, for example).</summary>

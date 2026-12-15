@@ -12,7 +12,7 @@ using PhotoTools.Core.Settings;
 
 namespace PhotoTools.App.Tests;
 
-/// <summary>The info panel under the folder tree: rows for the selected photo, all metadata with search, collapsed = no reads.</summary>
+/// <summary>The panel on the right: preview and basic metadata of the selected photo, read once per file.</summary>
 public sealed class InfoPanelTests : IDisposable
 {
     private readonly TestFolder _folder = new();
@@ -22,77 +22,64 @@ public sealed class InfoPanelTests : IDisposable
         _folder.Dispose();
     }
 
+    private static Dictionary<string, InfoRow> Rows(InfoPanelViewModel info)
+    {
+        return info.Groups.SelectMany(g => g.Rows).ToDictionary(r => r.Label);
+    }
+
     [Fact]
-    public Task Panel_shows_the_selected_photo_and_reads_nothing_while_collapsed()
+    public Task Panel_shows_date_zone_position_camera_and_file_of_the_selected_photo()
     {
         return Ui.RunAsync(async () =>
         {
             Loc.Instance.SetCulture(UiLanguage.English);
             _folder.Create("a.jpg", "b.jpg");
-            var factReads = 0;
-            var detailReads = 0;
             var index = new PhotoIndex(
-                (files, _) =>
-                {
-                    factReads++;
-                    return Task.FromResult<IReadOnlyList<PhotoFacts>>([.. files.Select(f => PhotoFacts.Empty(f) with
+                (files, _) => Task.FromResult<IReadOnlyList<PhotoFacts>>([.. files.Select(f => Path.GetFileName(f) == "a.jpg"
+                    ? PhotoFacts.Empty(f) with
                     {
-                        Rating = 4, Label = "Red", Camera = "Canon EOS R6", Lens = "RF50mm F1.8 STM", Exposure = "1/250", Aperture = "5.6",
-                        Iso = "400", FocalLength = "50.0 mm", Taken = "2026:07:01 10:15:00", Keywords = ["Místa|Praha", "Praha"], HasPosition = true,
-                        Dimensions = "6000x4000",
-                    })]);
-                },
+                        Camera = "Canon EOS R6", Lens = "RF50mm F1.8 STM", Exposure = "1/250", Aperture = "5.6", Iso = "400", FocalLength = "50.0 mm",
+                        Taken = "2026:07:01 10:15:00", Offset = "+02:00", Latitude = 50.0875, Longitude = 14.4214, Altitude = 245.4, Dimensions = "6000x4000",
+                    }
+                    : PhotoFacts.Empty(f) with { Taken = "2026:07:01 11:00:00" })]),
                 _ => "same");
             var settings = new AppSettings { BrowserFolder = _folder.Root, ExifToolPath = "phototools-no-exiftool" };
-            var saved = 0;
             using var browser = new BrowserViewModel(settings, () => { }, new LogViewModel(), null, null, index);
-            var info = new InfoPanelViewModel(browser, settings, () => saved++, (path, _) =>
-            {
-                detailReads++;
-                return Task.FromResult<IReadOnlyList<DetailTag>>([new("IFD0", "Make", "Canon"), new("ExifIFD", "LensModel", "RF50mm"), new("System", "FileName", Path.GetFileName(path))]);
-            });
+            var info = new InfoPanelViewModel(browser);
 
-            Assert.True(info.IsExpanded);
-            Assert.Equal("no photo selected", info.Title);
+            Assert.Equal("Nothing selected", info.Title);
+            Assert.False(info.HasSingle);
             browser.SetSelection([browser.Items[0]]);
-            await TestFolder.WaitForAsync(() => info.Rows.Count > 0);
+            await TestFolder.WaitForAsync(() => info.Groups.Count > 0);
             Assert.Equal("a.jpg", info.Title);
-            var rows = info.Rows.ToDictionary(r => r.Label, r => r.Value);
-            Assert.Equal("Canon EOS R6", rows["Camera"]);
-            Assert.Equal("RF50mm F1.8 STM", rows["Lens"]);
-            Assert.Equal("1/250 s · f/5.6 · ISO 400 · 50.0 mm", rows["Exposure"]);
-            Assert.Equal("6000 × 4000", rows["Size"]);
-            Assert.Equal("★★★★  Red", rows["Rating"]);
-            Assert.Equal("Praha", rows["Keywords"]);
-            Assert.Equal("yes", rows["Position"]);
-            Assert.Equal(new DateTime(2026, 7, 1, 10, 15, 0).ToString("G", Loc.Instance.Culture), rows["Taken"]);
-            Assert.StartsWith("JPG · 0 B", rows["File"], StringComparison.Ordinal);
+            Assert.Same(browser.Items[0], info.Item);
+            Assert.Equal(["Date and time", "Location", "Camera", "File"], info.Groups.Select(g => g.Title));
+            var rows = Rows(info);
+            Assert.Equal(new DateTime(2026, 7, 1, 10, 15, 0).ToString("G", Loc.Instance.Culture), rows["Taken"].Value);
+            Assert.Equal("+02:00", rows["Time zone"].Value);
+            Assert.False(rows["Time zone"].IsWarning);
+            Assert.Equal("50.0875, 14.4214", rows["GPS"].Value);
+            Assert.Equal("245 m", rows["Altitude"].Value);
+            Assert.Equal("Canon EOS R6", rows["Camera"].Value);
+            Assert.Equal("RF50mm F1.8 STM", rows["Lens"].Value);
+            Assert.Equal("1/250 s · f/5.6 · ISO 400 · 50.0 mm", rows["Exposure"].Value);
+            Assert.Equal("6000 × 4000", rows["Size"].Value);
+            Assert.StartsWith("JPG · 0 B", rows["Type"].Value, StringComparison.Ordinal);
 
-            await info.ToggleAllCommand.ExecuteAsync(null);
-            Assert.True(info.ShowAll);
-            Assert.Equal(3, info.Tags.Count);
-            info.Search = "lens";
-            Assert.Equal("LensModel", Assert.Single(info.Tags).Name);
-            info.Search = "";
+            // What is missing is said, not left out.
+            browser.SetSelection([browser.Items[1]]);
+            await TestFolder.WaitForAsync(() => info.Title == "b.jpg" && !info.IsBusy);
+            rows = Rows(info);
+            Assert.Equal("missing", rows["Time zone"].Value);
+            Assert.True(rows["Time zone"].IsWarning);
+            Assert.Equal("no position", rows["GPS"].Value);
+            Assert.True(rows["GPS"].IsWarning);
+            Assert.DoesNotContain("Camera", info.Groups.Select(g => g.Title));
 
             browser.SetSelection([.. browser.Items]);
             await TestFolder.WaitForAsync(() => info.Title == "2 selected");
-            Assert.Empty(info.Rows);
-            Assert.False(info.ToggleAllCommand.CanExecute(null));
-
-            info.IsExpanded = false;
-            Assert.False(settings.InfoPanelExpanded);
-            Assert.Equal(1, saved);
-            var before = (factReads, detailReads);
-            browser.SetSelection([browser.Items[1]]);
-            Dispatcher.UIThread.RunJobs();
-            Assert.Equal("b.jpg", info.Title);
-            Assert.Empty(info.Rows);
-            Assert.Equal(before, (factReads, detailReads));
-
-            info.IsExpanded = true;
-            await TestFolder.WaitForAsync(() => info.Rows.Count > 0 && info.Tags.Count == 3);
-            Assert.Equal("b.jpg", info.Tags.Single(t => t.Name == "FileName").Value);
+            Assert.Empty(info.Groups);
+            Assert.Null(info.Item);
         });
     }
 
@@ -112,7 +99,7 @@ public sealed class InfoPanelTests : IDisposable
                 _ => "same");
             var settings = new AppSettings { BrowserFolder = _folder.Root, ExifToolPath = "phototools-no-exiftool" };
             using var browser = new BrowserViewModel(settings, () => { }, new LogViewModel(), null, null, index);
-            var info = new InfoPanelViewModel(browser, settings, () => { }, (_, _) => Task.FromResult<IReadOnlyList<DetailTag>>([]));
+            var info = new InfoPanelViewModel(browser);
 
             browser.SetSelection([browser.Items[0]]);
             await TestFolder.WaitForAsync(() => reads.Count == 2);
@@ -149,7 +136,7 @@ public sealed class InfoPanelTests : IDisposable
     }
 
     [Fact]
-    public Task Window_panel_reads_real_metadata()
+    public Task Window_panel_reads_real_metadata_and_again_after_a_save()
     {
         var exiftool = Environment.GetEnvironmentVariable("PATH")?.Split(Path.PathSeparator)
             .Select(d => Path.Combine(d, OperatingSystem.IsWindows() ? "exiftool.exe" : "exiftool")).FirstOrDefault(File.Exists);
@@ -161,9 +148,9 @@ public sealed class InfoPanelTests : IDisposable
             var a = _folder.CopySample("tiny.jpg", "a.jpg");
             await new ExifToolRunner(exiftool!).RunAsync(new ExifToolCommand("prep", [new ExifToolArgument(
                 ["-overwrite_original", "-Make=Canon", "-Model=Canon EOS R6", "-LensModel=RF24-105mm F4 L IS USM", "-ExposureTime=1/250", "-FNumber=8",
-                 "-ISO=200", "-FocalLength=35", "-DateTimeOriginal=2026:07:01 10:15:00", "-XMP-xmp:Rating=3"], "")], [a]), cancellationToken: ct);
+                 "-ISO=200", "-FocalLength=35", "-DateTimeOriginal=2026:07:01 10:15:00"], "")], [a]), cancellationToken: ct);
 
-            using var settings = new TempSettings(new AppSettings { BrowserFolder = _folder.Root, ExifToolPath = exiftool!, SelectedToolId = "rating", Language = AppLanguage.Czech });
+            using var settings = new TempSettings(new AppSettings { BrowserFolder = _folder.Root, ExifToolPath = exiftool!, SelectedToolId = "gps", Language = AppLanguage.Czech });
             using var vm = new MainWindowViewModel(settings.Store, new AppearanceService());
             var window = new MainWindow { DataContext = vm, Width = 1300, Height = 850 };
             window.Show();
@@ -171,19 +158,21 @@ public sealed class InfoPanelTests : IDisposable
             {
                 await TestFolder.WaitForAsync(() => vm.Browser.Items.Count == 1);
                 vm.Browser.RequestSelection([vm.Browser.Items[0]]);
-                await TestFolder.WaitForAsync(() => vm.Info.Rows.Count >= 5, 10000);
-                var rows = vm.Info.Rows.ToDictionary(r => r.Label, r => r.Value);
-                Assert.Equal("Canon EOS R6", rows["Fotoaparát"]);
-                Assert.Equal("RF24-105mm F4 L IS USM", rows["Objektiv"]);
-                Assert.Equal("1/250 s · f/8.0 · ISO 200 · 35.0 mm", rows["Expozice"]);
-                Assert.Equal("★★★", rows["Hodnocení"]);
-                var panel = window.GetVisualDescendants().OfType<Expander>().Single(e => e.Name == "InfoPanel");
-                Assert.True(panel.IsExpanded);
+                await TestFolder.WaitForAsync(() => Rows(vm.Info).Count >= 6, 10000);
+                var rows = Rows(vm.Info);
+                Assert.Equal("Canon EOS R6", rows["Přístroj"].Value);
+                Assert.Equal("RF24-105mm F4 L IS USM", rows["Objektiv"].Value);
+                Assert.Equal("1/250 s · f/8.0 · ISO 200 · 35.0 mm", rows["Expozice"].Value);
+                Assert.Equal("chybí", rows["Časové pásmo"].Value);
+                Assert.Equal("bez polohy", rows["GPS"].Value);
+                var panel = window.GetVisualDescendants().OfType<Border>().Single(e => e.Name == "InfoPanel");
+                Assert.True(panel.IsEffectivelyVisible);
 
-                await vm.Info.ToggleAllCommand.ExecuteAsync(null);
-                await TestFolder.WaitForAsync(() => vm.Info.Tags.Count > 10, 10000);
-                vm.Info.Search = "model";
-                Assert.Contains(vm.Info.Tags, t => t.Name == "Model" && t.Value == "Canon EOS R6");
+                // Placing it on the map and saving makes the panel read the file again (ExifTool keeps the file time).
+                vm.Gps.AssignPosition(vm.Gps.SelectedPaths, new Core.Gps.GeoPoint(50.0875, 14.4214));
+                vm.Gps.RequestSave();
+                await vm.Gps.ConfirmSaveCommand.ExecuteAsync(null);
+                await TestFolder.WaitForAsync(() => Rows(vm.Info).TryGetValue("GPS", out var gps) && gps.Value == "50.0875, 14.4214", 10000);
                 Dispatcher.UIThread.RunJobs();
                 Screenshots.Save(window, "info-panel.png");
             }

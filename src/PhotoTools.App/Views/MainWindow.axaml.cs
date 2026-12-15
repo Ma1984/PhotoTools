@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -13,7 +12,7 @@ namespace PhotoTools.App.Views;
 
 /// <summary>
 /// The shell window. Code-behind handles what XAML cannot: dragging filmstrip items (to the map), double-click to open,
-/// the filmstrip size, hiding the browser for tools that bring their own tree, and the settings/log windows.
+/// the filmstrip size, and the settings/log windows.
 /// </summary>
 public sealed partial class MainWindow : Window, IUiServices
 {
@@ -88,7 +87,6 @@ public sealed partial class MainWindow : Window, IUiServices
         base.OnDataContextChanged(e);
         if (_subscribed is not null)
         {
-            _subscribed.PropertyChanged -= OnViewModelPropertyChanged;
             _subscribed.SettingsRequested -= OnSettingsRequested;
             _subscribed.LogRequested -= OnLogRequested;
             _subscribed.Browser.SelectionRequested -= OnSelectionRequested;
@@ -98,12 +96,10 @@ public sealed partial class MainWindow : Window, IUiServices
         if (_subscribed is { } vm)
         {
             vm.AttachUi(this);
-            vm.PropertyChanged += OnViewModelPropertyChanged;
             vm.SettingsRequested += OnSettingsRequested;
             vm.LogRequested += OnLogRequested;
             vm.Browser.SelectionRequested += OnSelectionRequested;
             ShellGrid.RowDefinitions[2].Height = new GridLength(vm.FilmstripHeight);
-            ApplyBrowserVisibility();
         }
     }
 
@@ -197,27 +193,6 @@ public sealed partial class MainWindow : Window, IUiServices
         {
             _logWindow.Close();
         }
-    }
-
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (e.PropertyName == nameof(MainWindowViewModel.ShowBrowser))
-        {
-            ApplyBrowserVisibility();
-        }
-    }
-
-    /// <summary>A tool with its own folder tree (time zone, for now) gets the whole area.</summary>
-    private void ApplyBrowserVisibility()
-    {
-        var show = ViewModel?.ShowBrowser ?? true;
-        TreePane.IsVisible = show;
-        TreeSplitter.IsVisible = show;
-        FilmstripPane.IsVisible = show;
-        FilmstripSplitter.IsVisible = show;
-        Grid.SetColumn(ToolHost, show ? 2 : 0);
-        Grid.SetColumnSpan(ToolHost, show ? 1 : 3);
-        Grid.SetRowSpan(ToolHost, show ? 1 : 3);
     }
 
     // ---- Dropping folders on the window ---------------------------------------------------------

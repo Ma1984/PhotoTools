@@ -68,18 +68,16 @@
   <data name="ShiftArgGroups" xml:space="preserve"><value>Prefix every tag with its group (EXIF, XMP), so EXIF and XMP dates are told apart.</value></data>
   <data name="ShiftArgRead" xml:space="preserve"><value>Read {0}.</value></data>
   <data name="ShiftArgDuplicates" xml:space="preserve"><value>Report tags with the same name from every group (EXIF and XMP CreateDate both).</value></data>
-  <data name="KwArgIptcUtf8" xml:space="preserve"><value>IPTC text is UTF-8 (needed for č, ř, ž …).</value></data>
-  <data name="MetaWriteTitle" xml:space="preserve"><value>Rating, label and text for {0} file(s): {1}</value></data>
-  <data name="MetaArgClear" xml:space="preserve"><value>Remove {0}.</value></data>
-  <data name="MetaArgSet" xml:space="preserve"><value>Set {0} to “{1}”.</value></data>
-  <data name="MetaReadTitle" xml:space="preserve"><value>Read rating, label, title and caption (read-only)</value></data>
   <data name="MetaArgEscape" xml:space="preserve"><value>Values use HTML entities (&amp;amp; &amp;#xa; …), so text with line breaks fits on one argfile line.</value></data>
-  <data name="LibReadTitle" xml:space="preserve"><value>Read ratings, keywords, position, camera and lens</value></data>
-  <data name="LibArgGroups" xml:space="preserve"><value>Name each tag with its specific group (IFD0, ExifIFD, XMP-dc …).</value></data>
-  <data name="LibArgShortNames" xml:space="preserve"><value>Tag names instead of descriptions.</value></data>
-  <data name="LibDetailsTitle" xml:space="preserve"><value>Read all metadata of one file</value></data>
+  <data name="LibReadTitle" xml:space="preserve"><value>Read date, time zone, position, camera and lens</value></data>
   <data name="ArgReadCreationDate" xml:space="preserve"><value>Read the video's local creation date (QuickTime Keys); when it has a time zone offset, the video is never modified.</value></data>
   <data name="ArgKeysCreationDate" xml:space="preserve"><value>Video creation date in local time with the time zone offset (QuickTime Keys, read by Apple Photos and others).</value></data>
   <data name="CommandVideoTitle" xml:space="preserve"><value>Write the time zone to {0} video(s)</value></data>
   <data name="ArgVideoFile" xml:space="preserve"><value>The video to write.</value></data>
+  <data name="GpsArgRemoveExif" xml:space="preserve"><value>Delete the EXIF GPS block (position, altitude, direction).</value></data>
+  <data name="GpsArgRemoveXmp" xml:space="preserve"><value>Delete the XMP GPS tags (Lightroom reads them).</value></data>
+  <data name="GpsArgRemoveQuickTime" xml:space="preserve"><value>Delete the QuickTime location of the video.</value></data>
+  <data name="GpsRemoveTitle" xml:space="preserve"><value>Remove the position from {0}</value></data>
+  <data name="GpsRemoved" xml:space="preserve"><value>no position</value></data>
+  <data name="GpsSkipRawRemove" xml:space="preserve"><value>The position is stored in the raw file itself, and raw files are never changed.</value></data>
 </root>

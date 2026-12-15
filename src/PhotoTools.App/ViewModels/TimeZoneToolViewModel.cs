@@ -111,6 +111,8 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
         }
     }
 
+    public event EventHandler<IReadOnlyList<string>>? FilesWritten;
+
     /// <summary>Raised to select filmstrip items ("Select files without a zone").</summary>
     public event EventHandler<IReadOnlyList<MediaItemViewModel>>? SelectItemsRequested;
 
@@ -222,6 +224,16 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
             }
 
             var parts = new List<string> { Loc.Format(_selection.Count > 0 && !IncludeSubfolders ? "TzDetailsSelected" : "TzDetailsFiles", s.Total) };
+            if (Plan.VideoFiles.Count > 0)
+            {
+                parts.Add(Loc.Format("TzDetailsVideos", Plan.VideoFiles.Count));
+            }
+
+            if (Plan.SidecarFiles.Count > 0)
+            {
+                parts.Add(Loc.Format("TzDetailsRaw", Plan.SidecarFiles.Count));
+            }
+
             if (s.HasOffset > 0)
             {
                 parts.Add(Loc.Format("TzDetailsHasZone", s.HasOffset));
@@ -364,6 +376,7 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
             _log.Add(Loc.Instance["LogRescanning"]);
             var expected = plan.Files.Where(f => f.Status == PlanStatus.WillWrite)
                 .ToDictionary(f => f.FullPath, f => (f.NewOffsetText!, f.UsesSidecar, f.IsVideo), PathUtil.Comparer);
+            FilesWritten?.Invoke(this, [.. expected.Keys]);
             await ScanCoreAsync((_lastFiles, _lastCloudOnly), ct);
             VerificationText = Verify(expected);
             _log.Add(VerificationText);

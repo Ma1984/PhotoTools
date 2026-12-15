@@ -45,7 +45,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         var zones = new TreeState(_settings.FolderZones, []);
         var index = new PhotoIndex((files, ct) => PhotoFactsReader.ReadAsync(new ExifToolRunner(_settings.ExifToolPath), files, cancellationToken: ct));
         Browser = new BrowserViewModel(_settings, SaveSettings, Log, thumbnails, zones, index);
-        Info = new InfoPanelViewModel(Browser, _settings, SaveSettings, (path, ct) => FileDetails.ReadAsync(new ExifToolRunner(_settings.ExifToolPath), path, ct));
+        Info = new InfoPanelViewModel(Browser);
         Browser.ItemsChanged += (_, _) => SelectedTool?.Tool.OnItemsChanged(Browser.Items);
         Browser.SelectionChanged += (_, _) => SelectedTool?.Tool.OnSelectionChanged(Browser.Selection);
 
@@ -58,6 +58,15 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
             new ToolEntry(TimeZone),
             new ToolEntry(Gps),
         ];
+        foreach (var entry in Tools)
+        {
+            entry.Tool.FilesWritten += (_, files) =>
+            {
+                Browser.ForgetFacts(files);
+                _ = Info.RefreshAsync();
+            };
+        }
+
         SelectedTool = Tools.FirstOrDefault(t => t.Tool.Id == _settings.SelectedToolId) ?? Tools[0];
         _initialized = true;
         Log.Add(Loc.Format("LogSettingsFile", _store.FilePath));
@@ -82,7 +91,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         return SelectedTool == entry;
     }
 
-    /// <summary>The info panel under the folder tree.</summary>
+    /// <summary>The panel on the right: preview and basic metadata of the selected file.</summary>
     public InfoPanelViewModel Info { get; }
 
     public GpsViewModel Gps { get; }
@@ -92,13 +101,11 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
     public IReadOnlyList<ToolEntry> Tools { get; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ShowBrowser), nameof(CurrentTool))]
+    [NotifyPropertyChangedFor(nameof(CurrentTool))]
     public partial ToolEntry? SelectedTool { get; set; }
 
     /// <summary>The active tool's view model (the content area picks its view by type).</summary>
     public object? CurrentTool => SelectedTool?.Tool;
-
-    public bool ShowBrowser => SelectedTool?.Tool.UsesBrowser ?? true;
 
     /// <summary>Raised to open the settings window.</summary>
     public event EventHandler? SettingsRequested;
@@ -111,7 +118,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         _ui = ui;
         Settings.AttachUi(ui);
         Browser.AttachUi(ui);
-        Gps.AttachUi(ui);
     }
 
     public void Dispose()

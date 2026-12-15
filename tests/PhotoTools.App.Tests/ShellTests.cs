@@ -128,18 +128,23 @@ public sealed class ShellTests : IDisposable
             window.Show();
             try
             {
-                Assert.Same(vm.Gps, vm.CurrentTool);
+                // Only the two tabs are left, the time zone first.
+                Assert.Equal(["timezone", "gps"], vm.Tools.Select(t => t.Tool.Id));
+                Assert.Same(vm.TimeZone, vm.CurrentTool);
                 var tree = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "TreePane");
+                var info = window.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "InfoPanel");
                 Assert.True(tree.IsVisible);
+                Assert.True(info.IsVisible);
+                Assert.Single(window.GetVisualDescendants().OfType<TimeZoneView>());
 
-                vm.SelectedTool = vm.Tools.Single(t => t.Tool == vm.TimeZone);
+                vm.SelectedTool = vm.Tools.Single(t => t.Tool == vm.Gps);
                 Dispatcher.UIThread.RunJobs();
 
                 Assert.True(tree.IsVisible);
-                Assert.Single(window.GetVisualDescendants().OfType<TimeZoneView>());
-                Assert.Empty(window.GetVisualDescendants().OfType<GpsView>());
-                Assert.Equal("timezone", settings.Store.Load().SelectedToolId);
-                Screenshots.Save(window, "time-zone-tool.png");
+                Assert.True(info.IsVisible);
+                Assert.Single(window.GetVisualDescendants().OfType<GpsView>());
+                Assert.Empty(window.GetVisualDescendants().OfType<TimeZoneView>());
+                Assert.Equal("gps", settings.Store.Load().SelectedToolId);
             }
             finally
             {

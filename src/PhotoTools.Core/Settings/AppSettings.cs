@@ -38,7 +38,7 @@ public sealed class AppSettings
     // ---- Shell ------------------------------------------------------------------------------------
 
     /// <summary>The active tool: "timezone", "gps", … (see the shell's tool list).</summary>
-    public string SelectedToolId { get; set; } = "gps";
+    public string SelectedToolId { get; set; } = "timezone";
 
     /// <summary>Folder shown in the browser (filmstrip).</summary>
     public string BrowserFolder { get; set; } = string.Empty;
@@ -63,12 +63,6 @@ public sealed class AppSettings
 
     /// <summary>Time zone tool: how the QuickTime CreateDate of videos is read (UTC by the standard).</summary>
     public VideoTimePolicy VideoTime { get; set; } = VideoTimePolicy.Utc;
-
-    /// <summary>Place search on the map: Nominatim server; empty means the public OpenStreetMap server.</summary>
-    public string NominatimUrl { get; set; } = string.Empty;
-
-    /// <summary>The info panel under the folder tree is open.</summary>
-    public bool InfoPanelExpanded { get; set; } = true;
 
     // ---- GPS tool ---------------------------------------------------------------------------------
 

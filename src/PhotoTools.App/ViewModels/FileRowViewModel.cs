@@ -48,8 +48,6 @@ public sealed class FileRowViewModel
 
     public bool IsVideo { get; }
 
-    public string Kind => IsVideo ? "▶" : string.Empty;
-
     public string Taken { get; }
 
     public string ExistingOffset { get; }

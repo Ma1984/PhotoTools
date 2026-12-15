@@ -3,8 +3,6 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using MapControl;
 using PhotoTools.App.Localization;
-using PhotoTools.App.Services;
-using PhotoTools.Core.Address;
 using PhotoTools.Core.ExifTool;
 using PhotoTools.Core.Files;
 using PhotoTools.Core.Gps;
@@ -14,21 +12,22 @@ using PhotoTools.Core.Settings;
 namespace PhotoTools.App.ViewModels;
 
 /// <summary>
-/// GPS tool: the map. Items selected in the filmstrip are dragged onto the map (or given typed coordinates) and get an
-/// unsaved position; Save writes all unsaved positions through ExifTool after a confirmation. A RAW+JPEG item gets the
-/// position in both files (the raw file through its XMP sidecar).
+/// Location tab: the map. Items selected in the filmstrip are dragged onto the map, placed by a click with Alt, or given
+/// typed coordinates, and get an unsaved position; "Remove position" marks their position for removal. Save writes all
+/// changes through ExifTool after a confirmation. A RAW+JPEG item gets the position in both files (the raw file through
+/// its XMP sidecar).
 /// </summary>
 public sealed partial class GpsViewModel : ObservableObject, ITool
 {
     private readonly AppSettings _settings;
     private readonly LogViewModel _log;
     private readonly GpsEditSession _session = new();
-    private IUiServices? _ui;
     private CancellationTokenSource? _cts;
     private IReadOnlyList<MediaItemViewModel> _items = [];
     private IReadOnlyList<MediaItemViewModel> _selected = [];
     private int _readGeneration;
     private bool _zoomAfterRead = true;
+    private int _unreadable;
     private bool _active;
 
     public GpsViewModel(AppSettings settings, LogViewModel log)
@@ -37,7 +36,6 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         ArgumentNullException.ThrowIfNull(log);
         _settings = settings;
         _log = log;
-        NominatimFactory = () => new NominatimClient(baseUrl: _settings.NominatimUrl);
         _session.Changed += (_, _) => OnSessionChanged();
         InitialCenter = new Location(Math.Clamp(settings.MapLatitude, -85, 85), GeoPoint.NormalizeLongitude(settings.MapLongitude));
         InitialZoom = Math.Clamp(settings.MapZoom, 1, 19);
@@ -108,8 +106,6 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
     [ObservableProperty]
     public partial string ConfirmText { get; set; } = string.Empty;
 
-    public ObservableCollection<CommandPreviewViewModel> SavePreviews { get; } = [];
-
     [ObservableProperty]
     public partial string StatusText { get; set; } = string.Empty;
 
@@ -125,11 +121,6 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
 
     /// <summary>Paths of every file of the selected items (a RAW+JPEG item gives both), for a drag or typed coordinates.</summary>
     public IReadOnlyList<string> SelectedPaths => [.. _selected.SelectMany(i => i.Paths)];
-
-    public void AttachUi(IUiServices ui)
-    {
-        _ui = ui;
-    }
 
     public void Dispose()
     {
@@ -213,6 +204,18 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         return marked;
     }
 
+    /// <summary>A right click on the map: the selected files get this position.</summary>
+    public int PlaceSelection(GeoPoint point)
+    {
+        if (!HasSelection)
+        {
+            StatusText = Loc.Instance["GpsSelectFirst"];
+            return 0;
+        }
+
+        return AssignPosition(SelectedPaths, point);
+    }
+
     /// <summary>The position an item shows: unsaved first, then the saved one of its first file that has one.</summary>
     public GeoPoint? EffectivePosition(MediaItemViewModel item)
     {
@@ -243,63 +246,6 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         return item.Paths.Any(_session.IsPending);
     }
 
-    // ---- Place search ---------------------------------------------------------------------------
-
-    /// <summary>Text to search at OpenStreetMap Nominatim.</summary>
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(SearchPlaceCommand))]
-    public partial string PlaceQuery { get; set; } = string.Empty;
-
-    public ObservableCollection<PlaceResult> PlaceResults { get; } = [];
-
-    [ObservableProperty]
-    public partial PlaceResult? SelectedPlace { get; set; }
-
-    [ObservableProperty]
-    public partial string PlaceStatus { get; set; } = string.Empty;
-
-    /// <summary>Creates the Nominatim client (tests replace it with a fake server).</summary>
-    public Func<NominatimClient> NominatimFactory { get; set; }
-
-    [RelayCommand(CanExecute = nameof(CanSearchPlace))]
-    private async Task SearchPlaceAsync()
-    {
-        PlaceResults.Clear();
-        PlaceStatus = Loc.Instance["GpsSearching"];
-        try
-        {
-            var results = await NominatimFactory().SearchAsync(PlaceQuery, Loc.Instance.Culture.TwoLetterISOLanguageName == "cs" ? "cs" : "en");
-            foreach (var result in results)
-            {
-                PlaceResults.Add(result);
-            }
-
-            PlaceStatus = results.Count == 0 ? Loc.Instance["GpsNoPlaceFound"] : string.Empty;
-            SelectedPlace = results.Count > 0 ? results[0] : null;
-        }
-        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException or System.Text.Json.JsonException)
-        {
-            PlaceStatus = Loc.Format("AddrLookupFailed", ex.Message);
-        }
-    }
-
-    private bool CanSearchPlace()
-    {
-        return PlaceQuery.Trim().Length > 0;
-    }
-
-    partial void OnSelectedPlaceChanged(PlaceResult? value)
-    {
-        if (value is null)
-        {
-            return;
-        }
-
-        CoordinateText = value.Point.ToString();
-        var bounds = value is { South: { } s, West: { } w, North: { } n, East: { } e } ? new BoundingBox(s, w, n, e) : null;
-        MoveRequested?.Invoke(this, new MapMoveRequest(new Location(value.Point.Latitude, value.Point.Longitude), bounds is null ? 15 : null, bounds));
-    }
-
     // ---- Commands -------------------------------------------------------------------------------
 
     [RelayCommand(CanExecute = nameof(CanAssignTyped))]
@@ -316,6 +262,24 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
     {
         return HasSelection && GeoPoint.TryParse(CoordinateText) is not null;
     }
+
+    /// <summary>Marks the position of the selected files for removal (written on Save).</summary>
+    [RelayCommand(CanExecute = nameof(CanRemoveSelected))]
+    private void RemoveSelected()
+    {
+        if (IsBusy || IsConfirmingSave)
+        {
+            StatusText = Loc.Instance["GpsFinishSaveFirst"];
+            return;
+        }
+
+        var marked = _session.Remove(SelectedPaths);
+        StatusText = Loc.Format("GpsRemovedPending", marked);
+        _log.Add(Loc.Format("GpsLogRemoved", marked));
+    }
+
+    /// <summary>Some selected file has a position (saved or unsaved) that can go.</summary>
+    public bool CanRemoveSelected() => _selected.Any(i => EffectivePosition(i) is not null);
 
     [RelayCommand(CanExecute = nameof(HasSelection))]
     private void RevertSelected()
@@ -375,6 +339,8 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         }
     }
 
+    public event EventHandler<IReadOnlyList<string>>? FilesWritten;
+
     /// <summary>Asks the shell to select these items in the filmstrip.</summary>
     public event EventHandler<IReadOnlyList<MediaItemViewModel>>? SelectItemsRequested;
 
@@ -402,17 +368,13 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
     private void RequestSaveDialog()
     {
         var plan = _session.BuildPlan(VideoExtensions());
-        var options = _settings.ToWriteOptions();
-        SavePreviews.Clear();
-        foreach (var group in plan.Groups)
-        {
-            SavePreviews.Add(new CommandPreviewViewModel(group.BuildCommand(options), _settings.ExifToolPath, CopyAsync));
-        }
-
         var overwrite = _session.PendingOverwriteCount;
         var raws = plan.Groups.Where(g => g.Target is GpsTarget.NewSidecar or GpsTarget.ExistingSidecar).Sum(g => g.Files.Count);
-        ConfirmText = Loc.Format("GpsConfirm", plan.FileCount, plan.Groups.Count)
+        var removals = _session.PendingRemovalCount;
+        ConfirmText = Loc.Format("GpsConfirm", plan.FileCount)
             + (overwrite > 0 ? " " + Loc.Format("GpsConfirmOverwrite", overwrite) : string.Empty)
+            + (removals > 0 ? " " + Loc.Format("GpsConfirmRemove", removals) : string.Empty)
+            + (plan.Skipped.Count > 0 ? " " + Loc.Format("GpsConfirmSkipped", plan.Skipped.Count, plan.Skipped[0].Reason) : string.Empty)
             + (raws > 0 ? " " + Loc.Format("GpsConfirmRaw", raws) : string.Empty)
             + " " + (_settings.KeepBackups ? Loc.Instance["ConfirmBackupsKept"] : Loc.Instance["ConfirmNoBackups"]);
         IsConfirmingSave = true;
@@ -430,7 +392,6 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
     private void CancelSave()
     {
         IsConfirmingSave = false;
-        SavePreviews.Clear();
     }
 
     [RelayCommand(CanExecute = nameof(CanConfirmSave))]
@@ -446,10 +407,11 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
             var results = await service.WriteAsync(plan, _settings.ToWriteOptions(), _log.AddFromWorker, ct);
             foreach (var (group, result) in results)
             {
-                _log.Add(Loc.Format("GpsLogExitCode", GpsArgs.TargetTitle(group.Target), group.Point, result.ExitCode, group.Files.Count));
+                _log.Add(Loc.Format("GpsLogExitCode", GpsArgs.TargetTitle(group.Target), group.PointText, result.ExitCode, group.Files.Count));
             }
 
             var written = _session.PendingFiles.ToList();
+            FilesWritten?.Invoke(this, written);
             var reread = await service.ReadAsync(written, cancellationToken: ct);
             var failed = _session.CompleteSave(reread);
             StatusText = failed.Count == 0
@@ -460,7 +422,6 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
                 _log.Add(Loc.Format("GpsLogNotVerified", path));
             }
         });
-        SavePreviews.Clear();
     }
 
     private bool CanConfirmSave()
@@ -484,6 +445,7 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         AssignTypedCommand.NotifyCanExecuteChanged();
         ZoomToSelectionCommand.NotifyCanExecuteChanged();
         RevertSelectedCommand.NotifyCanExecuteChanged();
+        RemoveSelectedCommand.NotifyCanExecuteChanged();
         RebuildMarkers();
     }
 
@@ -493,7 +455,7 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         var paths = _items.SelectMany(i => i.Paths).Where(p => _session.Reading(p) is null).ToList();
         if (paths.Count == 0)
         {
-            UpdateFolderInfo(0);
+            UpdateFolderInfo();
             ZoomToNewFolder();
             return;
         }
@@ -508,7 +470,8 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
             }
 
             _session.SetReadings(readings);
-            UpdateFolderInfo(readings.Count(r => r.Error is not null));
+            _unreadable = readings.Count(r => r.Error is not null);
+            UpdateFolderInfo();
             ZoomToNewFolder();
         }
         catch (ExifToolNotFoundException ex) { FolderInfo = Loc.Format("GpsExifToolNotFound", ex.Message); }
@@ -525,8 +488,9 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         }
     }
 
-    private void UpdateFolderInfo(int errors)
+    private void UpdateFolderInfo()
     {
+        var errors = _unreadable;
         var withPosition = _items.Count(i => EffectivePosition(i) is not null);
         FolderInfo = Loc.Format("GpsFolderPositions", _items.Count, withPosition, _items.Count - withPosition) + (errors > 0 ? Loc.Format("GpsFolderUnreadable", errors) : string.Empty);
     }
@@ -543,6 +507,7 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         ConfirmSaveCommand.NotifyCanExecuteChanged();
         RevertAllCommand.NotifyCanExecuteChanged();
         SetSelectionCore(_selected);
+        UpdateFolderInfo();
     }
 
     /// <summary>Shows the position state on the filmstrip items (only while this tool is active).</summary>
@@ -565,6 +530,11 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
     public string PositionText(MediaItemViewModel item)
     {
         ArgumentNullException.ThrowIfNull(item);
+        if (item.Paths.Any(_session.IsRemoval) && EffectivePosition(item) is null)
+        {
+            return "● " + Loc.Instance["GpsNoPositionPending"];
+        }
+
         var pending = item.Paths.Select(_session.Pending).FirstOrDefault(p => p is not null);
         if (pending is { } p)
         {
@@ -625,7 +595,7 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         OnPropertyChanged(nameof(SaveButtonText));
         RefreshItems();
         SetSelectionCore(_selected);
-        UpdateFolderInfo(0);
+        UpdateFolderInfo();
     }
 
     private IReadOnlySet<string> VideoExtensions()
@@ -651,10 +621,6 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         }
     }
 
-    private Task CopyAsync(string text)
-    {
-        return _ui?.CopyToClipboardAsync(text) ?? Task.CompletedTask;
-    }
 }
 
 /// <summary>An entry of the map provider picker. Provider names are proper names; only "Custom URL" is translated.</summary>

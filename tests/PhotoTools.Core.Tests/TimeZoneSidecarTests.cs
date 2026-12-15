@@ -123,6 +123,72 @@ public sealed class TimeZoneSidecarTests : IDisposable
         Assert.Equal(0, again.FilesToWrite);
     }
 
+    [Fact]
+    public void Video_creation_date_in_utc_becomes_local_time_with_the_zone()
+    {
+        var video = P("clip.mp4");
+        var record = new ScanRecord(video, null, new LocalDateTime(2026, 7, 15, 10, 0), null, null, null);
+
+        var utc = new OffsetPlanner(new ZoneResolver("Europe/Prague"), AmbiguousTimePolicy.Skip).PlanFile(Root, video, record);
+        var local = new OffsetPlanner(new ZoneResolver("Europe/Prague"), AmbiguousTimePolicy.Skip, VideoTimePolicy.Local).PlanFile(Root, video, record);
+
+        Assert.Equal(PlanStatus.WillWrite, utc.Status);
+        Assert.Equal("2026:07:15 12:00:00+02:00", utc.XmpDateText);
+        Assert.Equal("2026:07:15 10:00:00+02:00", local.XmpDateText);
+    }
+
+    [Fact]
+    public void Video_with_a_zone_in_creation_date_is_left_alone_and_videos_get_their_own_command()
+    {
+        var done = P("done.mov");
+        var todo = P("todo.mp4");
+        var photo = P("a.jpg");
+        var plan = new OffsetPlanner(new ZoneResolver("Europe/Prague"), AmbiguousTimePolicy.Skip).Plan(Root, [
+            (done, new ScanRecord(done, null, new LocalDateTime(2026, 7, 15, 10, 0), null, null, null, VideoZone: "+02:00")),
+            (todo, new ScanRecord(todo, null, new LocalDateTime(2026, 1, 15, 10, 0), null, null, null)),
+            (photo, new ScanRecord(photo, new LocalDateTime(2026, 1, 15, 10, 0), null, null, null, null)),
+        ]);
+
+        Assert.Equal(PlanStatus.HasOffset, plan.Files.Single(f => f.FullPath == done).Status);
+        Assert.Equal(todo, Assert.Single(plan.VideoFiles).FullPath);
+        Assert.Equal(photo, Assert.Single(Assert.Single(plan.Groups).Files).FullPath);
+        Assert.Equal(2, plan.CommandCount);
+        var lines = plan.BuildVideoCommand(new WriteOptions())!.ToArgFileLines();
+        Assert.Contains("-Keys:CreationDate=2026:01:15 11:00:00+01:00", lines);
+        Assert.Contains("-XMP-exif:DateTimeOriginal=2026:01:15 11:00:00+01:00", lines);
+        Assert.Equal(todo, lines[^1]);
+    }
+
+    [Fact]
+    public async Task Exiftool_writes_the_zone_into_mp4_and_mov_and_the_next_scan_sees_it()
+    {
+        var exiftool = ExifToolIntegrationTests.FindExifTool();
+        Assert.SkipWhen(exiftool is null, "exiftool is not on PATH");
+        var ct = TestContext.Current.CancellationToken;
+        var runner = new ExifToolRunner(exiftool);
+        var service = new ExifToolService(runner);
+        var mp4 = Copy("tiny.mp4", "Video", "a.mp4");
+        var mov = Copy("tiny.mov", "Video", "b.mov");
+
+        var scan = await service.ScanWithSidecarsAsync([mp4, mov], cancellationToken: ct);
+        var plan = new OffsetPlanner(new ZoneResolver("Europe/Prague"), AmbiguousTimePolicy.Skip).Plan(_root, scan.Records, null, scan.Missing);
+        Assert.Equal(2, plan.VideoFiles.Count);
+        var results = await service.WriteAsync(plan, new WriteOptions(OverwriteOriginal: true), cancellationToken: ct);
+
+        Assert.All(results, r => Assert.Equal(0, r.ExitCode));
+        foreach (var file in new[] { mp4, mov })
+        {
+            var tags = await TagsAsync(runner, file, ct);
+            Assert.Equal("2026:07:15 12:00:00+02:00", tags.GetProperty("CreationDate").GetString());
+            Assert.Equal("2026:07:15 10:00:00", tags.GetProperty("CreateDate").GetString());
+        }
+
+        var reread = await service.ScanWithSidecarsAsync([mp4, mov], cancellationToken: ct);
+        Assert.All(reread.Records, r => Assert.Equal("+02:00", r.Record.VideoZone));
+        var again = new OffsetPlanner(new ZoneResolver("Europe/Prague"), AmbiguousTimePolicy.Skip).Plan(_root, reread.Records, null, reread.Missing);
+        Assert.Equal(0, again.FilesToWrite);
+    }
+
     private static async Task<JsonElement> TagsAsync(ExifToolRunner runner, string file, CancellationToken ct)
     {
         var result = await runner.RunAsync(new ExifToolCommand("read", [new ExifToolArgument(["-json", "-n"], "")], [file]), echoStdout: false, cancellationToken: ct);

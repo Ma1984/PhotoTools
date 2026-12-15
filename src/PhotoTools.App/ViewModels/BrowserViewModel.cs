@@ -328,6 +328,12 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>Drops the facts of written files, so the info panel reads them again.</summary>
+    public void ForgetFacts(IEnumerable<string> paths)
+    {
+        _index?.Forget(paths);
+    }
+
     /// <summary>Facts of one file (read when new or changed); null without an index or when ExifTool fails.</summary>
     public async Task<PhotoFacts?> FactsAsync(string path)
     {

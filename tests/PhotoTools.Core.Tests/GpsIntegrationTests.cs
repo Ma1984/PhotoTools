@@ -165,6 +165,37 @@ public sealed class GpsIntegrationTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task Removing_the_position_clears_photo_video_and_sidecar_but_never_touches_the_raw_file()
+    {
+        var (runner, service, ct) = Setup();
+        var photo = Copy("tiny.jpg", "pryč.jpg");
+        var video = Copy("tiny.mp4", "pryč.mp4");
+        var raw = Copy("tiny.orf", "pryč.ORF");
+        await WriteAsync(service, [new(photo, Prague), new(video, Prague), new(raw, Prague)], new WriteOptions(OverwriteOriginal: true), ct);
+        var rawBytes = await File.ReadAllBytesAsync(raw, ct);
+        await RunAsync(runner, ["-overwrite_original", "-XMP-exif:GPSLatitude=10", "-XMP-exif:GPSLongitude=20", photo], ct);
+
+        var session = new GpsEditSession();
+        session.SetReadings(await service.ReadAsync([photo, video, raw], cancellationToken: ct));
+        Assert.Equal(3, session.Remove([photo, video, raw]));
+        var plan = session.BuildPlan(fileExists: File.Exists);
+        var results = await service.WriteAsync(plan, new WriteOptions(OverwriteOriginal: true), cancellationToken: ct);
+
+        Assert.All(results, r => Assert.True(r.Result.ExitCode == 0, $"{r.Group.Target}: {r.Result.StandardError}"));
+        var reread = await service.ReadAsync([photo, video, raw], cancellationToken: ct);
+        Assert.All(reread, r => Assert.Null(r.Point));
+        Assert.Empty(session.CompleteSave(reread));
+        foreach (var file in new[] { photo, video })
+        {
+            var tags = await TagsAsync(runner, file, ct);
+            Assert.DoesNotContain(tags.EnumerateObject(), t => t.Name.Contains("GPSLatitude", StringComparison.Ordinal) || t.Name.Contains("GPSCoordinates", StringComparison.Ordinal));
+        }
+
+        Assert.Equal(rawBytes, await File.ReadAllBytesAsync(raw, ct));
+        Assert.True(File.Exists(Path.ChangeExtension(raw, ".xmp")), "the sidecar stays, only its position goes");
+    }
+
     private static (ExifToolRunner Runner, GpsService Service, CancellationToken Ct) Setup()
     {
         var exiftool = ExifToolIntegrationTests.FindExifTool();
