@@ -78,4 +78,8 @@
   <data name="LibArgGroups" xml:space="preserve"><value>Name each tag with its specific group (IFD0, ExifIFD, XMP-dc …).</value></data>
   <data name="LibArgShortNames" xml:space="preserve"><value>Tag names instead of descriptions.</value></data>
   <data name="LibDetailsTitle" xml:space="preserve"><value>Read all metadata of one file</value></data>
+  <data name="ArgReadCreationDate" xml:space="preserve"><value>Read the video's local creation date (QuickTime Keys); when it has a time zone offset, the video is never modified.</value></data>
+  <data name="ArgKeysCreationDate" xml:space="preserve"><value>Video creation date in local time with the time zone offset (QuickTime Keys, read by Apple Photos and others).</value></data>
+  <data name="CommandVideoTitle" xml:space="preserve"><value>Write the time zone to {0} video(s)</value></data>
+  <data name="ArgVideoFile" xml:space="preserve"><value>The video to write.</value></data>
 </root>

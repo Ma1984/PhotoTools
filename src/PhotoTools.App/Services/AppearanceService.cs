@@ -27,14 +27,7 @@ public sealed class AppearanceService : IAppearance
         var fluent = app.Styles.OfType<FluentTheme>().FirstOrDefault();
         if (fluent is not null && fluent.Palettes.TryGetValue(ThemeVariant.Dark, out var dark))
         {
-            if (ThemeMapping.UsesLightroomPalette(theme))
-            {
-                ThemePalettes.ApplyLightroom(dark);
-            }
-            else
-            {
-                ThemePalettes.ApplyDark(dark);
-            }
+            ThemePalettes.ApplyDark(dark);
         }
 
         app.RequestedThemeVariant = ThemeMapping.Variant(theme);

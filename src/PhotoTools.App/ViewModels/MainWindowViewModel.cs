@@ -50,6 +50,7 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Browser.SelectionChanged += (_, _) => SelectedTool?.Tool.OnSelectionChanged(Browser.Selection);
 
         TimeZone = new TimeZoneToolViewModel(_settings, SaveSettings, Log, zones, () => Browser.CurrentFolder);
+        TimeZone.SelectItemsRequested += (_, items) => Browser.RequestSelection(items);
         Gps = new GpsViewModel(_settings, Log);
         Gps.SelectItemsRequested += (_, items) => Browser.RequestSelection(items);
         Tools =
@@ -111,7 +112,6 @@ public sealed partial class MainWindowViewModel : ObservableObject, IDisposable
         Settings.AttachUi(ui);
         Browser.AttachUi(ui);
         Gps.AttachUi(ui);
-        TimeZone.AttachUi(ui);
     }
 
     public void Dispose()

@@ -7,7 +7,7 @@
   <data name="WindowTitle" xml:space="preserve"><value>PhotoTools</value></data>
   <data name="PlaceholderExifToolPath" xml:space="preserve"><value>exiftool path</value></data>
   <data name="ButtonBrowse" xml:space="preserve"><value>Browse…</value></data>
-  <data name="LabelDefaultZone" xml:space="preserve"><value>Default zone:</value></data>
+  <data name="LabelDefaultZone" xml:space="preserve"><value>Default zone</value></data>
   <data name="ErrorUnknownZone" xml:space="preserve"><value>Unknown IANA zone</value></data>
   <data name="ExifToolChecking" xml:space="preserve"><value>checking…</value></data>
   <data name="ExifToolNotSet" xml:space="preserve"><value>not set</value></data>
@@ -47,10 +47,10 @@
   <data name="PlaceholderZoneSearch" xml:space="preserve"><value>Search IANA zones (e.g. prague, new york)</value></data>
   <data name="ButtonResetZone" xml:space="preserve"><value>Reset to inherited</value></data>
   <data name="HeaderOptions" xml:space="preserve"><value>Options</value></data>
-  <data name="LabelAmbiguousPolicy" xml:space="preserve"><value>Ambiguous time (DST end):</value></data>
-  <data name="PolicySkip" xml:space="preserve"><value>Skip</value></data>
-  <data name="PolicyEarlier" xml:space="preserve"><value>Earlier</value></data>
-  <data name="PolicyLater" xml:space="preserve"><value>Later</value></data>
+  <data name="LabelAmbiguousPolicy" xml:space="preserve"><value>Hour that occurs twice</value></data>
+  <data name="PolicySkip" xml:space="preserve"><value>Skip the photo</value></data>
+  <data name="PolicyEarlier" xml:space="preserve"><value>Use summer time</value></data>
+  <data name="PolicyLater" xml:space="preserve"><value>Use winter time</value></data>
   <data name="CheckKeepBackups" xml:space="preserve"><value>Keep backups (*__original)</value></data>
   <data name="TipKeepBackups" xml:space="preserve"><value>Off adds -overwrite_original: files are replaced in place without backup.</value></data>
   <data name="CheckPreserveModificationTime" xml:space="preserve"><value>Preserve file modification time (-P)</value></data>
@@ -65,7 +65,6 @@
   <data name="ThemeSystem" xml:space="preserve"><value>Follow system</value></data>
   <data name="ThemeLight" xml:space="preserve"><value>Light</value></data>
   <data name="ThemeDark" xml:space="preserve"><value>Dark</value></data>
-  <data name="ThemeLightroom" xml:space="preserve"><value>Lightroom (muted grey)</value></data>
   <data name="HeaderActions" xml:space="preserve"><value>Actions</value></data>
   <data name="ButtonScan" xml:space="preserve"><value>Scan</value></data>
   <data name="ApplyButton" xml:space="preserve"><value>Apply to {0} files in {1} commands</value></data>
@@ -194,7 +193,7 @@
   <data name="TzScopeSelection" xml:space="preserve"><value>Scan: {0} selected item(s).</value></data>
   <data name="TzScopeFolder" xml:space="preserve"><value>Scan: all {0} photo item(s) in this folder (select items to scan fewer).</value></data>
   <data name="TzCheckSubfolders" xml:space="preserve"><value>Include subfolders</value></data>
-  <data name="TzTipSubfolders" xml:space="preserve"><value>Scan every photo below this folder, not just the filmstrip. Subfolders inherit this folder's zone unless they have their own.</value></data>
+  <data name="TzTipSubfolders" xml:space="preserve"><value>Read the folder with all its subfolders; each subfolder uses its own zone.</value></data>
   <data name="TzConfirmSidecars" xml:space="preserve"><value>{0} raw file(s) get the time zone in their XMP sidecar; the raw files are not modified.</value></data>
   <data name="TzLogNothingToScan" xml:space="preserve"><value>Nothing to scan: no photos in the folder or selection.</value></data>
   <data name="TzItemWillWrite" xml:space="preserve"><value>→ {0}</value></data>
@@ -239,4 +238,39 @@
   <data name="InfoHideAll" xml:space="preserve"><value>Hide all metadata</value></data>
   <data name="InfoSearchHint" xml:space="preserve"><value>Search tags, e.g. lens</value></data>
   <data name="InfoError" xml:space="preserve"><value>Error</value></data>
+  <data name="HeaderTimeZone" xml:space="preserve"><value>Time zone</value></data>
+  <data name="TipDefaultZone" xml:space="preserve"><value>Used for folders that have no zone of their own (nor a parent folder with one).</value></data>
+  <data name="TipAmbiguousPolicy" xml:space="preserve"><value>When summer time ends, one hour occurs twice; photos from that hour can be skipped or given the earlier or later offset.</value></data>
+  <data name="LabelVideoTime" xml:space="preserve"><value>Time stored in videos</value></data>
+  <data name="TipVideoTime" xml:space="preserve"><value>Phones and most cameras store a video's time in UTC, as the standard says. Some cameras store the local time of their clock instead.</value></data>
+  <data name="VideoTimeUtc" xml:space="preserve"><value>UTC (phones, most cameras)</value></data>
+  <data name="VideoTimeLocal" xml:space="preserve"><value>Local time of the camera</value></data>
+  <data name="TzNoFolder" xml:space="preserve"><value>Choose a folder on the left.</value></data>
+  <data name="TzSourceDefault" xml:space="preserve"><value>default zone from the settings</value></data>
+  <data name="TzSourceThisFolder" xml:space="preserve"><value>set for this folder</value></data>
+  <data name="TzSourceInherited" xml:space="preserve"><value>inherited from folder {0}</value></data>
+  <data name="TzReading" xml:space="preserve"><value>Reading the folder…</value></data>
+  <data name="TzNoFiles" xml:space="preserve"><value>No photos or videos here.</value></data>
+  <data name="TzHeadlineMissing" xml:space="preserve"><value>Missing time zone: {0}</value></data>
+  <data name="TzHeadlineAllDone" xml:space="preserve"><value>All files have a time zone</value></data>
+  <data name="TzDetailsFiles" xml:space="preserve"><value>{0} file(s)</value></data>
+  <data name="TzDetailsSelected" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="TzDetailsHasZone" xml:space="preserve"><value>{0} already have one</value></data>
+  <data name="TzDetailsSkipped" xml:space="preserve"><value>{0} skipped</value></data>
+  <data name="TzApplyButton" xml:space="preserve"><value>Add time zone ({0})</value></data>
+  <data name="TzConfirm" xml:space="preserve"><value>Write the time zone to {0} file(s)? Files that already have one are not touched.</value></data>
+  <data name="TzRowWillWrite" xml:space="preserve"><value>gets {0}</value></data>
+  <data name="TzRowDone" xml:space="preserve"><value>has a zone</value></data>
+  <data name="TzLabelZone" xml:space="preserve"><value>Time zone of the folder</value></data>
+  <data name="TzButtonReset" xml:space="preserve"><value>Use inherited</value></data>
+  <data name="TzTipReset" xml:space="preserve"><value>Drop this folder's own zone and use the parent folder's or the default one.</value></data>
+  <data name="TzCheckOnlyMissing" xml:space="preserve"><value>Only files without a zone</value></data>
+  <data name="TzButtonSelectMissing" xml:space="preserve"><value>Select files without a zone</value></data>
+  <data name="TzButtonRescan" xml:space="preserve"><value>Read again</value></data>
+  <data name="TzColFile" xml:space="preserve"><value>File</value></data>
+  <data name="TzColTaken" xml:space="preserve"><value>Taken</value></data>
+  <data name="TzColZone" xml:space="preserve"><value>Zone now</value></data>
+  <data name="TzColStatus" xml:space="preserve"><value>After saving</value></data>
+  <data name="TzSelectionHint" xml:space="preserve"><value>Tip: select files in the strip below to add the zone only to them.</value></data>
+  <data name="TzTipApply" xml:space="preserve"><value>Asks before writing (Ctrl+S).</value></data>
 </root>

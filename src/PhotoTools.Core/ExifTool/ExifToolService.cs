@@ -6,7 +6,11 @@ using PhotoTools.Core.Planning;
 namespace PhotoTools.Core.ExifTool;
 
 /// <summary>Result of a scan: records matched back to the requested paths, plus files ExifTool did not report.</summary>
-public sealed record ScanResult(IReadOnlyList<(string FullPath, ScanRecord Record)> Records, IReadOnlyList<(string FullPath, string Reason)> Missing);
+public sealed record ScanResult(IReadOnlyList<(string FullPath, ScanRecord Record)> Records, IReadOnlyList<(string FullPath, string Reason)> Missing)
+{
+    /// <summary>Nothing read.</summary>
+    public static ScanResult Empty { get; } = new([], []);
+}
 
 /// <summary>Outcome of one write group.</summary>
 public sealed record WriteGroupResult(string Offset, int FileCount, int ExitCode, string StandardOutput, string StandardError)
@@ -109,6 +113,16 @@ public sealed class ExifToolService
             var result = await _runner.RunAsync(sidecars, onLine, echoStdout: true, cancellationToken).ConfigureAwait(false);
             results.Add(new WriteGroupResult("XMP", plan.SidecarFiles.Count, result.ExitCode, result.StandardOutput, result.StandardError));
             done += plan.SidecarFiles.Count;
+            progress?.Report(done);
+        }
+
+        if (plan.BuildVideoCommand(options) is { } videos)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            onLine?.Invoke(OutputKind.StandardOutput, $"== {videos.Title}");
+            var result = await _runner.RunAsync(videos, onLine, echoStdout: true, cancellationToken).ConfigureAwait(false);
+            results.Add(new WriteGroupResult("Video", plan.VideoFiles.Count, result.ExitCode, result.StandardOutput, result.StandardError));
+            done += plan.VideoFiles.Count;
             progress?.Report(done);
         }
 

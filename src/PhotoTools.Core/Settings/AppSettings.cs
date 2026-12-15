@@ -61,6 +61,9 @@ public sealed class AppSettings
     /// <summary>Time zone tool: scan the folder with its subfolders instead of the filmstrip items.</summary>
     public bool TimeZoneIncludeSubfolders { get; set; }
 
+    /// <summary>Time zone tool: how the QuickTime CreateDate of videos is read (UTC by the standard).</summary>
+    public VideoTimePolicy VideoTime { get; set; } = VideoTimePolicy.Utc;
+
     /// <summary>Place search on the map: Nominatim server; empty means the public OpenStreetMap server.</summary>
     public string NominatimUrl { get; set; } = string.Empty;
 

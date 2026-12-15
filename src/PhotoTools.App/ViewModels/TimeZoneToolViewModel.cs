@@ -1,8 +1,6 @@
-using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PhotoTools.App.Localization;
-using PhotoTools.App.Services;
 using PhotoTools.Core.ExifTool;
 using PhotoTools.Core.Files;
 using PhotoTools.Core.Media;
@@ -13,10 +11,11 @@ using PhotoTools.Core.Settings;
 namespace PhotoTools.App.ViewModels;
 
 /// <summary>
-/// The time zone tool: adds missing time zone offsets to photos of the browser's folder (the selected items, all items,
-/// or the folder with its subfolders). The zone comes from the folder (set here, inherited by subfolders, shown in the
-/// tree) or the default zone. Photos get the EXIF offset tags in the file; raw files get XMP dates with offset in their
-/// sidecar. Nothing is written before Apply and its confirmation.
+/// The time zone tab: adds the missing time zone offset to the photos and videos of the browser's folder. The folder is
+/// read as soon as it is shown; the zone comes from the folder (set here, inherited by subfolders, shown in the tree) or
+/// the default zone in the settings. A selection in the filmstrip narrows the table and the save to the selected files.
+/// Photos get the EXIF offset tags, raw files XMP dates in their sidecar, videos QuickTime Keys and XMP dates. Files
+/// that already have a zone are never changed. Nothing is written before Save and its confirmation.
 /// </summary>
 public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
 {
@@ -25,18 +24,19 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
     private readonly LogViewModel _log;
     private readonly TreeState _treeState;
     private readonly Func<string> _currentFolder;
-    private IUiServices? _ui;
     private CancellationTokenSource? _cts;
-    private bool _syncingZoneSelection;
     private bool _active;
+    private bool _syncingZone;
     private IReadOnlyList<MediaItemViewModel> _items = [];
     private IReadOnlyList<MediaItemViewModel> _selection = [];
 
-    // The last scan, kept so zone/option changes re-plan instantly without re-reading files.
+    // The last read, kept so zone and settings changes plan again at once without reading the files again.
     private string _scanRoot = string.Empty;
+    private bool _scanIncludedSubfolders;
     private ScanResult? _lastScan;
     private IReadOnlyList<string> _lastFiles = [];
     private IReadOnlyList<string> _lastCloudOnly = [];
+    private OffsetPlan _fullPlan = OffsetPlan.Empty;
 
     public TimeZoneToolViewModel(AppSettings settings, Action saveSettings, LogViewModel log, TreeState treeState, Func<string> currentFolder)
     {
@@ -51,25 +51,12 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
         _treeState = treeState;
         _currentFolder = currentFolder;
         _treeState.Changed += (_, _) => OnZonesChanged();
-
-        DefaultZoneId = settings.DefaultZoneId;
-        AmbiguousPolicy = settings.AmbiguousPolicy;
-        SelectedAmbiguousPolicy = AmbiguousPolicies.First(o => o.Value == AmbiguousPolicy);
         IncludeSubfolders = settings.TimeZoneIncludeSubfolders;
-        FilteredZones = AllZones;
-        RebuildScanPreview();
         Loc.Instance.CultureChanged += OnCultureChanged;
-        Log(Loc.Format("LogTzdb", OffsetCalculator.TzdbVersion));
+        _log.Add(Loc.Format("LogTzdb", OffsetCalculator.TzdbVersion));
     }
 
     public static IReadOnlyList<string> AllZones => OffsetCalculator.AllZoneIds;
-
-    public static IReadOnlyList<LocalizedOption<AmbiguousTimePolicy>> AmbiguousPolicies { get; } =
-    [
-        new(AmbiguousTimePolicy.Skip, "PolicySkip"),
-        new(AmbiguousTimePolicy.Earlier, "PolicyEarlier"),
-        new(AmbiguousTimePolicy.Later, "PolicyLater"),
-    ];
 
     // ---- ITool ----------------------------------------------------------------------------------
 
@@ -104,15 +91,15 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
     public void OnSelectionChanged(IReadOnlyList<MediaItemViewModel> selection)
     {
         _selection = selection;
-        OnPropertyChanged(nameof(ScopeText));
-        ScanCommand.NotifyCanExecuteChanged();
+        IsConfirmingApply = false;
+        ApplyScope();
     }
 
     public void OnSettingsChanged()
     {
-        RebuildScanPreview();
-        RebuildWritePreviews();
+        OnPropertyChanged(nameof(ZoneSourceText));
         OnPropertyChanged(nameof(ConfirmText));
+        Replan();
     }
 
     /// <summary>Ctrl+S: asks for confirmation of the planned writes.</summary>
@@ -124,110 +111,67 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
         }
     }
 
-    // ---- Scope and options ----------------------------------------------------------------------
+    /// <summary>Raised to select filmstrip items ("Select files without a zone").</summary>
+    public event EventHandler<IReadOnlyList<MediaItemViewModel>>? SelectItemsRequested;
 
-    /// <summary>Scan the folder with all its subfolders instead of the filmstrip items.</summary>
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ScopeText))]
-    public partial bool IncludeSubfolders { get; set; }
-
-    /// <summary>What Scan will read.</summary>
-    public string ScopeText
-    {
-        get
-        {
-            if (CurrentFolder.Length == 0)
-            {
-                return Loc.Instance["TzScopeNoFolder"];
-            }
-
-            if (IncludeSubfolders)
-            {
-                return Loc.Instance["TzScopeTree"];
-            }
-
-            return _selection.Count > 0
-                ? Loc.Format("TzScopeSelection", _selection.Count)
-                : Loc.Format("TzScopeFolder", PhotoItems(_items).Count());
-        }
-    }
-
-    [ObservableProperty]
-    public partial string DefaultZoneId { get; set; } = AppSettings.DefaultZone;
-
-    [ObservableProperty]
-    public partial string DefaultZoneError { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial AmbiguousTimePolicy AmbiguousPolicy { get; set; }
-
-    [ObservableProperty]
-    public partial LocalizedOption<AmbiguousTimePolicy>? SelectedAmbiguousPolicy { get; set; }
-
-    private bool KeepBackups => _settings.KeepBackups;
-
-    private bool PreserveModificationTime => _settings.PreserveModificationTime;
-
-    private string ExifToolPath => _settings.ExifToolPath;
-
-    // ---- Zone of the current folder -------------------------------------------------------------
+    // ---- Folder and its zone --------------------------------------------------------------------
 
     public string CurrentFolder => _currentFolder();
 
     public bool HasFolder => CurrentFolder.Length > 0;
 
+    public string FolderName => HasFolder ? Path.GetFileName(PathUtil.Normalize(CurrentFolder)) is { Length: > 0 } name ? name : CurrentFolder : string.Empty;
+
+    /// <summary>The zone the folder's files get; editing it sets the folder's own zone.</summary>
     [ObservableProperty]
-    public partial string ZoneFilter { get; set; } = string.Empty;
+    public partial string ZoneText { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial IReadOnlyList<string> FilteredZones { get; set; }
+    public partial string ZoneError { get; set; } = string.Empty;
 
-    [ObservableProperty]
-    public partial string? SelectedZone { get; set; }
-
-    public string SelectedFolderInfo
+    /// <summary>Where the folder's zone comes from (this folder, a parent folder, the default).</summary>
+    public string ZoneSourceText
     {
         get
         {
             if (!HasFolder)
             {
-                return Loc.Instance["SelectedFolderHint"];
+                return Loc.Instance["TzNoFolder"];
             }
 
-            var folder = CurrentFolder;
-            var resolution = CurrentResolver().ResolveForFolder(folder);
-            var source = resolution.Source == ZoneSource.Default
-                ? Loc.Instance["ZoneSourceDefault"]
-                : PathUtil.Comparer.Equals(resolution.SourceFolder, folder)
-                    ? Loc.Instance["ZoneSourceThisFolder"]
-                    : Loc.Format("ZoneSourceInherited", resolution.SourceFolder);
-            return $"{folder}{Environment.NewLine}{Loc.Format("EffectiveZone", resolution.ZoneId, source)}";
+            var resolution = CurrentResolver().ResolveForFolder(CurrentFolder);
+            return resolution.Source == ZoneSource.Default
+                ? Loc.Instance["TzSourceDefault"]
+                : PathUtil.Comparer.Equals(resolution.SourceFolder, PathUtil.Normalize(CurrentFolder))
+                    ? Loc.Instance["TzSourceThisFolder"]
+                    : Loc.Format("TzSourceInherited", Path.GetFileName(resolution.SourceFolder) is { Length: > 0 } n ? n : resolution.SourceFolder);
         }
     }
 
+    /// <summary>The folder has its own zone (it can go back to the inherited or default one).</summary>
+    public bool HasOwnZone => HasFolder && _treeState.FolderZones.ContainsKey(PathUtil.Normalize(CurrentFolder));
+
+    /// <summary>Read the folder with all its subfolders (each with its own zone) instead of the filmstrip.</summary>
+    [ObservableProperty]
+    public partial bool IncludeSubfolders { get; set; }
+
     // ---- Results --------------------------------------------------------------------------------
 
+    /// <summary>The plan for the scope: the selected files, else everything read.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ApplyButtonText), nameof(SummaryText), nameof(ShortSummary))]
-    [NotifyCanExecuteChangedFor(nameof(RequestApplyCommand))]
+    [NotifyPropertyChangedFor(nameof(Headline), nameof(Details), nameof(ApplyButtonText), nameof(ConfirmText), nameof(HasMissing), nameof(AllDone))]
+    [NotifyCanExecuteChangedFor(nameof(RequestApplyCommand), nameof(ConfirmApplyCommand), nameof(SelectMissingCommand))]
     public partial OffsetPlan Plan { get; set; } = OffsetPlan.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(RowCountText))]
     public partial IReadOnlyList<FileRowViewModel> VisibleRows { get; set; } = [];
 
-    public string RowCountText => Loc.Format("RowCount", VisibleRows.Count);
+    /// <summary>Show only the files that get a zone.</summary>
+    [ObservableProperty]
+    public partial bool OnlyMissing { get; set; }
 
     [ObservableProperty]
-    public partial bool HideSkipped { get; set; }
-
-    public ObservableCollection<CommandPreviewViewModel> WritePreviews { get; } = [];
-
-    [ObservableProperty]
-    public partial CommandPreviewViewModel? ScanPreview { get; set; }
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ScanCommand), nameof(RequestApplyCommand), nameof(ConfirmApplyCommand), nameof(CancelCommand))]
+    [NotifyCanExecuteChangedFor(nameof(RequestApplyCommand), nameof(ConfirmApplyCommand), nameof(CancelCommand), nameof(RescanCommand))]
     public partial bool IsBusy { get; set; }
 
     [ObservableProperty]
@@ -236,48 +180,69 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
     [ObservableProperty]
     public partial bool IsConfirmingApply { get; set; }
 
+    /// <summary>Result of the check after the last save.</summary>
     [ObservableProperty]
     public partial string VerificationText { get; set; } = string.Empty;
 
-    public string ApplyButtonText => Loc.Format("ApplyButton", Plan.FilesToWrite, Plan.CommandCount);
+    public bool HasMissing => Plan.FilesToWrite > 0;
 
-    public string ConfirmText =>
-        Loc.Format("ConfirmWrite", Plan.FilesToWrite - Plan.SidecarFiles.Count, Plan.CommandCount)
-        + (Plan.SidecarFiles.Count > 0 ? " " + Loc.Format("TzConfirmSidecars", Plan.SidecarFiles.Count) : string.Empty)
-        + " " + (KeepBackups ? Loc.Instance["ConfirmBackupsKept"] : Loc.Instance["ConfirmNoBackups"]);
+    public bool AllDone => !IsBusy && Plan.Summary.Total > 0 && Plan.FilesToWrite == 0;
 
-    public string ShortSummary => Plan.Summary.Total == 0
-        ? string.Empty
-        : Loc.Format("ShortSummary", Plan.Summary.WillWrite, Plan.Summary.Skipped);
+    /// <summary>The big line above the table.</summary>
+    public string Headline
+    {
+        get
+        {
+            if (!HasFolder)
+            {
+                return Loc.Instance["TzNoFolder"];
+            }
 
-    public string SummaryText
+            if (IsBusy && Plan.Summary.Total == 0)
+            {
+                return Loc.Instance["TzReading"];
+            }
+
+            var s = Plan.Summary;
+            return s.Total == 0 ? Loc.Instance["TzNoFiles"]
+                : s.WillWrite > 0 ? Loc.Format("TzHeadlineMissing", s.WillWrite)
+                : Loc.Instance["TzHeadlineAllDone"];
+        }
+    }
+
+    /// <summary>The counts under the headline.</summary>
+    public string Details
     {
         get
         {
             var s = Plan.Summary;
-            var lines = new List<string>
+            if (s.Total == 0)
             {
-                Loc.Format("SummaryFound", s.Total),
-                Loc.Format("SummaryToWrite", s.WillWrite, Plan.CommandCount),
-                Loc.Format("SummaryHasOffset", s.HasOffset),
-                Loc.Format("SummaryNoDate", s.NoDate),
-                Loc.Format("SummaryAmbiguous", s.Ambiguous),
-                Loc.Format("SummaryNonexistent", s.Nonexistent),
-            };
-            if (OperatingSystem.IsWindows() || s.CloudOnly > 0)
-            {
-                lines.Add(Loc.Format("SummaryCloudOnly", s.CloudOnly));
+                return string.Empty;
             }
 
-            lines.Add(Loc.Format("SummaryReadErrors", s.ReadError));
-            if (s.UnknownZone > 0)
+            var parts = new List<string> { Loc.Format(_selection.Count > 0 && !IncludeSubfolders ? "TzDetailsSelected" : "TzDetailsFiles", s.Total) };
+            if (s.HasOffset > 0)
             {
-                lines.Add(Loc.Format("SummaryUnknownZone", s.UnknownZone));
+                parts.Add(Loc.Format("TzDetailsHasZone", s.HasOffset));
             }
 
-            return string.Join(Environment.NewLine, lines);
+            var problems = s.Total - s.WillWrite - s.HasOffset;
+            if (problems > 0)
+            {
+                parts.Add(Loc.Format("TzDetailsSkipped", problems));
+            }
+
+            return string.Join(" · ", parts);
         }
     }
+
+    public string ApplyButtonText => Loc.Format("TzApplyButton", Plan.FilesToWrite);
+
+    public string ConfirmText =>
+        Loc.Format("TzConfirm", Plan.FilesToWrite)
+        + (Plan.SidecarFiles.Count > 0 ? " " + Loc.Format("TzConfirmSidecars", Plan.SidecarFiles.Count) : string.Empty)
+        + " " + (_settings.KeepBackups ? Loc.Instance["ConfirmBackupsKept"] : Loc.Instance["ConfirmNoBackups"]);
 
     public void Dispose()
     {
@@ -287,118 +252,91 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
         _cts = null;
     }
 
-    public void AttachUi(IUiServices ui)
-    {
-        _ui = ui;
-    }
-
     // ---- Property change hooks ------------------------------------------------------------------
 
     partial void OnIncludeSubfoldersChanged(bool value)
     {
-        _settings.TimeZoneIncludeSubfolders = value;
-        _saveSettings();
-    }
-
-    partial void OnDefaultZoneIdChanged(string value)
-    {
-        if (OffsetCalculator.FindZone(value) is null)
+        if (_settings.TimeZoneIncludeSubfolders != value)
         {
-            DefaultZoneError = Loc.Instance["ErrorUnknownZone"];
-            return;
+            _settings.TimeZoneIncludeSubfolders = value;
+            _saveSettings();
         }
 
-        DefaultZoneError = string.Empty;
-        _settings.DefaultZoneId = value;
-        _saveSettings();
-        Replan();
-        OnPropertyChanged(nameof(SelectedFolderInfo));
-    }
-
-    partial void OnSelectedAmbiguousPolicyChanged(LocalizedOption<AmbiguousTimePolicy>? value)
-    {
-        if (value is not null)
+        if (_active)
         {
-            AmbiguousPolicy = value.Value;
+            _ = ReadAsync();
         }
     }
 
-    partial void OnAmbiguousPolicyChanged(AmbiguousTimePolicy value)
-    {
-        _settings.AmbiguousPolicy = value;
-        _saveSettings();
-        Replan();
-    }
-
-    partial void OnHideSkippedChanged(bool value)
+    partial void OnOnlyMissingChanged(bool value)
     {
         RebuildRows();
     }
 
-    partial void OnZoneFilterChanged(string value)
+    partial void OnIsBusyChanged(bool value)
     {
-        var filter = value.Trim();
-        FilteredZones = filter.Length == 0
-            ? AllZones
-            : [.. AllZones.Where(z => z.Contains(filter, StringComparison.OrdinalIgnoreCase)
-                || z.Replace('_', ' ').Contains(filter, StringComparison.OrdinalIgnoreCase))];
+        OnPropertyChanged(nameof(Headline));
+        OnPropertyChanged(nameof(AllDone));
     }
 
-    partial void OnSelectedZoneChanged(string? value)
+    partial void OnZoneTextChanged(string value)
     {
-        if (_syncingZoneSelection || value is null || !HasFolder)
+        if (_syncingZone || !HasFolder)
         {
             return;
         }
 
-        var folder = PathUtil.Normalize(CurrentFolder);
-        if (!string.Equals(_treeState.FolderZones.GetValueOrDefault(folder), value, StringComparison.Ordinal))
+        var zone = value.Trim();
+        if (OffsetCalculator.FindZone(zone) is null)
         {
-            _treeState.FolderZones[folder] = value;
-            Log(Loc.Format("LogZoneSet", folder, value));
-            _treeState.RaiseChanged();
+            ZoneError = zone.Length == 0 ? string.Empty : Loc.Instance["ErrorUnknownZone"];
+            return;
         }
+
+        ZoneError = string.Empty;
+        var folder = PathUtil.Normalize(CurrentFolder);
+        if (string.Equals(CurrentResolver().ResolveForFolder(folder).ZoneId, zone, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _treeState.FolderZones[folder] = zone;
+        _log.Add(Loc.Format("LogZoneSet", folder, zone));
+        _treeState.RaiseChanged();
     }
 
     // ---- Commands -------------------------------------------------------------------------------
 
-    [RelayCommand(CanExecute = nameof(HasFolder))]
+    /// <summary>Back to the zone of the parent folder or the default zone.</summary>
+    [RelayCommand]
     private void ResetZone()
     {
         var folder = PathUtil.Normalize(CurrentFolder);
         if (_treeState.FolderZones.Remove(folder))
         {
-            Log(Loc.Format("LogZoneReset", folder));
+            _log.Add(Loc.Format("LogZoneReset", folder));
             _treeState.RaiseChanged();
         }
-
-        SyncZoneSelection();
     }
 
-    [RelayCommand(CanExecute = nameof(CanScan))]
-    private async Task ScanAsync()
+    /// <summary>Reads the files again (after changes made outside the app).</summary>
+    [RelayCommand(CanExecute = nameof(CanRescan))]
+    private Task RescanAsync()
     {
-        IsConfirmingApply = false;
-        VerificationText = string.Empty;
-        await RunBusyAsync(ct => ScanCoreAsync(CollectFiles(), ct));
+        return ReadAsync();
     }
 
-    private bool CanScan()
-    {
-        return !IsBusy && HasFolder;
-    }
+    private bool CanRescan() => !IsBusy && HasFolder;
 
     [RelayCommand(CanExecute = nameof(CanApply))]
     private void RequestApply()
     {
+        VerificationText = string.Empty;
         OnPropertyChanged(nameof(ConfirmText));
         IsConfirmingApply = true;
     }
 
-    private bool CanApply()
-    {
-        return !IsBusy && Plan.FilesToWrite > 0;
-    }
+    private bool CanApply() => !IsBusy && Plan.FilesToWrite > 0;
 
     [RelayCommand]
     private void CancelApply()
@@ -411,25 +349,24 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
     {
         IsConfirmingApply = false;
         var plan = Plan;
-        var options = CurrentWriteOptions();
-        var files = _lastFiles;
+        var options = _settings.ToWriteOptions();
         await RunBusyAsync(async ct =>
         {
-            var service = new ExifToolService(new ExifToolRunner(ExifToolPath));
-            Log(Loc.Format("LogApplying", plan.FilesToWrite, plan.CommandCount));
+            var service = new ExifToolService(new ExifToolRunner(_settings.ExifToolPath));
+            _log.Add(Loc.Format("LogApplying", plan.FilesToWrite, plan.CommandCount));
             var progress = new Progress<int>(done => ProgressText = Loc.Format("ProgressWriting", done, plan.FilesToWrite));
             var results = await service.WriteAsync(plan, options, _log.AddFromWorker, progress, ct);
             foreach (var result in results)
             {
-                Log(Loc.Format("LogExitCode", result.Offset, result.ExitCode, result.FileCount));
+                _log.Add(Loc.Format("LogExitCode", result.Offset, result.ExitCode, result.FileCount));
             }
 
-            Log(Loc.Instance["LogRescanning"]);
+            _log.Add(Loc.Instance["LogRescanning"]);
             var expected = plan.Files.Where(f => f.Status == PlanStatus.WillWrite)
-                .ToDictionary(f => f.FullPath, f => (f.NewOffsetText!, f.UsesSidecar), PathUtil.Comparer);
-            await ScanCoreAsync((files, _lastCloudOnly), ct);
+                .ToDictionary(f => f.FullPath, f => (f.NewOffsetText!, f.UsesSidecar, f.IsVideo), PathUtil.Comparer);
+            await ScanCoreAsync((_lastFiles, _lastCloudOnly), ct);
             VerificationText = Verify(expected);
-            Log(VerificationText);
+            _log.Add(VerificationText);
         });
     }
 
@@ -439,18 +376,38 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
         _cts?.Cancel();
     }
 
+    /// <summary>Selects the filmstrip items that get a zone.</summary>
+    [RelayCommand(CanExecute = nameof(HasMissing))]
+    private void SelectMissing()
+    {
+        var paths = _fullPlan.Files.Where(f => f.Status == PlanStatus.WillWrite).Select(f => f.FullPath).ToHashSet(PathUtil.Comparer);
+        SelectItemsRequested?.Invoke(this, [.. _items.Where(i => i.Paths.Any(paths.Contains))]);
+    }
+
+    /// <summary>Selects the files of these table rows in the filmstrip.</summary>
+    public void SelectRows(IEnumerable<FileRowViewModel> rows)
+    {
+        var paths = rows.Select(r => r.FullPath).ToHashSet(PathUtil.Comparer);
+        var items = _items.Where(i => i.Paths.Any(paths.Contains)).ToList();
+        if (items.Count > 0)
+        {
+            SelectItemsRequested?.Invoke(this, items);
+        }
+    }
+
     // ---- Core flow ------------------------------------------------------------------------------
 
-    /// <summary>The photos to scan: the selection, else the filmstrip, else (with subfolders) the folder tree. Videos are left out.</summary>
+    /// <summary>The photos and writable videos to read: the filmstrip, or the folder with its subfolders.</summary>
     private (IReadOnlyList<string> Files, IReadOnlyList<string> CloudOnly) CollectFiles()
     {
+        var videos = MediaTypes.ParseExtensions(_settings.VideoExtensions);
         if (IncludeSubfolders)
         {
-            return MediaFolder.ListTree(CurrentFolder, MediaFilter.Photos, MediaTypes.ParseExtensions(_settings.VideoExtensions), _settings.SkipCloudOnly);
+            var (tree, cloudOnly) = MediaFolder.ListTree(CurrentFolder, MediaFilter.All, videos, _settings.SkipCloudOnly);
+            return ([.. tree.Where(f => IsZoneFile(f, videos))], [.. cloudOnly.Where(f => IsZoneFile(f, videos))]);
         }
 
-        var items = _selection.Count > 0 ? _selection : _items;
-        var files = items.SelectMany(i => i.Item.Files).Where(f => f.Kind is MediaKind.Photo or MediaKind.Raw).Select(f => f.FullPath).ToList();
+        var files = _items.SelectMany(i => i.Item.Files).Select(f => f.FullPath).Where(f => IsZoneFile(f, videos)).ToList();
         if (!_settings.SkipCloudOnly)
         {
             return (files, []);
@@ -460,53 +417,82 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
         return ([.. files.Except(cloud, PathUtil.Comparer)], cloud);
     }
 
-    private static IEnumerable<MediaItemViewModel> PhotoItems(IEnumerable<MediaItemViewModel> items)
+    /// <summary>Photos, raw files and the videos ExifTool can write (MP4, MOV...).</summary>
+    public static bool IsZoneFile(string path, IReadOnlySet<string>? videoExtensions = null)
     {
-        return items.Where(i => i.Kind is MediaKind.Photo or MediaKind.Raw);
+        return MediaTypes.Classify(path, videoExtensions) switch
+        {
+            MediaKind.Photo or MediaKind.Raw => true,
+            MediaKind.Video => MediaTypes.WritableVideoExtensions.Contains(Path.GetExtension(path).TrimStart('.')),
+            _ => false,
+        };
+    }
+
+    private async Task ReadAsync()
+    {
+        IsConfirmingApply = false;
+        VerificationText = string.Empty;
+        _cts?.Cancel();
+        if (!HasFolder)
+        {
+            return;
+        }
+
+        await RunBusyAsync(ct => ScanCoreAsync(CollectFiles(), ct));
     }
 
     private async Task RunBusyAsync(Func<CancellationToken, Task> action)
     {
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        _cts = cts;
         IsBusy = true;
         try
         {
-            await action(_cts.Token);
+            await action(cts.Token);
         }
-        catch (OperationCanceledException) { Log(Loc.Instance["LogCancelled"]); }
-        catch (ExifToolNotFoundException ex) { Log(Loc.Format("LogExifToolNotFound", ex.Message)); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { Log(Loc.Format("LogError", ex.Message)); }
+        catch (OperationCanceledException) { _log.Add(Loc.Instance["LogCancelled"]); }
+        catch (ExifToolNotFoundException ex) { _log.Add(Loc.Format("LogExifToolNotFound", ex.Message)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) { _log.Add(Loc.Format("LogError", ex.Message)); }
         finally
         {
-            IsBusy = false;
-            ProgressText = string.Empty;
-            _cts.Dispose();
-            _cts = null;
+            if (_cts == cts)
+            {
+                IsBusy = false;
+                ProgressText = string.Empty;
+                _cts = null;
+            }
+
+            cts.Dispose();
         }
     }
 
     private async Task ScanCoreAsync((IReadOnlyList<string> Files, IReadOnlyList<string> CloudOnly) input, CancellationToken ct)
     {
         var (files, cloudOnly) = input;
+        var root = CurrentFolder;
         if (files.Count == 0 && cloudOnly.Count == 0)
         {
-            Log(Loc.Instance["TzLogNothingToScan"]);
+            Remember(root, ScanResult.Empty, files, cloudOnly);
+            await ReplanAsync();
             return;
         }
 
-        var cloudNote = cloudOnly.Count > 0 ? Loc.Format("LogCloudOnlySkipped", cloudOnly.Count) : string.Empty;
-        Log(Loc.Format("LogFoundFiles", files.Count, cloudNote));
-        var service = new ExifToolService(new ExifToolRunner(ExifToolPath));
+        var service = new ExifToolService(new ExifToolRunner(_settings.ExifToolPath));
         var progress = new Progress<int>(done => ProgressText = Loc.Format("ProgressScanning", done, files.Count));
         var scan = await service.ScanWithSidecarsAsync(files, _log.AddFromWorker, progress, cancellationToken: ct);
+        ct.ThrowIfCancellationRequested();
+        Remember(root, scan, files, cloudOnly);
+        await ReplanAsync();
+        _log.Add(Loc.Format("LogScanComplete", _fullPlan.FilesToWrite, _fullPlan.Summary.Skipped));
+    }
 
-        _scanRoot = CurrentFolder;
+    private void Remember(string root, ScanResult scan, IReadOnlyList<string> files, IReadOnlyList<string> cloudOnly)
+    {
+        _scanRoot = root;
+        _scanIncludedSubfolders = IncludeSubfolders;
         _lastScan = scan;
         _lastFiles = files;
         _lastCloudOnly = cloudOnly;
-        RebuildScanPreview();
-        await ReplanAsync();
-        Log(Loc.Format("LogScanComplete", Plan.FilesToWrite, Plan.Summary.Skipped));
     }
 
     private void Replan()
@@ -521,17 +507,31 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
             return;
         }
 
-        var planner = new OffsetPlanner(CurrentResolver(), AmbiguousPolicy);
+        var planner = new OffsetPlanner(CurrentResolver(), _settings.AmbiguousPolicy, _settings.VideoTime);
         var root = _scanRoot;
         var cloudOnly = _lastCloudOnly;
-        var plan = await Task.Run(() => planner.Plan(root, scan.Records, cloudOnly, scan.Missing));
-        Plan = plan;
-        RebuildRows();
-        RebuildWritePreviews();
+        _fullPlan = await Task.Run(() => planner.Plan(root, scan.Records, cloudOnly, scan.Missing));
+        ApplyScope();
         RefreshItems();
     }
 
-    private string Verify(Dictionary<string, (string Offset, bool Sidecar)> expected)
+    /// <summary>Narrows the plan to the selected files (when some are selected and the subfolders are not included).</summary>
+    private void ApplyScope()
+    {
+        if (_selection.Count > 0 && !_scanIncludedSubfolders)
+        {
+            var selected = _selection.SelectMany(i => i.Paths).ToHashSet(PathUtil.Comparer);
+            Plan = new OffsetPlan([.. _fullPlan.Files.Where(f => selected.Contains(f.FullPath))]);
+        }
+        else
+        {
+            Plan = _fullPlan;
+        }
+
+        RebuildRows();
+    }
+
+    private string Verify(Dictionary<string, (string Offset, bool Sidecar, bool Video)> expected)
     {
         if (_lastScan is null)
         {
@@ -547,8 +547,8 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
                 continue;
             }
 
-            var verified = want.Sidecar
-                ? record.DateZone == want.Offset
+            var verified = want.Video ? record.VideoZone == want.Offset
+                : want.Sidecar ? record.DateZone == want.Offset
                 : record.OffsetTimeOriginal == want.Offset && record.OffsetTime == want.Offset && record.OffsetTimeDigitized == want.Offset;
             if (verified)
             {
@@ -562,7 +562,7 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
 
         foreach (var path in mismatches.Take(20))
         {
-            Log(Loc.Format("LogNotVerified", path));
+            _log.Add(Loc.Format("LogNotVerified", path));
         }
 
         return mismatches.Count == 0 && ok == expected.Count
@@ -572,47 +572,16 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
 
     private ZoneResolver CurrentResolver()
     {
-        var defaultZone = OffsetCalculator.FindZone(DefaultZoneId) is null ? _settings.DefaultZoneId : DefaultZoneId;
-        return new ZoneResolver(defaultZone, _treeState.FolderZones);
-    }
-
-    private WriteOptions CurrentWriteOptions()
-    {
-        return new WriteOptions(PreserveModificationTime, OverwriteOriginal: !KeepBackups);
+        return new ZoneResolver(_settings.DefaultZoneId, _treeState.FolderZones);
     }
 
     private void RebuildRows()
     {
-        var files = HideSkipped ? Plan.Files.Where(f => !f.IsSkipped) : Plan.Files;
+        var files = OnlyMissing ? Plan.Files.Where(f => f.Status == PlanStatus.WillWrite) : Plan.Files;
         VisibleRows = [.. files.Select(f => new FileRowViewModel(f))];
     }
 
-    private void RebuildWritePreviews()
-    {
-        WritePreviews.Clear();
-        var options = CurrentWriteOptions();
-        foreach (var group in Plan.Groups)
-        {
-            WritePreviews.Add(new CommandPreviewViewModel(group.BuildCommand(options), ExifToolPath, CopyAsync));
-        }
-
-        if (Plan.BuildSidecarCommand(options) is { } sidecars)
-        {
-            WritePreviews.Add(new CommandPreviewViewModel(sidecars, ExifToolPath, CopyAsync));
-        }
-    }
-
-    private void RebuildScanPreview()
-    {
-        var files = _lastFiles;
-        var batches = (files.Count + ExifToolService.ScanBatchSize - 1) / ExifToolService.ScanBatchSize;
-        var note = files.Count == 0
-            ? Loc.Instance["ScanNoteNoFiles"]
-            : Loc.Format("ScanNoteFiles", files.Count, batches, ExifToolService.ScanBatchSize);
-        ScanPreview = new CommandPreviewViewModel(ExifToolArgs.BuildScan(files), ExifToolPath, CopyAsync, note);
-    }
-
-    /// <summary>Shows each item's plan on the filmstrip (only while this tool is active).</summary>
+    /// <summary>Shows each item's state on the filmstrip (only while this tab is active).</summary>
     private void RefreshItems()
     {
         if (!_active)
@@ -620,15 +589,16 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
             return;
         }
 
-        var byPath = Plan.Files.ToDictionary(f => f.FullPath, PathUtil.Comparer);
+        var byPath = _fullPlan.Files.ToDictionary(f => f.FullPath, PathUtil.Comparer);
         foreach (var item in _items)
         {
             var planned = item.Paths.Select(p => byPath.GetValueOrDefault(p)).OfType<PlannedFile>().ToList();
-            item.IsUnsaved = planned.Any(p => p.Status == PlanStatus.WillWrite);
-            item.ToolMark = planned.Count == 0 ? string.Empty : item.IsUnsaved ? "🕓" : string.Empty;
+            var write = planned.FirstOrDefault(p => p.Status == PlanStatus.WillWrite);
+            item.IsUnsaved = false;
+            item.ToolMark = write is not null ? "🕓" : string.Empty;
             item.ToolStatus = planned.Count == 0
                 ? string.Empty
-                : planned.FirstOrDefault(p => p.Status == PlanStatus.WillWrite) is { } write
+                : write is not null
                     ? Loc.Format("TzItemWillWrite", write.NewOffsetText)
                     : planned[0].Status == PlanStatus.HasOffset
                         ? Loc.Format("TzItemHasOffset", planned[0].ExistingOffset)
@@ -638,39 +608,52 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
 
     private void OnFolderChanged()
     {
-        if (!PathUtil.Comparer.Equals(_scanRoot, CurrentFolder))
-        {
-            _lastScan = null;
-            _lastFiles = [];
-            _lastCloudOnly = [];
-            Plan = OffsetPlan.Empty;
-            VerificationText = string.Empty;
-            IsConfirmingApply = false;
-            RebuildRows();
-            RebuildWritePreviews();
-            RebuildScanPreview();
-        }
-
-        RefreshItems();
-        SyncZoneSelection();
+        SyncZone();
         OnPropertyChanged(nameof(CurrentFolder));
         OnPropertyChanged(nameof(HasFolder));
-        OnPropertyChanged(nameof(SelectedFolderInfo));
-        OnPropertyChanged(nameof(ScopeText));
-        ScanCommand.NotifyCanExecuteChanged();
-        ResetZoneCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(FolderName));
+        OnPropertyChanged(nameof(ZoneSourceText));
+        OnPropertyChanged(nameof(HasOwnZone));
+        RescanCommand.NotifyCanExecuteChanged();
+        if (!_active)
+        {
+            return;
+        }
+
+        var sameRead = PathUtil.Comparer.Equals(_scanRoot, CurrentFolder) && _scanIncludedSubfolders == IncludeSubfolders && _lastScan is not null
+            && (IncludeSubfolders || SameFiles());
+        if (sameRead)
+        {
+            ApplyScope();
+            RefreshItems();
+            return;
+        }
+
+        _lastScan = null;
+        _fullPlan = OffsetPlan.Empty;
+        Plan = OffsetPlan.Empty;
+        RebuildRows();
+        _ = ReadAsync();
     }
 
-    private void SyncZoneSelection()
+    private bool SameFiles()
     {
-        _syncingZoneSelection = true;
+        var videos = MediaTypes.ParseExtensions(_settings.VideoExtensions);
+        var now = _items.SelectMany(i => i.Paths).Where(f => IsZoneFile(f, videos)).ToHashSet(PathUtil.Comparer);
+        return now.SetEquals(_lastFiles.Concat(_lastCloudOnly));
+    }
+
+    private void SyncZone()
+    {
+        _syncingZone = true;
         try
         {
-            SelectedZone = HasFolder ? _treeState.FolderZones.GetValueOrDefault(PathUtil.Normalize(CurrentFolder)) : null;
+            ZoneText = HasFolder ? CurrentResolver().ResolveForFolder(CurrentFolder).ZoneId : string.Empty;
+            ZoneError = string.Empty;
         }
         finally
         {
-            _syncingZoneSelection = false;
+            _syncingZone = false;
         }
     }
 
@@ -678,41 +661,24 @@ public sealed partial class TimeZoneToolViewModel : ObservableObject, ITool
     {
         _settings.FolderZones = new Dictionary<string, string>(_treeState.FolderZones, PathUtil.Comparer);
         _saveSettings();
-        OnPropertyChanged(nameof(SelectedFolderInfo));
+        SyncZone();
+        OnPropertyChanged(nameof(ZoneSourceText));
+        OnPropertyChanged(nameof(HasOwnZone));
         Replan();
-    }
-
-    private Task CopyAsync(string text)
-    {
-        if (_ui is null)
-        {
-            return Task.CompletedTask;
-        }
-
-        Log(Loc.Format("LogCopiedArgFile", text.Length));
-        return _ui.CopyToClipboardAsync(text);
     }
 
     private void OnCultureChanged(object? sender, EventArgs e)
     {
-        if (DefaultZoneError.Length > 0)
+        if (ZoneError.Length > 0)
         {
-            DefaultZoneError = Loc.Instance["ErrorUnknownZone"];
+            ZoneError = Loc.Instance["ErrorUnknownZone"];
         }
 
-        OnPropertyChanged(nameof(SelectedFolderInfo));
+        OnPropertyChanged(nameof(ZoneSourceText));
+        OnPropertyChanged(nameof(Headline));
+        OnPropertyChanged(nameof(Details));
         OnPropertyChanged(nameof(ApplyButtonText));
         OnPropertyChanged(nameof(ConfirmText));
-        OnPropertyChanged(nameof(ShortSummary));
-        OnPropertyChanged(nameof(SummaryText));
-        OnPropertyChanged(nameof(RowCountText));
-        OnPropertyChanged(nameof(ScopeText));
-        RebuildScanPreview();
         Replan();
-    }
-
-    private void Log(string line)
-    {
-        _log.Add(line);
     }
 }

@@ -28,6 +28,7 @@ public static class ExifToolArgs
             new("-OffsetTimeOriginal", CoreStrings.ArgReadOffsetTimeOriginal),
             new("-OffsetTime", CoreStrings.ArgReadOffsetTime),
             new("-OffsetTimeDigitized", CoreStrings.ArgReadOffsetTimeDigitized),
+            new("-CreationDate", CoreStrings.ArgReadCreationDate),
         ];
         return new ExifToolCommand(CoreStrings.CommandScanTitle, arguments, files);
     }
@@ -114,5 +115,43 @@ public static class ExifToolArgs
             arguments.Add(new ExifToolArgument($"-XMP-exif:DateTimeOriginal={date}", CoreStrings.ArgXmpDateTimeOriginal));
             arguments.Add(new ExifToolArgument($"-XMP-photoshop:DateCreated={date}", CoreStrings.ArgXmpDateCreated));
         }
+    }
+
+    /// <summary>
+    /// Writes the time zone into videos (MP4, MOV): the local creation date with its offset as QuickTime Keys
+    /// CreationDate and XMP DateTimeOriginal, one ExifTool run per file joined with -execute. QuickTime CreateDate
+    /// stays as it is (UTC by the standard).
+    /// </summary>
+    /// <param name="files">Each video with its local date and offset ("2026:09:14 18:42:07+02:00").</param>
+    /// <param name="options">Backups and modification time.</param>
+    public static ExifToolCommand BuildVideoDates(IReadOnlyList<(string Path, string Date)> files, WriteOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ArgumentNullException.ThrowIfNull(options);
+        var arguments = new List<ExifToolArgument>();
+        for (var i = 0; i < files.Count; i++)
+        {
+            var (path, date) = files[i];
+            arguments.Add(CharsetFilenameUtf8);
+            if (options.PreserveModificationTime)
+            {
+                arguments.Add(new ExifToolArgument("-P", CoreStrings.ArgPreserveTime));
+            }
+
+            if (options.OverwriteOriginal)
+            {
+                arguments.Add(new ExifToolArgument("-overwrite_original", CoreStrings.ArgOverwriteOriginal));
+            }
+
+            arguments.Add(new ExifToolArgument($"-Keys:CreationDate={date}", CoreStrings.ArgKeysCreationDate));
+            arguments.Add(new ExifToolArgument($"-XMP-exif:DateTimeOriginal={date}", CoreStrings.ArgXmpDateTimeOriginal));
+            arguments.Add(new ExifToolArgument(path, CoreStrings.ArgVideoFile));
+            if (i < files.Count - 1)
+            {
+                arguments.Add(new ExifToolArgument("-execute", CoreStrings.ArgExecute));
+            }
+        }
+
+        return new ExifToolCommand(Text.Format(CoreStrings.CommandVideoTitle, files.Count), arguments, []);
     }
 }

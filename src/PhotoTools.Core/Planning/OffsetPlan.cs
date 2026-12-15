@@ -36,12 +36,15 @@ public sealed class OffsetPlan
         ArgumentNullException.ThrowIfNull(files);
         Files = files;
         Groups = [.. files
-            .Where(f => f.Status == PlanStatus.WillWrite && f.NewOffsetText is not null && !f.UsesSidecar)
+            .Where(f => f.Status == PlanStatus.WillWrite && f.NewOffsetText is not null && !f.UsesSidecar && !f.IsVideo)
             .GroupBy(f => f.NewOffsetText!, StringComparer.Ordinal)
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => new OffsetGroup(g.Key, [.. g.OrderBy(f => f.RelativePath, StringComparer.Ordinal)]))];
         SidecarFiles = [.. files
             .Where(f => f.Status == PlanStatus.WillWrite && f.XmpDateText is not null && f.UsesSidecar)
+            .OrderBy(f => f.RelativePath, StringComparer.Ordinal)];
+        VideoFiles = [.. files
+            .Where(f => f.Status == PlanStatus.WillWrite && f.XmpDateText is not null && f.IsVideo)
             .OrderBy(f => f.RelativePath, StringComparer.Ordinal)];
         Summary = new PlanSummary(
             files.Count,
@@ -68,7 +71,16 @@ public sealed class OffsetPlan
     public IReadOnlyList<PlannedFile> SidecarFiles { get; }
 
     /// <summary>ExifTool calls the write needs.</summary>
-    public int CommandCount => Groups.Count + (SidecarFiles.Count > 0 ? 1 : 0);
+    /// <summary>Videos to write (QuickTime Keys and XMP, one command for all).</summary>
+    public IReadOnlyList<PlannedFile> VideoFiles { get; }
+
+    public int CommandCount => Groups.Count + (SidecarFiles.Count > 0 ? 1 : 0) + (VideoFiles.Count > 0 ? 1 : 0);
+
+    /// <summary>The command for <see cref="VideoFiles"/>; null when there are none.</summary>
+    public ExifToolCommand? BuildVideoCommand(WriteOptions options)
+    {
+        return VideoFiles.Count == 0 ? null : ExifToolArgs.BuildVideoDates([.. VideoFiles.Select(f => (f.FullPath, f.XmpDateText!))], options);
+    }
 
     /// <summary>The sidecar command, or null when no raw file is written.</summary>
     public ExifToolCommand? BuildSidecarCommand(WriteOptions options, Func<string, bool>? fileExists = null)

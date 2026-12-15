@@ -10,13 +10,15 @@ public sealed class OffsetPlanner
 {
     private readonly ZoneResolver _zoneResolver;
     private readonly AmbiguousTimePolicy _ambiguousPolicy;
+    private readonly VideoTimePolicy _videoTime;
     private readonly Dictionary<string, DateTimeZone?> _zoneCache = new(StringComparer.Ordinal);
 
-    public OffsetPlanner(ZoneResolver zoneResolver, AmbiguousTimePolicy ambiguousPolicy)
+    public OffsetPlanner(ZoneResolver zoneResolver, AmbiguousTimePolicy ambiguousPolicy, VideoTimePolicy videoTime = VideoTimePolicy.Utc)
     {
         ArgumentNullException.ThrowIfNull(zoneResolver);
         _zoneResolver = zoneResolver;
         _ambiguousPolicy = ambiguousPolicy;
+        _videoTime = videoTime;
     }
 
     /// <summary>Plans every scanned file, plus rows for files that were not scanned (cloud-only, errors).</summary>
@@ -81,6 +83,14 @@ public sealed class OffsetPlanner
         if (tz is null)
         {
             return Row(PlanStatus.UnknownZone, Text.Format(CoreStrings.StatusUnknownZone, zone.ZoneId));
+        }
+
+        // A video's QuickTime CreateDate is UTC by the standard: the zone gives the offset of that instant and the local time.
+        if (_videoTime == VideoTimePolicy.Utc && Media.MediaTypes.Classify(fullPath) == Media.MediaKind.Video && record.CreateDate is { } utc)
+        {
+            var offset = tz.GetUtcOffset(utc.InUtc().ToInstant());
+            capture = utc.PlusSeconds(offset.Seconds);
+            return Row(PlanStatus.WillWrite, Text.Format(CoreStrings.StatusWrite, OffsetFormatter.Format(offset)), offset);
         }
 
         var result = OffsetCalculator.Compute(tz, local, _ambiguousPolicy);

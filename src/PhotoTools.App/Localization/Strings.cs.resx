@@ -7,7 +7,7 @@
   <data name="WindowTitle" xml:space="preserve"><value>PhotoTools</value></data>
   <data name="PlaceholderExifToolPath" xml:space="preserve"><value>cesta k exiftool</value></data>
   <data name="ButtonBrowse" xml:space="preserve"><value>Procházet…</value></data>
-  <data name="LabelDefaultZone" xml:space="preserve"><value>Výchozí pásmo:</value></data>
+  <data name="LabelDefaultZone" xml:space="preserve"><value>Výchozí pásmo</value></data>
   <data name="ErrorUnknownZone" xml:space="preserve"><value>Neznámé pásmo IANA</value></data>
   <data name="ExifToolChecking" xml:space="preserve"><value>ověřuji…</value></data>
   <data name="ExifToolNotSet" xml:space="preserve"><value>nenastaveno</value></data>
@@ -47,10 +47,10 @@
   <data name="PlaceholderZoneSearch" xml:space="preserve"><value>Hledat pásmo IANA (např. prague, new york)</value></data>
   <data name="ButtonResetZone" xml:space="preserve"><value>Vrátit na zděděné</value></data>
   <data name="HeaderOptions" xml:space="preserve"><value>Možnosti</value></data>
-  <data name="LabelAmbiguousPolicy" xml:space="preserve"><value>Nejednoznačný čas (konec letního času):</value></data>
-  <data name="PolicySkip" xml:space="preserve"><value>Přeskočit</value></data>
-  <data name="PolicyEarlier" xml:space="preserve"><value>Dřívější</value></data>
-  <data name="PolicyLater" xml:space="preserve"><value>Pozdější</value></data>
+  <data name="LabelAmbiguousPolicy" xml:space="preserve"><value>Hodina, která nastane dvakrát</value></data>
+  <data name="PolicySkip" xml:space="preserve"><value>Fotku přeskočit</value></data>
+  <data name="PolicyEarlier" xml:space="preserve"><value>Použít letní čas</value></data>
+  <data name="PolicyLater" xml:space="preserve"><value>Použít zimní čas</value></data>
   <data name="CheckKeepBackups" xml:space="preserve"><value>Ponechat zálohy (*__original)</value></data>
   <data name="TipKeepBackups" xml:space="preserve"><value>Vypnuto přidá -overwrite_original: soubory se přepíší na místě bez zálohy.</value></data>
   <data name="CheckPreserveModificationTime" xml:space="preserve"><value>Zachovat čas změny souboru (-P)</value></data>
@@ -65,7 +65,6 @@
   <data name="ThemeSystem" xml:space="preserve"><value>Podle systému</value></data>
   <data name="ThemeLight" xml:space="preserve"><value>Světlý</value></data>
   <data name="ThemeDark" xml:space="preserve"><value>Tmavý</value></data>
-  <data name="ThemeLightroom" xml:space="preserve"><value>Lightroom (tlumeně šedý)</value></data>
   <data name="HeaderActions" xml:space="preserve"><value>Akce</value></data>
   <data name="ButtonScan" xml:space="preserve"><value>Skenovat</value></data>
   <data name="ApplyButton" xml:space="preserve"><value>Zapsat do souborů: {0} (příkazů: {1})</value></data>
@@ -194,7 +193,7 @@
   <data name="TzScopeSelection" xml:space="preserve"><value>Skenovat: vybrané položky ({0}).</value></data>
   <data name="TzScopeFolder" xml:space="preserve"><value>Skenovat: všechny fotky ve složce ({0}); pro méně položky vyberte.</value></data>
   <data name="TzCheckSubfolders" xml:space="preserve"><value>Včetně podsložek</value></data>
-  <data name="TzTipSubfolders" xml:space="preserve"><value>Skenovat všechny fotky pod touto složkou, nejen filmový pás. Podsložky dědí pásmo této složky, pokud nemají vlastní.</value></data>
+  <data name="TzTipSubfolders" xml:space="preserve"><value>Načíst složku se všemi podsložkami; každá podsložka použije své pásmo.</value></data>
   <data name="TzConfirmSidecars" xml:space="preserve"><value>Raw soubory ({0}) dostanou časové pásmo do XMP sidecaru; samotné raw soubory se nemění.</value></data>
   <data name="TzLogNothingToScan" xml:space="preserve"><value>Není co skenovat: ve složce ani ve výběru nejsou fotky.</value></data>
   <data name="TzItemWillWrite" xml:space="preserve"><value>→ {0}</value></data>
@@ -239,4 +238,39 @@
   <data name="InfoHideAll" xml:space="preserve"><value>Skrýt všechna metadata</value></data>
   <data name="InfoSearchHint" xml:space="preserve"><value>Hledat, např. lens</value></data>
   <data name="InfoError" xml:space="preserve"><value>Chyba</value></data>
+  <data name="HeaderTimeZone" xml:space="preserve"><value>Časové pásmo</value></data>
+  <data name="TipDefaultZone" xml:space="preserve"><value>Použije se pro složky bez vlastního pásma (a bez nadřazené složky, která ho má).</value></data>
+  <data name="TipAmbiguousPolicy" xml:space="preserve"><value>Při konci letního času nastane jedna hodina dvakrát; fotky z ní lze přeskočit, nebo jim dát dřívější či pozdější posun.</value></data>
+  <data name="LabelVideoTime" xml:space="preserve"><value>Čas uložený ve videích</value></data>
+  <data name="TipVideoTime" xml:space="preserve"><value>Telefony a většina fotoaparátů ukládají čas videa v UTC, jak říká standard. Některé fotoaparáty místo toho ukládají místní čas svých hodin.</value></data>
+  <data name="VideoTimeUtc" xml:space="preserve"><value>UTC (telefony, většina fotoaparátů)</value></data>
+  <data name="VideoTimeLocal" xml:space="preserve"><value>Místní čas fotoaparátu</value></data>
+  <data name="TzNoFolder" xml:space="preserve"><value>Vlevo vyberte složku.</value></data>
+  <data name="TzSourceDefault" xml:space="preserve"><value>výchozí pásmo z nastavení</value></data>
+  <data name="TzSourceThisFolder" xml:space="preserve"><value>nastaveno pro tuto složku</value></data>
+  <data name="TzSourceInherited" xml:space="preserve"><value>převzato ze složky {0}</value></data>
+  <data name="TzReading" xml:space="preserve"><value>Načítám složku…</value></data>
+  <data name="TzNoFiles" xml:space="preserve"><value>Nejsou tu žádné fotky ani videa.</value></data>
+  <data name="TzHeadlineMissing" xml:space="preserve"><value>Bez časového pásma: {0}</value></data>
+  <data name="TzHeadlineAllDone" xml:space="preserve"><value>Všechny soubory mají časové pásmo</value></data>
+  <data name="TzDetailsFiles" xml:space="preserve"><value>souborů: {0}</value></data>
+  <data name="TzDetailsSelected" xml:space="preserve"><value>vybráno: {0}</value></data>
+  <data name="TzDetailsHasZone" xml:space="preserve"><value>už má: {0}</value></data>
+  <data name="TzDetailsSkipped" xml:space="preserve"><value>přeskočeno: {0}</value></data>
+  <data name="TzApplyButton" xml:space="preserve"><value>Doplnit pásmo ({0})</value></data>
+  <data name="TzConfirm" xml:space="preserve"><value>Zapsat časové pásmo do souborů ({0})? Soubory, které ho už mají, zůstanou beze změny.</value></data>
+  <data name="TzRowWillWrite" xml:space="preserve"><value>dostane {0}</value></data>
+  <data name="TzRowDone" xml:space="preserve"><value>má pásmo</value></data>
+  <data name="TzLabelZone" xml:space="preserve"><value>Časové pásmo složky</value></data>
+  <data name="TzButtonReset" xml:space="preserve"><value>Použít převzaté</value></data>
+  <data name="TzTipReset" xml:space="preserve"><value>Zrušit vlastní pásmo složky a použít pásmo nadřazené složky nebo výchozí.</value></data>
+  <data name="TzCheckOnlyMissing" xml:space="preserve"><value>Jen soubory bez pásma</value></data>
+  <data name="TzButtonSelectMissing" xml:space="preserve"><value>Vybrat soubory bez pásma</value></data>
+  <data name="TzButtonRescan" xml:space="preserve"><value>Načíst znovu</value></data>
+  <data name="TzColFile" xml:space="preserve"><value>Soubor</value></data>
+  <data name="TzColTaken" xml:space="preserve"><value>Pořízeno</value></data>
+  <data name="TzColZone" xml:space="preserve"><value>Pásmo teď</value></data>
+  <data name="TzColStatus" xml:space="preserve"><value>Po uložení</value></data>
+  <data name="TzSelectionHint" xml:space="preserve"><value>Tip: vyberte soubory v pásu dole a pásmo se doplní jen jim.</value></data>
+  <data name="TzTipApply" xml:space="preserve"><value>Před zápisem se zeptá (Ctrl+S).</value></data>
 </root>

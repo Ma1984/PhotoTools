@@ -15,10 +15,4 @@ public static class ThemeMapping
             _ => ThemeVariant.Default,
         };
     }
-
-    /// <summary>True when the Dark variant should show the muted Lightroom colors instead of the plain dark ones.</summary>
-    public static bool UsesLightroomPalette(AppTheme theme)
-    {
-        return theme == AppTheme.Lightroom;
-    }
 }

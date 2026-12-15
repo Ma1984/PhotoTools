@@ -46,6 +46,22 @@
                   ItemTemplate="{StaticResource OptionTemplate}" />
       </Grid>
 
+      <TextBlock Classes="header" Text="{l:Tr HeaderTimeZone}" />
+      <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="6">
+        <TextBlock Grid.Row="0" Grid.Column="0" Classes="label" Text="{l:Tr LabelDefaultZone}" />
+        <AutoCompleteBox Grid.Row="0" Grid.Column="1" x:Name="DefaultZoneBox" ItemsSource="{x:Static vm:SettingsViewModel.AllZones}"
+                         Text="{Binding DefaultZoneId, Mode=TwoWay}" FilterMode="ContainsOrdinal" MinimumPrefixLength="1" MaxDropDownHeight="300"
+                         ToolTip.Tip="{l:Tr TipDefaultZone}" />
+        <TextBlock Grid.Row="1" Grid.Column="1" Foreground="OrangeRed" Text="{Binding DefaultZoneError}"
+                   IsVisible="{Binding DefaultZoneError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Grid.Row="2" Grid.Column="0" Classes="label" Text="{l:Tr LabelAmbiguousPolicy}" />
+        <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{x:Static vm:SettingsViewModel.AmbiguousPolicies}"
+                  SelectedItem="{Binding SelectedAmbiguousPolicy}" ItemTemplate="{StaticResource OptionTemplate}" ToolTip.Tip="{l:Tr TipAmbiguousPolicy}" />
+        <TextBlock Grid.Row="3" Grid.Column="0" Classes="label" Text="{l:Tr LabelVideoTime}" />
+        <ComboBox Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" x:Name="VideoTimeCombo" ItemsSource="{x:Static vm:SettingsViewModel.VideoTimeOptions}"
+                  SelectedItem="{Binding SelectedVideoTime}" ItemTemplate="{StaticResource OptionTemplate}" ToolTip.Tip="{l:Tr TipVideoTime}" />
+      </Grid>
+
       <TextBlock Classes="header" Text="{l:Tr HeaderExifTool}" />
       <DockPanel>
         <Button DockPanel.Dock="Right" Margin="6,0,0,0" Content="{l:Tr ButtonBrowse}" Command="{Binding BrowseExifToolCommand}" />
