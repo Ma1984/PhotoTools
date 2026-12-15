@@ -43,7 +43,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
         ExifToolPath = settings.ExifToolPath;
         KeepBackups = settings.KeepBackups;
-        CheckForUpdates = settings.CheckForUpdates;
         PreserveModificationTime = settings.PreserveModificationTime;
         SkipCloudOnly = settings.SkipCloudOnly;
         VideoExtensions = settings.VideoExtensions;
@@ -101,13 +100,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     public partial bool KeepBackups { get; set; }
-
-    [ObservableProperty]
-    public partial bool CheckForUpdates { get; set; }
-
-    /// <summary>The shell's update check, for "Check now" (set by the main view model).</summary>
-    [ObservableProperty]
-    public partial UpdatesViewModel? Updates { get; set; }
 
     [ObservableProperty]
     public partial bool PreserveModificationTime { get; set; }
@@ -172,15 +164,6 @@ public sealed partial class SettingsViewModel : ObservableObject, IDisposable
         _settings.ExifToolPath = value;
         Apply(SettingsArea.Writing);
         _ = RefreshExifToolStatusAsync();
-    }
-
-    partial void OnCheckForUpdatesChanged(bool value)
-    {
-        if (_initialized)
-        {
-            _settings.CheckForUpdates = value;
-            Apply(SettingsArea.Writing);
-        }
     }
 
     partial void OnKeepBackupsChanged(bool value)

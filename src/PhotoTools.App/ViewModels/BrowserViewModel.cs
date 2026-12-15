@@ -29,7 +29,6 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     private int _loadGeneration;
     private readonly PhotoIndex? _index;
     private List<MediaItemViewModel> _all = [];
-    private int _filterGeneration;
 
     /// <summary>Creates the browser and shows the last folder.</summary>
     /// <param name="settings">Shared settings.</param>
@@ -37,11 +36,10 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     /// <param name="log">The application log.</param>
     /// <param name="thumbnails">Null in tests that do not need thumbnails.</param>
     /// <param name="treeState">Folder zones shown next to the folder names; null: none.</param>
-    /// <param name="index">Facts for the smart filter; null: the filter is not offered.</param>
+    /// <param name="index">Metadata of the folder's files for the info panel; null: none.</param>
     public BrowserViewModel(AppSettings settings, Action saveSettings, LogViewModel log, ThumbnailLoader? thumbnails, TreeState? treeState = null, PhotoIndex? index = null)
     {
         _index = index;
-        SmartFilter.Changed += (_, _) => _ = ApplyFilterAsync();
         _treeState = treeState ?? new TreeState(new Dictionary<string, string>(), []);
         _treeState.Changed += (_, _) =>
         {
@@ -94,19 +92,11 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     public partial LocalizedOption<MediaFilter> SelectedFilter { get; set; }
 
-    /// <summary>The items shown: the folder's items that pass the smart filter.</summary>
+    /// <summary>The items shown in the filmstrip.</summary>
     public ObservableCollection<MediaItemViewModel> Items { get; } = [];
 
     /// <summary>All items of the folder, filtered or not.</summary>
     public IReadOnlyList<MediaItemViewModel> AllItems => _all;
-
-    public SmartFilterViewModel SmartFilter { get; } = new();
-
-    public bool CanFilter => _index is not null;
-
-    /// <summary>True while the smart filter reads the folder's metadata.</summary>
-    [ObservableProperty]
-    public partial bool IsReadingFacts { get; set; }
 
     public IReadOnlyList<MediaItemViewModel> Selection { get; private set; } = [];
 
@@ -326,16 +316,7 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         }
 
         _all = [.. items.Select(i => new MediaItemViewModel(i))];
-        _filterGeneration++;
-        if (SmartFilter.IsActive && _index is not null)
-        {
-            ShowItems([]);
-            _ = ApplyFilterAsync();
-        }
-        else
-        {
-            ShowItems(_all);
-        }
+        ShowItems(_all);
 
         PinCurrentCommand.NotifyCanExecuteChanged();
         RefreshCommand.NotifyCanExecuteChanged();
@@ -344,21 +325,6 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
             var token = _thumbnailCts.Token;
             var snapshot = _all.ToList();
             _ = LoadThumbnailsAsync(snapshot, token);
-        }
-    }
-
-    /// <summary>Reads the folder's facts (only changed files) and fills the camera and lens choices; the flyout calls it on opening.</summary>
-    public async Task PrepareFilterAsync()
-    {
-        if (_index is null || _all.Count == 0)
-        {
-            return;
-        }
-
-        var generation = _filterGeneration;
-        if (await UpdateIndexAsync() && generation == _filterGeneration)
-        {
-            SmartFilter.SetChoices(Facts());
         }
     }
 
@@ -400,36 +366,6 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         _ = UpdateIndexAsync();
     }
 
-    /// <summary>Shows the items that pass the smart filter; reads metadata of new or changed files first.</summary>
-    public async Task ApplyFilterAsync()
-    {
-        var generation = ++_filterGeneration;
-        if (!SmartFilter.IsActive || _index is null)
-        {
-            ShowItems(_all);
-            return;
-        }
-
-        IsReadingFacts = true;
-        InfoText = Loc.Instance["FltReading"];
-        var ok = await UpdateIndexAsync();
-        if (generation != _filterGeneration)
-        {
-            return;
-        }
-
-        IsReadingFacts = false;
-        if (!ok)
-        {
-            ShowItems(_all);
-            return;
-        }
-
-        var filter = SmartFilter.Filter;
-        SmartFilter.SetChoices(Facts());
-        ShowItems([.. _all.Where(i => i.Paths.Any(p => _index.Get(p) is { } facts && filter.Matches(facts)))]);
-    }
-
     private async Task<bool> UpdateIndexAsync()
     {
         try
@@ -440,14 +376,8 @@ public sealed partial class BrowserViewModel : ObservableObject, IDisposable
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _log.Add(Loc.Format("FltReadFailed", ex.Message));
-            IsReadingFacts = false;
             return false;
         }
-    }
-
-    private IEnumerable<PhotoFacts> Facts()
-    {
-        return _all.SelectMany(i => i.Paths).Select(p => _index!.Get(p)).OfType<PhotoFacts>();
     }
 
     private void ShowItems(IReadOnlyList<MediaItemViewModel> items)

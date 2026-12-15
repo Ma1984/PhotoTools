@@ -48,7 +48,6 @@ public sealed class SettingsStore
             // Re-create the dictionary with the platform path comparer (deserialization uses the default comparer).
             settings.FolderZones = new Dictionary<string, string>(settings.FolderZones ?? [], PathUtil.Comparer);
             settings.FavoriteFolders ??= [];
-            settings.Keywords ??= [];
             return settings;
         }
         catch (IOException) { return new AppSettings(); }

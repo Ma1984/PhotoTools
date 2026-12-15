@@ -5,13 +5,8 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="WindowTitle" xml:space="preserve"><value>PhotoTools</value></data>
-  <data name="LabelExifTool" xml:space="preserve"><value>ExifTool:</value></data>
   <data name="PlaceholderExifToolPath" xml:space="preserve"><value>exiftool path</value></data>
   <data name="ButtonBrowse" xml:space="preserve"><value>Browse…</value></data>
-  <data name="LabelRootFolder" xml:space="preserve"><value>Root folder:</value></data>
-  <data name="PlaceholderRootFolder" xml:space="preserve"><value>Browse or drop a folder onto the window</value></data>
-  <data name="LabelExtensions" xml:space="preserve"><value>Extensions:</value></data>
-  <data name="TipExtensions" xml:space="preserve"><value>Comma separated, case-insensitive</value></data>
   <data name="LabelDefaultZone" xml:space="preserve"><value>Default zone:</value></data>
   <data name="ErrorUnknownZone" xml:space="preserve"><value>Unknown IANA zone</value></data>
   <data name="ExifToolChecking" xml:space="preserve"><value>checking…</value></data>
@@ -19,8 +14,6 @@
   <data name="ExifToolNotFound" xml:space="preserve"><value>not found</value></data>
   <data name="ExifToolVersion" xml:space="preserve"><value>version {0}</value></data>
   <data name="PickExifTool" xml:space="preserve"><value>Select exiftool executable</value></data>
-  <data name="PickRootFolder" xml:space="preserve"><value>Select root folder</value></data>
-  <data name="HeaderFolders" xml:space="preserve"><value>Folders (check to include)</value></data>
   <data name="FolderLoading" xml:space="preserve"><value>Loading…</value></data>
   <data name="TabFiles" xml:space="preserve"><value>Files</value></data>
   <data name="CheckHideSkipped" xml:space="preserve"><value>Hide skipped</value></data>
@@ -81,7 +74,6 @@
   <data name="ConfirmNoBackups" xml:space="preserve"><value>NO backups will be kept (-overwrite_original).</value></data>
   <data name="ButtonConfirmWrite" xml:space="preserve"><value>Confirm and write</value></data>
   <data name="ButtonCancel" xml:space="preserve"><value>Cancel</value></data>
-  <data name="ProgressListing" xml:space="preserve"><value>Listing files…</value></data>
   <data name="ProgressScanning" xml:space="preserve"><value>Scanning… {0}/{1}</value></data>
   <data name="ProgressWriting" xml:space="preserve"><value>Writing… {0}/{1}</value></data>
   <data name="HeaderSummary" xml:space="preserve"><value>Summary</value></data>
@@ -106,10 +98,8 @@
   <data name="LogCancelled" xml:space="preserve"><value>Cancelled.</value></data>
   <data name="LogExifToolNotFound" xml:space="preserve"><value>ERROR: {0}. Set the ExifTool path in Settings.</value></data>
   <data name="LogError" xml:space="preserve"><value>ERROR: {0}</value></data>
-  <data name="LogNothingToScan" xml:space="preserve"><value>Nothing to scan: check at least one folder in the tree.</value></data>
   <data name="LogFoundFiles" xml:space="preserve"><value>Found {0} file(s) to scan{1}</value></data>
   <data name="LogCloudOnlySkipped" xml:space="preserve"><value>, {0} online-only skipped</value></data>
-  <data name="LogSkippedLineBreak" xml:space="preserve"><value>Skipped (line break in file name): {0}</value></data>
   <data name="LogScanComplete" xml:space="preserve"><value>Scan complete: {0} to write, {1} skipped.</value></data>
   <data name="LogNotVerified" xml:space="preserve"><value>NOT VERIFIED: {0}</value></data>
   <data name="LogCopiedArgFile" xml:space="preserve"><value>Copied argfile to clipboard ({0} characters).</value></data>
@@ -117,31 +107,22 @@
   <data name="VerifyNotPossible" xml:space="preserve"><value>Verification not possible.</value></data>
   <data name="VerifyAllOk" xml:space="preserve"><value>Verified: all {0} written files now have the expected offsets.</value></data>
   <data name="VerifyPartial" xml:space="preserve"><value>Verification: {0} of {1} files have the expected offsets; {2} do not (see log).</value></data>
-  <data name="TabTimeZone" xml:space="preserve"><value>Time zone</value></data>
-  <data name="TabGps" xml:space="preserve"><value>GPS</value></data>
-  <data name="GpsPlaceholderRoot" xml:space="preserve"><value>Root folder (browse or drop a folder)</value></data>
   <data name="GpsTipFilter" xml:space="preserve"><value>Show all media, only photos (including raw) or only videos</value></data>
   <data name="FilterAll" xml:space="preserve"><value>All</value></data>
   <data name="FilterPhotos" xml:space="preserve"><value>Photos</value></data>
   <data name="FilterVideos" xml:space="preserve"><value>Videos</value></data>
-  <data name="GpsKindPhoto" xml:space="preserve"><value>PHOTO</value></data>
-  <data name="GpsKindRaw" xml:space="preserve"><value>RAW</value></data>
-  <data name="GpsKindVideo" xml:space="preserve"><value>VIDEO</value></data>
   <data name="GpsButtonSet" xml:space="preserve"><value>Set</value></data>
   <data name="GpsPlaceholderCoordinates" xml:space="preserve"><value>Coordinates, e.g. 50.087465, 14.421253</value></data>
   <data name="GpsTipCoordinates" xml:space="preserve"><value>Paste latitude, longitude in decimal degrees to give the selected files a position without dragging</value></data>
   <data name="GpsButtonShowOnMap" xml:space="preserve"><value>Show on map</value></data>
   <data name="GpsButtonUndoSelection" xml:space="preserve"><value>Undo for selection</value></data>
   <data name="GpsButtonDiscardAll" xml:space="preserve"><value>Discard all</value></data>
-  <data name="GpsButtonMap" xml:space="preserve"><value>Map…</value></data>
   <data name="GpsMapProvider" xml:space="preserve"><value>Map provider</value></data>
   <data name="GpsPlaceholderAttribution" xml:space="preserve"><value>Attribution required by the provider</value></data>
   <data name="GpsCustomUrl" xml:space="preserve"><value>Custom URL</value></data>
   <data name="GpsExpanderCommands" xml:space="preserve"><value>ExifTool commands</value></data>
   <data name="GpsButtonCopyArgFile" xml:space="preserve"><value>Copy argfile</value></data>
   <data name="GpsDropHint" xml:space="preserve"><value>Drop to place the files here (not saved until you press Save)</value></data>
-  <data name="GpsPickFolder" xml:space="preserve"><value>Pick a folder.</value></data>
-  <data name="GpsChooseRoot" xml:space="preserve"><value>Choose a root folder (Browse… or drop a folder onto the window).</value></data>
   <data name="GpsSelectHint" xml:space="preserve"><value>Select files, then drag them onto the map.</value></data>
   <data name="GpsSelectionOne" xml:space="preserve"><value>{0}: {1}</value></data>
   <data name="GpsSelectionMany" xml:space="preserve"><value>{0} files selected, {1} with a position.</value></data>
@@ -153,7 +134,6 @@
   <data name="GpsPlaced" xml:space="preserve"><value>{0} file(s) placed at {1}, not saved yet.</value></data>
   <data name="GpsPlacedRejected" xml:space="preserve"><value>{0} file(s) skipped: ExifTool cannot write that format.</value></data>
   <data name="GpsLogPlaced" xml:space="preserve"><value>GPS: {0} file(s) → {1} (unsaved)</value></data>
-  <data name="GpsPickRoot" xml:space="preserve"><value>Choose the folder to browse</value></data>
   <data name="GpsDiscarded" xml:space="preserve"><value>Unsaved positions discarded.</value></data>
   <data name="GpsNoPositionSelected" xml:space="preserve"><value>The selected files have no position.</value></data>
   <data name="GpsConfirm" xml:space="preserve"><value>Write GPS positions to {0} file(s) with {1} ExifTool call(s)?</value></data>
@@ -164,7 +144,6 @@
   <data name="GpsSavedVerified" xml:space="preserve"><value>Saved and verified: {0} file(s).</value></data>
   <data name="GpsNotVerified" xml:space="preserve"><value>{0} file(s) did not verify and stay unsaved – see the log.</value></data>
   <data name="GpsLogNotVerified" xml:space="preserve"><value>GPS NOT VERIFIED: {0}</value></data>
-  <data name="GpsFolderFiles" xml:space="preserve"><value>{0} file(s) in {1}</value></data>
   <data name="GpsFolderPositions" xml:space="preserve"><value>{0} file(s), {1} with a position, {2} without</value></data>
   <data name="GpsFolderUnreadable" xml:space="preserve"><value>, {0} unreadable</value></data>
   <data name="GpsExifToolNotFound" xml:space="preserve"><value>ExifTool not found ({0}). Set its path in Settings.</value></data>
@@ -221,137 +200,12 @@
   <data name="TzItemWillWrite" xml:space="preserve"><value>→ {0}</value></data>
   <data name="TzItemHasOffset" xml:space="preserve"><value>has {0}</value></data>
   <data name="TzItemSkipped" xml:space="preserve"><value>skipped</value></data>
-  <data name="ToolTimeShift" xml:space="preserve"><value>Time shift</value></data>
-  <data name="ShiftLater" xml:space="preserve"><value>Later</value></data>
-  <data name="ShiftEarlier" xml:space="preserve"><value>Earlier</value></data>
-  <data name="ShiftReferenceHint" xml:space="preserve"><value>Select one photo whose correct time you know and click “Use selected photo”.</value></data>
-  <data name="ShiftReferenceInfo" xml:space="preserve"><value>Reference: {0}, stored time {1}</value></data>
-  <data name="ShiftReferenceNoDate" xml:space="preserve"><value>Reference: {0} has no capture time.</value></data>
-  <data name="ShiftErrorTime" xml:space="preserve"><value>Enter the time as 2024-07-15 14:30:00.</value></data>
-  <data name="ShiftScopeSelection" xml:space="preserve"><value>Shift: {0} selected photo item(s).</value></data>
-  <data name="ShiftScopeFolder" xml:space="preserve"><value>Shift: all {0} photo item(s) in this folder (select items to shift fewer).</value></data>
-  <data name="ShiftApplyButton" xml:space="preserve"><value>Apply to {0} file(s)</value></data>
-  <data name="ShiftConfirm" xml:space="preserve"><value>Shift the capture time of {0} file(s) by {1} (DateTimeOriginal, CreateDate, ModifyDate; raw files in their XMP sidecar)?</value></data>
-  <data name="ShiftSummaryWrite" xml:space="preserve"><value>Will be shifted: {0}</value></data>
-  <data name="ShiftLogReference" xml:space="preserve"><value>Reference photo {0}: stored time {1}</value></data>
-  <data name="ShiftLogApplying" xml:space="preserve"><value>Shifting {0} file(s) by {1}…</value></data>
-  <data name="ShiftLogRead" xml:space="preserve"><value>Read the dates of {0} file(s); {1} without a capture time.</value></data>
-  <data name="ShiftVerifyAllOk" xml:space="preserve"><value>Verified: all {0} written files now have the new capture time.</value></data>
-  <data name="ShiftVerifyPartial" xml:space="preserve"><value>Verification: {0} of {1} files have the new capture time; {2} do not (see log).</value></data>
-  <data name="ShiftReadNoteNoFiles" xml:space="preserve"><value>photos of the folder or selection (click Read dates)</value></data>
-  <data name="ShiftReadNoteFiles" xml:space="preserve"><value>{0} file(s)</value></data>
-  <data name="ShiftItemWillWrite" xml:space="preserve"><value>{0} → {1}</value></data>
-  <data name="ShiftTargetSidecar" xml:space="preserve"><value>XMP sidecar</value></data>
-  <data name="ShiftTargetNewSidecar" xml:space="preserve"><value>new XMP sidecar</value></data>
-  <data name="ShiftTargetFile" xml:space="preserve"><value>in the file</value></data>
-  <data name="ShiftStatusWillWrite" xml:space="preserve"><value>will be shifted</value></data>
-  <data name="ShiftStatusNoShift" xml:space="preserve"><value>shift is zero</value></data>
-  <data name="ShiftStatusNoDate" xml:space="preserve"><value>no capture time</value></data>
-  <data name="ShiftStatusError" xml:space="preserve"><value>read error: {0}</value></data>
-  <data name="ShiftModeFixed" xml:space="preserve"><value>By a fixed amount</value></data>
-  <data name="ShiftModeReference" xml:space="preserve"><value>By a reference photo</value></data>
-  <data name="ShiftLabelDays" xml:space="preserve"><value>Days</value></data>
-  <data name="ShiftLabelHours" xml:space="preserve"><value>Hours</value></data>
-  <data name="ShiftLabelMinutes" xml:space="preserve"><value>Minutes</value></data>
-  <data name="ShiftLabelSeconds" xml:space="preserve"><value>Seconds</value></data>
-  <data name="ShiftButtonUseSelected" xml:space="preserve"><value>Use selected photo</value></data>
-  <data name="ShiftLabelCorrectTime" xml:space="preserve"><value>Correct time of the reference photo</value></data>
-  <data name="ShiftLabelShift" xml:space="preserve"><value>Shift:</value></data>
-  <data name="ShiftButtonRead" xml:space="preserve"><value>Read dates</value></data>
-  <data name="ShiftHeaderHow" xml:space="preserve"><value>Shift</value></data>
-  <data name="ShiftHeaderRead" xml:space="preserve"><value>Read command (read-only)</value></data>
-  <data name="ShiftHeaderWrite" xml:space="preserve"><value>Write command (one block per file)</value></data>
-  <data name="ShiftColumnCamera" xml:space="preserve"><value>Camera</value></data>
-  <data name="ShiftColumnCurrent" xml:space="preserve"><value>Current time</value></data>
-  <data name="ShiftColumnNew" xml:space="preserve"><value>New time</value></data>
-  <data name="ShiftColumnTarget" xml:space="preserve"><value>Written to</value></data>
-  <data name="ShiftNothingToWrite" xml:space="preserve"><value>Nothing to write yet – read the dates and set a shift.</value></data>
-  <data name="ShiftIntro" xml:space="preserve"><value>Moves DateTimeOriginal, CreateDate and ModifyDate (EXIF, and XMP where present). Raw files are not modified: their dates go to the XMP sidecar. Time zone offsets are kept as they are.</value></data>
-  <data name="ToolKeywords" xml:space="preserve"><value>Keywords</value></data>
-  <data name="KwLibraryCount" xml:space="preserve"><value>{0} keywords</value></data>
-  <data name="KwPendingCount" xml:space="preserve"><value>Unsaved keyword changes: {0} file(s)</value></data>
-  <data name="KwNoPending" xml:space="preserve"><value>No unsaved changes</value></data>
-  <data name="KwRemoved" xml:space="preserve"><value>Removed “{0}” from {1} file(s) (not saved yet).</value></data>
-  <data name="KwAdded" xml:space="preserve"><value>Added “{0}” to {1} file(s) (not saved yet).</value></data>
-  <data name="KwLibraryDeleted" xml:space="preserve"><value>Deleted “{0}” from the library ({1} keyword(s) incl. sub-keywords). Photos are not changed.</value></data>
-  <data name="KwImportedFromFolder" xml:space="preserve"><value>Added {0} keyword(s) found in this folder to the library.</value></data>
-  <data name="KwPickImport" xml:space="preserve"><value>Import a Lightroom keyword file</value></data>
-  <data name="KwPickExport" xml:space="preserve"><value>Export keywords for Lightroom</value></data>
-  <data name="KwImported" xml:space="preserve"><value>Imported {0} new keyword(s) from {1}.</value></data>
-  <data name="KwExported" xml:space="preserve"><value>Exported {0} keyword(s) to {1}.</value></data>
-  <data name="KwConfirm" xml:space="preserve"><value>Write keywords to {0} file(s) with {1} exiftool call(s)?</value></data>
-  <data name="KwConfirmSkipped" xml:space="preserve"><value>{0} file(s) cannot get keywords (format) and are left out.</value></data>
-  <data name="KwLogSaving" xml:space="preserve"><value>Saving keywords of {0} file(s) in {1} call(s)…</value></data>
-  <data name="KwSavedVerified" xml:space="preserve"><value>Saved and verified: {0} file(s).</value></data>
-  <data name="KwNotVerified" xml:space="preserve"><value>{0} file(s) do not have the expected keywords after saving (see log).</value></data>
-  <data name="KwSelectFirst" xml:space="preserve"><value>Select photos or videos in the filmstrip first.</value></data>
-  <data name="KwSelectHint" xml:space="preserve"><value>Select photos or videos in the filmstrip to see and change their keywords.</value></data>
-  <data name="KwSelectionInfo" xml:space="preserve"><value>{0} selected item(s), {1} keyword(s).</value></data>
-  <data name="KwFolderInfo" xml:space="preserve"><value>{0} item(s), {1} with keywords.</value></data>
-  <data name="KwHeaderLibrary" xml:space="preserve"><value>Keyword library</value></data>
-  <data name="KwPlaceholderSearch" xml:space="preserve"><value>Search keywords</value></data>
-  <data name="KwButtonAssign" xml:space="preserve"><value>Assign to selection</value></data>
-  <data name="KwButtonDelete" xml:space="preserve"><value>Delete from library</value></data>
-  <data name="KwButtonFromFolder" xml:space="preserve"><value>Add keywords from this folder</value></data>
-  <data name="KwTipFromFolder" xml:space="preserve"><value>Adds the keywords the photos of this folder already have to your library.</value></data>
-  <data name="KwButtonImport" xml:space="preserve"><value>Import from Lightroom…</value></data>
-  <data name="KwButtonExport" xml:space="preserve"><value>Export for Lightroom…</value></data>
-  <data name="KwTipLightroomFile" xml:space="preserve"><value>Lightroom Classic: Metadata → Import/Export Keywords (text file, one tab per level). Synonyms are skipped.</value></data>
-  <data name="KwLibraryHint" xml:space="preserve"><value>Double-click a keyword to assign it to the selected photos. ✓ all selected have it, – some do; the number counts files in this folder.</value></data>
-  <data name="KwHeaderSelection" xml:space="preserve"><value>Keywords of the selection</value></data>
-  <data name="KwButtonAdd" xml:space="preserve"><value>Add</value></data>
-  <data name="KwPlaceholderNew" xml:space="preserve"><value>New keyword, e.g. Places|Norway</value></data>
-  <data name="KwTipNew" xml:space="preserve"><value>Levels are separated with | or &gt;. A new keyword is also added to the library.</value></data>
-  <data name="KwTipRemove" xml:space="preserve"><value>Remove from the selected files</value></data>
-  <data name="ToolAddress" xml:space="preserve"><value>Address</value></data>
-  <data name="AddrScopeSelection" xml:space="preserve"><value>{0} selected item(s), {1} file(s) with GPS.</value></data>
-  <data name="AddrScopeFolder" xml:space="preserve"><value>All {0} item(s) of the folder, {1} file(s) with GPS (select items to do fewer).</value></data>
-  <data name="AddrNothingToLookUp" xml:space="preserve"><value>No file in scope has a GPS position.</value></data>
-  <data name="AddrProgress" xml:space="preserve"><value>Looking up {0}/{1} ({2} request(s) to OpenStreetMap)…</value></data>
-  <data name="AddrLookedUp" xml:space="preserve"><value>Addresses for {0} file(s) found with {1} request(s) to OpenStreetMap (the rest from the cache or nearby photos).</value></data>
-  <data name="AddrConfirm" xml:space="preserve"><value>Write the address to {0} file(s) with {1} exiftool call(s)?</value></data>
-  <data name="AddrLogSaving" xml:space="preserve"><value>Saving addresses of {0} file(s) in {1} call(s)…</value></data>
-  <data name="AddrSavedVerified" xml:space="preserve"><value>Saved and verified: {0} file(s).</value></data>
-  <data name="AddrNotVerified" xml:space="preserve"><value>{0} file(s) do not have the expected address after saving (see log).</value></data>
   <data name="AddrLookupFailed" xml:space="preserve"><value>Address lookup failed: {0}</value></data>
-  <data name="AddrStatusNoGps" xml:space="preserve"><value>no GPS position</value></data>
-  <data name="AddrStatusWillWrite" xml:space="preserve"><value>will be written</value></data>
-  <data name="AddrStatusUnchanged" xml:space="preserve"><value>no change</value></data>
-  <data name="AddrHeader" xml:space="preserve"><value>Address from GPS</value></data>
-  <data name="AddrIntro" xml:space="preserve"><value>Looks up the place of each GPS position at OpenStreetMap (Nominatim) and fills Sublocation, City, State/Province, Country and the country code, as Lightroom shows them. Photos within 100 m share one request; at most one request per second.</value></data>
-  <data name="AddrCheckOnlyEmpty" xml:space="preserve"><value>Fill only empty fields</value></data>
-  <data name="AddrButtonLookUp" xml:space="preserve"><value>Look up addresses</value></data>
-  <data name="AddrButtonDiscard" xml:space="preserve"><value>Discard found addresses</value></data>
-  <data name="AddrColumnPosition" xml:space="preserve"><value>GPS</value></data>
-  <data name="AddrColumnCurrent" xml:space="preserve"><value>Current address</value></data>
-  <data name="AddrColumnNew" xml:space="preserve"><value>New address</value></data>
-  <data name="AddrAttribution" xml:space="preserve"><value>Addresses © OpenStreetMap contributors (ODbL).</value></data>
   <data name="GpsHeaderFindPlace" xml:space="preserve"><value>Find a place</value></data>
   <data name="GpsButtonFind" xml:space="preserve"><value>Find</value></data>
   <data name="GpsPlaceholderPlace" xml:space="preserve"><value>Town, address or landmark</value></data>
   <data name="GpsSearching" xml:space="preserve"><value>Searching OpenStreetMap…</value></data>
   <data name="GpsNoPlaceFound" xml:space="preserve"><value>Nothing found.</value></data>
-  <data name="ToolBackups" xml:space="preserve"><value>Backups</value></data>
-  <data name="BakConfirmDelete" xml:space="preserve"><value>Move {0} backup(s) ({1}) to the recycle bin? The changes written to the photos are then kept; restoring them is only possible from the recycle bin.</value></data>
-  <data name="BakConfirmRestore" xml:space="preserve"><value>Restore {0} file(s) from their backups? Every change written since the backup is undone and the backup is removed.</value></data>
-  <data name="BakDeleted" xml:space="preserve"><value>Moved {0} of {1} backup(s) to the recycle bin.</value></data>
-  <data name="BakRestored" xml:space="preserve"><value>Restored {0} file(s) from their backups (exit code {1}).</value></data>
-  <data name="BakNone" xml:space="preserve"><value>No _original backups here.</value></data>
-  <data name="BakSummary" xml:space="preserve"><value>{0} backup(s), {1}. Checked: {2} ({3}). Without their file: {4}.</value></data>
-  <data name="BakOriginalExists" xml:space="preserve"><value>file exists</value></data>
-  <data name="BakOriginalMissing" xml:space="preserve"><value>file missing</value></data>
-  <data name="BakHeader" xml:space="preserve"><value>ExifTool backups (*_original)</value></data>
-  <data name="BakIntro" xml:space="preserve"><value>When “Keep backups” is on, ExifTool keeps a copy of every file before it changes it (IMG_1.JPG → IMG_1.JPG_original). Once you are happy with the changes, move the backups to the recycle bin; or restore them to undo the changes.</value></data>
-  <data name="BakButtonRescan" xml:space="preserve"><value>Rescan</value></data>
-  <data name="BakButtonAll" xml:space="preserve"><value>Check all</value></data>
-  <data name="BakButtonNone" xml:space="preserve"><value>Check none</value></data>
-  <data name="BakButtonDelete" xml:space="preserve"><value>Move checked backups to the recycle bin</value></data>
-  <data name="BakButtonRestore" xml:space="preserve"><value>Restore checked (undo changes)</value></data>
-  <data name="BakTipRestore" xml:space="preserve"><value>The file gets its backup back (ExifTool -restore_original); backups whose file is missing are skipped.</value></data>
-  <data name="BakButtonConfirm" xml:space="preserve"><value>Confirm</value></data>
-  <data name="BakColumnSize" xml:space="preserve"><value>Size</value></data>
-  <data name="BakColumnDate" xml:space="preserve"><value>Backup date</value></data>
-  <data name="BakColumnOriginal" xml:space="preserve"><value>Edited file</value></data>
   <data name="GpsFolderNoPositions" xml:space="preserve"><value>No file in this folder has a position yet.</value></data>
   <data name="GpsAllHavePositions" xml:space="preserve"><value>All files in this folder have a position.</value></data>
   <data name="GpsSelectedWithout" xml:space="preserve"><value>Selected {0} file(s) without a position. Drag them onto the map.</value></data>
@@ -359,172 +213,14 @@
   <data name="GpsButtonSelectWithout" xml:space="preserve"><value>Select files without GPS</value></data>
   <data name="GpsTipSelectWithout" xml:space="preserve"><value>Selects every file of the folder that has no position yet</value></data>
   <data name="GpsPinHint" xml:space="preserve"><value>The map shows every file of the folder that has a position. Click a pin to select its files.</value></data>
-  <data name="ToolRating" xml:space="preserve"><value>Rating &amp; caption</value></data>
-  <data name="RatingPendingCount" xml:space="preserve"><value>{0} file(s) with unsaved rating, label or text</value></data>
-  <data name="RatingNoPending" xml:space="preserve"><value>No unsaved changes</value></data>
-  <data name="RatingConfirm" xml:space="preserve"><value>Write rating, label and text to {0} file(s) in {1} ExifTool call(s)?</value></data>
-  <data name="RatingLogSaving" xml:space="preserve"><value>Saving rating, label and text: {0} file(s), {1} call(s)</value></data>
-  <data name="RatingSelectFirst" xml:space="preserve"><value>Select photos in the filmstrip first.</value></data>
-  <data name="RatingChanged" xml:space="preserve"><value>Changed {0} file(s). Not written until you press Save.</value></data>
-  <data name="RatingSelectHint" xml:space="preserve"><value>Select photos in the filmstrip, then click the stars or a color, or press 0–5 and 6–9.</value></data>
-  <data name="RatingNotRead" xml:space="preserve"><value>The selected files were not read yet (or ExifTool is missing).</value></data>
-  <data name="RatingSelectionInfo" xml:space="preserve"><value>{0} item(s) selected</value></data>
-  <data name="RatingMixed" xml:space="preserve"><value>differs</value></data>
-  <data name="RatingNone" xml:space="preserve"><value>none</value></data>
-  <data name="RatingFolderInfo" xml:space="preserve"><value>{0} file(s), {1} rated, {2} with a color label</value></data>
-  <data name="RatingHeaderSelection" xml:space="preserve"><value>Selection</value></data>
-  <data name="RatingHeaderStars" xml:space="preserve"><value>Stars</value></data>
-  <data name="RatingHeaderLabel" xml:space="preserve"><value>Color label</value></data>
-  <data name="RatingButtonNoStars" xml:space="preserve"><value>No stars</value></data>
-  <data name="RatingButtonNoLabel" xml:space="preserve"><value>No label</value></data>
-  <data name="RatingKeysHint" xml:space="preserve"><value>Keys as in Lightroom: 0–5 stars, 6 red, 7 yellow, 8 green, 9 blue. A color that all selected files already have is removed.</value></data>
-  <data name="RatingWhereHint" xml:space="preserve"><value>Written to XMP (xmp:Rating, xmp:Label, dc:title, dc:description), which Lightroom reads; photos that already have IPTC also get IPTC title and caption; raw files get an XMP sidecar. Labels use Lightroom’s English names (Red, Yellow …).</value></data>
   <data name="LabelRed" xml:space="preserve"><value>Red</value></data>
   <data name="LabelYellow" xml:space="preserve"><value>Yellow</value></data>
   <data name="LabelGreen" xml:space="preserve"><value>Green</value></data>
   <data name="LabelBlue" xml:space="preserve"><value>Blue</value></data>
   <data name="LabelPurple" xml:space="preserve"><value>Purple</value></data>
-  <data name="ToolDuplicates" xml:space="preserve"><value>Duplicates</value></data>
-  <data name="DupModeContent" xml:space="preserve"><value>Identical files (same content)</value></data>
-  <data name="DupModeTime" xml:space="preserve"><value>Same capture time and camera</value></data>
-  <data name="DupScanning" xml:space="preserve"><value>Looking for duplicates…</value></data>
-  <data name="DupLogScanned" xml:space="preserve"><value>Duplicates in {0}: {1} file(s) checked, {2} group(s) found</value></data>
-  <data name="DupNothingChecked" xml:space="preserve"><value>No file is checked.</value></data>
-  <data name="DupWholeGroup" xml:space="preserve"><value>{0} group(s) would lose every file. Leave at least one file of each group unchecked.</value></data>
-  <data name="DupConfirmDelete" xml:space="preserve"><value>Move {0} file(s) ({1}) to the recycle bin / trash?</value></data>
-  <data name="DupDeleted" xml:space="preserve"><value>Moved {0} of {1} file(s) to the recycle bin / trash.</value></data>
-  <data name="DupNotScanned" xml:space="preserve"><value>Press Find to look for duplicates in this folder.</value></data>
-  <data name="DupNone" xml:space="preserve"><value>No duplicates found.</value></data>
-  <data name="DupSummary" xml:space="preserve"><value>{0} group(s), {1} file(s); checked {2} ({3}).</value></data>
-  <data name="DupKeep" xml:space="preserve"><value>keep</value></data>
-  <data name="DupColumnGroup" xml:space="preserve"><value>Group</value></data>
-  <data name="DupColumnKeep" xml:space="preserve"><value>Suggested</value></data>
-  <data name="DupHeader" xml:space="preserve"><value>Duplicates</value></data>
-  <data name="DupIntro" xml:space="preserve"><value>Identical files are found by content (checked for removal except the one to keep). Same capture time finds re-exported or edited copies; check those yourself. Files of one shot (RAW+JPG) are never duplicates. Removal goes to the recycle bin / trash.</value></data>
-  <data name="DupButtonScan" xml:space="preserve"><value>Find</value></data>
-  <data name="DupButtonCheckCopies" xml:space="preserve"><value>Check copies</value></data>
-  <data name="DupButtonDelete" xml:space="preserve"><value>Move checked to recycle bin…</value></data>
-  <data name="DupColumnModified" xml:space="preserve"><value>Modified</value></data>
   <data name="TipToolUnsaved" xml:space="preserve"><value>Unsaved changes in this tool</value></data>
-  <data name="ClipSelectOne" xml:space="preserve"><value>Select exactly one item to copy its location and metadata (Ctrl+Shift+C).</value></data>
-  <data name="ClipCopied" xml:space="preserve"><value>Copied: {0}. Select items and press Ctrl+Shift+V to paste.</value></data>
-  <data name="ClipEmpty" xml:space="preserve"><value>Nothing copied yet: select one item and press Ctrl+Shift+C.</value></data>
-  <data name="ClipSelectTargets" xml:space="preserve"><value>Select the items to paste into.</value></data>
-  <data name="ClipPasteTarget" xml:space="preserve"><value>Paste into {0} item(s) from {1}:</value></data>
-  <data name="ClipNothingChanged" xml:space="preserve"><value>Nothing changed: the selected items already have these values.</value></data>
-  <data name="ClipPasted" xml:space="preserve"><value>Pasted into {0} item(s). Unsaved in: {1}. Save there with Ctrl+S.</value></data>
-  <data name="ClipKeywordCount" xml:space="preserve"><value>{0} keyword(s)</value></data>
-  <data name="ClipLocation" xml:space="preserve"><value>Location</value></data>
-  <data name="ClipRating" xml:space="preserve"><value>Rating</value></data>
-  <data name="ClipLabel" xml:space="preserve"><value>Color label</value></data>
-  <data name="ClipKeywords" xml:space="preserve"><value>Keywords (added)</value></data>
-  <data name="ClipPasteHint" xml:space="preserve"><value>Nothing is written yet: the values become unsaved changes in the GPS, Rating &amp; caption and Keywords tools. A checked empty value clears it.</value></data>
-  <data name="ClipButtonPaste" xml:space="preserve"><value>Paste</value></data>
-  <data name="ToolImport" xml:space="preserve"><value>Import</value></data>
-  <data name="ImpPatternInvalid" xml:space="preserve"><value>Invalid folder pattern</value></data>
-  <data name="ImpPickSource" xml:space="preserve"><value>Card folder to import from</value></data>
-  <data name="ImpPickDestination" xml:space="preserve"><value>Folder to import into</value></data>
-  <data name="ImpSourceMissing" xml:space="preserve"><value>Choose the card folder (for example E:\DCIM).</value></data>
-  <data name="ImpDestinationMissing" xml:space="preserve"><value>Choose the destination folder (a full path).</value></data>
-  <data name="ImpNested" xml:space="preserve"><value>The card folder and the destination must not contain each other.</value></data>
-  <data name="ImpReading" xml:space="preserve"><value>Reading capture times of {0} file(s)…</value></data>
-  <data name="ImpLogPreview" xml:space="preserve"><value>Import preview of {0}: {1} file(s), {2} to copy</value></data>
-  <data name="ImpConfirm" xml:space="preserve"><value>Copy {0} file(s) ({1}) into {2}? The card is only read.</value></data>
-  <data name="ImpConfirmZone" xml:space="preserve"><value>The new folders get the time zone {0} and the photos get its offsets right away.</value></data>
-  <data name="ImpConfirmZoneFolders" xml:space="preserve"><value>The new folders get the time zone {0} (write the offsets later in the Time zone tool).</value></data>
-  <data name="ImpCopying" xml:space="preserve"><value>Copying {0} of {1}…</value></data>
-  <data name="ImpDone" xml:space="preserve"><value>Copied {0} of {1} file(s) into {2} folder(s).</value></data>
-  <data name="ImpFailed" xml:space="preserve"><value>{0} file(s) failed, see the log.</value></data>
-  <data name="ImpWritingZone" xml:space="preserve"><value>Writing time zone {1} into {0} photo(s)…</value></data>
-  <data name="ImpZoneWritten" xml:space="preserve"><value>Time zone {1} written into {0} photo(s).</value></data>
-  <data name="ImpZoneFailed" xml:space="preserve"><value>Writing the time zone failed in {0} ExifTool call(s), see the log.</value></data>
-  <data name="ImpNotPreviewed" xml:space="preserve"><value>Choose the card folder and press Preview.</value></data>
-  <data name="ImpSummary" xml:space="preserve"><value>{0} file(s): {1} to copy ({2}), {3} already imported, {4} folder(s). Without capture time (file date used, marked *): {5}.</value></data>
-  <data name="ImpStatusCopy" xml:space="preserve"><value>copy</value></data>
-  <data name="ImpStatusThere" xml:space="preserve"><value>already imported</value></data>
-  <data name="ImpColumnTaken" xml:space="preserve"><value>Taken</value></data>
-  <data name="ImpColumnTarget" xml:space="preserve"><value>Destination</value></data>
-  <data name="ImpHeaderSource" xml:space="preserve"><value>Memory card</value></data>
-  <data name="ImpPlaceholderSource" xml:space="preserve"><value>For example E:\DCIM</value></data>
-  <data name="ImpButtonBrowse" xml:space="preserve"><value>Browse…</value></data>
-  <data name="ImpButtonCurrent" xml:space="preserve"><value>Current folder</value></data>
-  <data name="ImpHeaderDestination" xml:space="preserve"><value>Destination and folders</value></data>
-  <data name="ImpTipPattern" xml:space="preserve"><value>Folders by capture date: a date format, / separates folders (yyyy/yyyy-MM-dd, yyyy/MM, …)</value></data>
-  <data name="ImpHeaderZone" xml:space="preserve"><value>Time zone of the photos</value></data>
-  <data name="ImpCheckWriteZone" xml:space="preserve"><value>Write the time zone offsets into the photos right after copying</value></data>
-  <data name="ImpButtonPreview" xml:space="preserve"><value>Preview</value></data>
-  <data name="ImpButtonImport" xml:space="preserve"><value>Import…</value></data>
-  <data name="ImpButtonConfirm" xml:space="preserve"><value>Copy</value></data>
-  <data name="ImpButtonOpen" xml:space="preserve"><value>Open imported folder</value></data>
-  <data name="ImpIntro" xml:space="preserve"><value>Photos and videos are copied (never moved) by capture date; a raw file and its JPEG stay together. Nothing is overwritten: a taken name gets _1, _2 …, files already imported are skipped. The card is only read.</value></data>
-  <data name="RatingHeaderText" xml:space="preserve"><value>Title and caption</value></data>
-  <data name="RatingPlaceholderTitle" xml:space="preserve"><value>Title</value></data>
-  <data name="RatingPlaceholderCaption" xml:space="preserve"><value>Caption (several lines allowed)</value></data>
-  <data name="RatingPlaceholderDiffers" xml:space="preserve"><value>(differs, type to replace for all)</value></data>
-  <data name="RatingButtonApplyText" xml:space="preserve"><value>Set for selection</value></data>
-  <data name="RatingTextHint" xml:space="preserve"><value>An emptied box removes the text.</value></data>
-  <data name="ClipText" xml:space="preserve"><value>Title and caption</value></data>
-  <data name="ClipTipText" xml:space="preserve"><value>Replaces the title and caption of the selection (off by default: they are usually different per photo)</value></data>
-  <data name="ToolChecks" xml:space="preserve"><value>Check</value></data>
-  <data name="ChkRunning" xml:space="preserve"><value>Checking capture times…</value></data>
-  <data name="ChkLog" xml:space="preserve"><value>Check of {0}: {1} photo(s), {2} finding(s)</value></data>
-  <data name="ChkNotRun" xml:space="preserve"><value>Press Check to look at the photos of this folder.</value></data>
-  <data name="ChkNone" xml:space="preserve"><value>Everything fits: every photo has a date and a time zone, and the times follow the file numbers.</value></data>
-  <data name="ChkSummary" xml:space="preserve"><value>Without date: {0}, without time zone: {1}, other offset: {2}, time out of series: {3}.</value></data>
-  <data name="ChkKindNoDate" xml:space="preserve"><value>No capture date</value></data>
-  <data name="ChkKindNoOffset" xml:space="preserve"><value>No time zone</value></data>
-  <data name="ChkKindOtherOffset" xml:space="preserve"><value>Other time zone</value></data>
-  <data name="ChkKindTimeOutOfSeries" xml:space="preserve"><value>Time out of series</value></data>
-  <data name="ChkDetailOffset" xml:space="preserve"><value>Offset {0}, most photos of the folder have {1}</value></data>
-  <data name="ChkDetailTime" xml:space="preserve"><value>{0} away from the neighbouring shots of the same camera</value></data>
-  <data name="ChkDetailNoOffset" xml:space="preserve"><value>Set it in the Time zone tool</value></data>
-  <data name="ChkDetailNoDate" xml:space="preserve"><value>Neither DateTimeOriginal nor CreateDate</value></data>
-  <data name="ChkColumnProblem" xml:space="preserve"><value>Problem</value></data>
-  <data name="ChkColumnDetail" xml:space="preserve"><value>Detail</value></data>
-  <data name="ChkHeader" xml:space="preserve"><value>Check times</value></data>
-  <data name="ChkIntro" xml:space="preserve"><value>Finds photos without capture date or time zone, with another offset than the rest of the folder, and with a time that does not fit between the neighbouring shots of the same camera (by file number). Nothing is changed.</value></data>
-  <data name="ChkTolerance" xml:space="preserve"><value>Tolerance (minutes)</value></data>
-  <data name="ChkButtonRun" xml:space="preserve"><value>Check</value></data>
-  <data name="ChkButtonSelectAll" xml:space="preserve"><value>Select all listed</value></data>
-  <data name="ChkFixHint" xml:space="preserve"><value>Click a row to select the photo in the filmstrip, then fix it in the Time zone or Time shift tool.</value></data>
-  <data name="UpdBanner" xml:space="preserve"><value>PhotoTools {0} is available (you have {1}).</value></data>
-  <data name="UpdSkipped" xml:space="preserve"><value>Update {0} skipped; it will not be offered again at start.</value></data>
-  <data name="UpdChecking" xml:space="preserve"><value>Checking for updates…</value></data>
-  <data name="UpdAvailable" xml:space="preserve"><value>Version {0} is available.</value></data>
-  <data name="UpdUpToDate" xml:space="preserve"><value>PhotoTools {0} is up to date.</value></data>
-  <data name="UpdFailed" xml:space="preserve"><value>Update check failed: {0}</value></data>
-  <data name="UpdButtonDownload" xml:space="preserve"><value>Download…</value></data>
-  <data name="UpdButtonLater" xml:space="preserve"><value>Later</value></data>
-  <data name="UpdButtonSkip" xml:space="preserve"><value>Skip this version</value></data>
-  <data name="UpdHeader" xml:space="preserve"><value>Updates</value></data>
-  <data name="UpdCheckAtStart" xml:space="preserve"><value>Check for a new version at start (once a day)</value></data>
-  <data name="UpdTipCheckAtStart" xml:space="preserve"><value>Asks GitHub for the latest PhotoTools release. Nothing is downloaded or installed without you.</value></data>
-  <data name="UpdButtonCheckNow" xml:space="preserve"><value>Check now</value></data>
-  <data name="FltRatingAny" xml:space="preserve"><value>Any rating</value></data>
-  <data name="FltRating1" xml:space="preserve"><value>★ and more</value></data>
-  <data name="FltRating2" xml:space="preserve"><value>★★ and more</value></data>
-  <data name="FltRating3" xml:space="preserve"><value>★★★ and more</value></data>
-  <data name="FltRating4" xml:space="preserve"><value>★★★★ and more</value></data>
-  <data name="FltRating5" xml:space="preserve"><value>★★★★★</value></data>
-  <data name="FltLabelAny" xml:space="preserve"><value>Any label</value></data>
-  <data name="FltLabelNone" xml:space="preserve"><value>No label</value></data>
-  <data name="FltPositionAny" xml:space="preserve"><value>With or without position</value></data>
-  <data name="FltPositionWith" xml:space="preserve"><value>With position</value></data>
-  <data name="FltPositionWithout" xml:space="preserve"><value>Without position</value></data>
-  <data name="FltAny" xml:space="preserve"><value>— any —</value></data>
-  <data name="FltReading" xml:space="preserve"><value>Reading metadata for the filter…</value></data>
   <data name="FltReadFailed" xml:space="preserve"><value>The filter could not read metadata: {0}</value></data>
   <data name="FltShown" xml:space="preserve"><value>{0} of {1} items (filtered)</value></data>
-  <data name="FltButton" xml:space="preserve"><value>Filter</value></data>
-  <data name="FltTip" xml:space="preserve"><value>Show only photos with a rating, label, keyword, position, camera or lens</value></data>
-  <data name="FltRating" xml:space="preserve"><value>Rating</value></data>
-  <data name="FltLabel" xml:space="preserve"><value>Label</value></data>
-  <data name="FltKeyword" xml:space="preserve"><value>Keyword</value></data>
-  <data name="FltKeywordHint" xml:space="preserve"><value>Part of a keyword, e.g. praha</value></data>
-  <data name="FltPosition" xml:space="preserve"><value>Position</value></data>
-  <data name="FltCamera" xml:space="preserve"><value>Camera</value></data>
-  <data name="FltLens" xml:space="preserve"><value>Lens</value></data>
-  <data name="FltClear" xml:space="preserve"><value>Clear filter</value></data>
   <data name="InfoHeader" xml:space="preserve"><value>Info</value></data>
   <data name="InfoNoSelection" xml:space="preserve"><value>no photo selected</value></data>
   <data name="InfoManySelected" xml:space="preserve"><value>{0} selected</value></data>
@@ -543,67 +239,4 @@
   <data name="InfoHideAll" xml:space="preserve"><value>Hide all metadata</value></data>
   <data name="InfoSearchHint" xml:space="preserve"><value>Search tags, e.g. lens</value></data>
   <data name="InfoError" xml:space="preserve"><value>Error</value></data>
-  <data name="TplHeader" xml:space="preserve"><value>Author and copyright</value></data>
-  <data name="TplNone" xml:space="preserve"><value>No template yet – create one with New</value></data>
-  <data name="TplApply" xml:space="preserve"><value>Apply to selection</value></data>
-  <data name="TplEdit" xml:space="preserve"><value>Edit</value></data>
-  <data name="TplNew" xml:space="preserve"><value>New</value></data>
-  <data name="TplDelete" xml:space="preserve"><value>Delete</value></data>
-  <data name="TplName" xml:space="preserve"><value>Template name</value></data>
-  <data name="TplCreator" xml:space="preserve"><value>Author</value></data>
-  <data name="TplCreatorHint" xml:space="preserve"><value>e.g. Jan Novák</value></data>
-  <data name="TplRights" xml:space="preserve"><value>Copyright</value></data>
-  <data name="TplRightsHint" xml:space="preserve"><value>e.g. © {year} Jan Novák</value></data>
-  <data name="TplEmail" xml:space="preserve"><value>E-mail</value></data>
-  <data name="TplWebsite" xml:space="preserve"><value>Website</value></data>
-  <data name="TplPhone" xml:space="preserve"><value>Phone</value></data>
-  <data name="TplHint" xml:space="preserve"><value>Empty fields are not applied. {year} becomes the current year. Written to XMP (dc:creator, dc:rights, IPTC contact info) and to IPTC By-line / Copyright Notice when the photo has IPTC.</value></data>
-  <data name="TplSave" xml:space="preserve"><value>Save template</value></data>
-  <data name="TplNewName" xml:space="preserve"><value>My template</value></data>
-  <data name="TplApplied" xml:space="preserve"><value>Template {0} applied to {1} file(s); save with Ctrl+S.</value></data>
-  <data name="TplSaved" xml:space="preserve"><value>Template {0} saved.</value></data>
-  <data name="TplDeleted" xml:space="preserve"><value>Template {0} deleted.</value></data>
-  <data name="TplNoValueCreator" xml:space="preserve"><value>no author</value></data>
-  <data name="TplNoValueRights" xml:space="preserve"><value>no copyright</value></data>
-  <data name="TourTip" xml:space="preserve"><value>Guided tour of the app (F1)</value></data>
-  <data name="TourClose" xml:space="preserve"><value>Close the tour (F1 or ? starts it again)</value></data>
-  <data name="TourBack" xml:space="preserve"><value>Back</value></data>
-  <data name="TourNext" xml:space="preserve"><value>Next</value></data>
-  <data name="TourDone" xml:space="preserve"><value>Done</value></data>
-  <data name="TourWelcomeTitle" xml:space="preserve"><value>Welcome to PhotoTools</value></data>
-  <data name="TourWelcomeText" xml:space="preserve"><value>PhotoTools manages the metadata of your photos and videos: dates and time zones, GPS, keywords, ratings, captions, addresses. It never changes the pixels. This short tour shows where everything is; F1 or the ? button at the top right starts it again any time.</value></data>
-  <data name="TourToolsTitle" xml:space="preserve"><value>Tools</value></data>
-  <data name="TourToolsText" xml:space="preserve"><value>Each tab is one tool. All tools work on the same folder and the same selection in the filmstrip. A dot next to a tab means unsaved changes in that tool.</value></data>
-  <data name="TourFoldersTitle" xml:space="preserve"><value>Folders</value></data>
-  <data name="TourFoldersText" xml:space="preserve"><value>Pick a folder here. ★ pins the current folder to the favorites at the top, ⟳ (F5) reloads it. The time zone set for a folder is shown next to its name.</value></data>
-  <data name="TourFilmstripTitle" xml:space="preserve"><value>Filmstrip</value></data>
-  <data name="TourFilmstripText" xml:space="preserve"><value>The photos and videos of the folder. Click, Ctrl+click or Shift+click to select; the tools act on the selection. A RAW and its JPEG are one item. Double-click opens the file in the system viewer. Drag the splitter above to make the thumbnails bigger.</value></data>
-  <data name="TourFilterTitle" xml:space="preserve"><value>Filter</value></data>
-  <data name="TourFilterText" xml:space="preserve"><value>Show only some photos: by rating, color label, keyword, with or without position, camera or lens. An active filter shows its summary with ✕ next to the button.</value></data>
-  <data name="TourInfoTitle" xml:space="preserve"><value>Info</value></data>
-  <data name="TourInfoText" xml:space="preserve"><value>Camera, lens, exposure, date, rating and keywords of the selected photo. All metadata… lists every tag, with a search box. Click the header to fold the panel away.</value></data>
-  <data name="TourImportTitle" xml:space="preserve"><value>Import</value></data>
-  <data name="TourImportText" xml:space="preserve"><value>Copies photos from a memory card into folders by date (pattern like yyyy/yyyy-MM-dd) and can write the time zone of the trip right away. Files already imported are recognized and skipped.</value></data>
-  <data name="TourGpsTitle" xml:space="preserve"><value>GPS</value></data>
-  <data name="TourGpsText" xml:space="preserve"><value>Places photos on the map: drag them from the filmstrip (or from the file manager) onto the map, search a place, or paste coordinates. The folder map shows all photos with a position and selects those without one.</value></data>
-  <data name="TourTimeZoneTitle" xml:space="preserve"><value>Time zone</value></data>
-  <data name="TourTimeZoneText" xml:space="preserve"><value>Adds the missing time zone offset (OffsetTimeOriginal …) to photos, from a zone chosen for the folder. The times themselves stay as they are.</value></data>
-  <data name="TourTimeShiftTitle" xml:space="preserve"><value>Time shift</value></data>
-  <data name="TourTimeShiftText" xml:space="preserve"><value>Corrects a camera clock that was wrong: by a fixed amount, or from one reference photo whose right time you know.</value></data>
-  <data name="TourKeywordsTitle" xml:space="preserve"><value>Keywords</value></data>
-  <data name="TourKeywordsText" xml:space="preserve"><value>Hierarchical keywords as in Lightroom (Places &gt; Czechia &gt; Prague) from your own library; import and export Lightroom's keyword text file.</value></data>
-  <data name="TourRatingTitle" xml:space="preserve"><value>Rating &amp; caption</value></data>
-  <data name="TourRatingText" xml:space="preserve"><value>Stars and color labels (keys 0–5 and 6–9 as in Lightroom), title and caption, and author/copyright templates applied in one click.</value></data>
-  <data name="TourAddressTitle" xml:space="preserve"><value>Address</value></data>
-  <data name="TourAddressText" xml:space="preserve"><value>Fills in city, region, country and place from the GPS position (OpenStreetMap Nominatim), so you can search photos by place.</value></data>
-  <data name="TourChecksTitle" xml:space="preserve"><value>Check</value></data>
-  <data name="TourChecksText" xml:space="preserve"><value>Finds what does not fit: photos without a date or time zone, with a different offset than the rest, or with a time far out of the series.</value></data>
-  <data name="TourDuplicatesTitle" xml:space="preserve"><value>Duplicates</value></data>
-  <data name="TourDuplicatesText" xml:space="preserve"><value>Finds identical files or shots taken at the same moment and moves the extra copies to the trash, never all of a group.</value></data>
-  <data name="TourBackupsTitle" xml:space="preserve"><value>Backups</value></data>
-  <data name="TourBackupsText" xml:space="preserve"><value>ExifTool keeps the original as NAME_original when writing. Here you restore originals or clean the backups up once you are happy.</value></data>
-  <data name="TourSaveTitle" xml:space="preserve"><value>Nothing is written until you save</value></data>
-  <data name="TourSaveText" xml:space="preserve"><value>Changes are pending (marked on the thumbnails) until Save (Ctrl+S) and its confirmation, which also shows the exact ExifTool commands. Ctrl+Shift+C / Ctrl+Shift+V copy position, rating, keywords and texts from one photo to others.</value></data>
-  <data name="TourSettingsTitle" xml:space="preserve"><value>Settings and log</value></data>
-  <data name="TourSettingsText" xml:space="preserve"><value>Settings: language, theme, ExifTool, video types, map, update check. Log (Ctrl+L) shows every ExifTool call and its output. ? starts this tour again.</value></data>
 </root>

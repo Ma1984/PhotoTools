@@ -67,27 +67,12 @@
   <data name="ArgCopyRawMetadata" xml:space="preserve"><value>Copy the raw file's metadata into the sidecar first (as Lightroom does), so the dates below override the copied ones.</value></data>
   <data name="ShiftArgGroups" xml:space="preserve"><value>Prefix every tag with its group (EXIF, XMP), so EXIF and XMP dates are told apart.</value></data>
   <data name="ShiftArgRead" xml:space="preserve"><value>Read {0}.</value></data>
-  <data name="ShiftArgReadModel" xml:space="preserve"><value>Read the camera model (shown in the list).</value></data>
-  <data name="ShiftReadTitle" xml:space="preserve"><value>Read dates (read-only)</value></data>
-  <data name="ShiftArgWrite" xml:space="preserve"><value>Set {0} (now {1}).</value></data>
-  <data name="ShiftArgPhoto" xml:space="preserve"><value>Photo edited in place.</value></data>
-  <data name="ShiftWriteTitle" xml:space="preserve"><value>Shift the time of {0} file(s)</value></data>
   <data name="ShiftArgDuplicates" xml:space="preserve"><value>Report tags with the same name from every group (EXIF and XMP CreateDate both).</value></data>
   <data name="KwArgIptcUtf8" xml:space="preserve"><value>IPTC text is UTF-8 (needed for č, ř, ž …).</value></data>
-  <data name="KwWriteTitle" xml:space="preserve"><value>Keywords for {0} file(s): {1}</value></data>
-  <data name="KwArgRemove" xml:space="preserve"><value>Remove “{0}” from {1}.</value></data>
-  <data name="KwArgAdd" xml:space="preserve"><value>Add “{0}” to {1} (removed first, so it is never listed twice).</value></data>
-  <data name="KwReadTitle" xml:space="preserve"><value>Read keywords (read-only)</value></data>
-  <data name="AddrArgSet" xml:space="preserve"><value>Set {0} to “{1}”.</value></data>
-  <data name="AddrWriteTitle" xml:space="preserve"><value>Address “{0}”: {1}</value></data>
-  <data name="AddrReadTitle" xml:space="preserve"><value>Read positions and addresses (read-only)</value></data>
-  <data name="BackupArgRestore" xml:space="preserve"><value>Replace each file with its _original backup and delete the backup (undoes all changes written since).</value></data>
-  <data name="BackupRestoreTitle" xml:space="preserve"><value>Restore {0} file(s) from their backups</value></data>
   <data name="MetaWriteTitle" xml:space="preserve"><value>Rating, label and text for {0} file(s): {1}</value></data>
   <data name="MetaArgClear" xml:space="preserve"><value>Remove {0}.</value></data>
   <data name="MetaArgSet" xml:space="preserve"><value>Set {0} to “{1}”.</value></data>
   <data name="MetaReadTitle" xml:space="preserve"><value>Read rating, label, title and caption (read-only)</value></data>
-  <data name="DupReadTitle" xml:space="preserve"><value>Read capture times (read-only)</value></data>
   <data name="MetaArgEscape" xml:space="preserve"><value>Values use HTML entities (&amp;amp; &amp;#xa; …), so text with line breaks fits on one argfile line.</value></data>
   <data name="LibReadTitle" xml:space="preserve"><value>Read ratings, keywords, position, camera and lens</value></data>
   <data name="LibArgGroups" xml:space="preserve"><value>Name each tag with its specific group (IFD0, ExifIFD, XMP-dc …).</value></data>

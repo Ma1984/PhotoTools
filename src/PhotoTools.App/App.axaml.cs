@@ -22,14 +22,6 @@ public sealed class App : Application
             var viewModel = new MainWindowViewModel();
             var window = new MainWindow { DataContext = viewModel };
             desktop.MainWindow = window;
-            if (viewModel.Tour.ShouldStartAutomatically)
-            {
-                // First start: the guided tour, once the window has its layout.
-                window.Opened += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(viewModel.Tour.Start, Avalonia.Threading.DispatcherPriority.Background);
-            }
-
-            // In the background, at most once a day and only when enabled in the settings.
-            _ = viewModel.Updates.CheckAtStartAsync();
         }
 
         base.OnFrameworkInitializationCompleted();

@@ -268,7 +268,7 @@ public sealed partial class GpsViewModel : ObservableObject, ITool
         PlaceStatus = Loc.Instance["GpsSearching"];
         try
         {
-            var results = await NominatimFactory().SearchAsync(PlaceQuery, AddressToolViewModel.Language);
+            var results = await NominatimFactory().SearchAsync(PlaceQuery, Loc.Instance.Culture.TwoLetterISOLanguageName == "cs" ? "cs" : "en");
             foreach (var result in results)
             {
                 PlaceResults.Add(result);
