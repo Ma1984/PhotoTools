@@ -321,6 +321,55 @@ fn a_save_that_cannot_make_backups_changes_nothing() {
     assert_eq!(d.snapshot(), before);
 }
 
+/// One folder, one zone, a whole year: +01:00 in winter and +02:00 in summer, for each kind of file alike.
+#[test]
+fn seasons() {
+    // Written out by hand. Summer time in Prague lasted from March 29 to October 25, 2026.
+    let local = [
+        ("2026:01:15 12:00:00", "+01:00"),
+        ("2026:02:15 12:00:00", "+01:00"),
+        ("2026:03:28 23:59:59", "+01:00"),
+        ("2026:03:29 01:59:59", "+01:00"),
+        ("2026:03:29 03:00:00", "+02:00"),
+        ("2026:04:15 12:00:00", "+02:00"),
+        ("2026:07:15 12:00:00", "+02:00"),
+        ("2026:10:25 01:59:59", "+02:00"),
+        ("2026:10:25 03:00:00", "+01:00"),
+        ("2026:12:26 12:00:00", "+01:00"),
+    ];
+    // Videos keep UTC; the change of clocks is at 1:00 UTC.
+    let videos = [
+        ("2026:01:15 11:00:00", "2026:01:15 12:00:00+01:00"),
+        ("2026:03:29 00:59:59", "2026:03:29 01:59:59+01:00"),
+        ("2026:03:29 01:00:00", "2026:03:29 03:00:00+02:00"),
+        ("2026:07:15 10:00:00", "2026:07:15 12:00:00+02:00"),
+        ("2026:10:25 00:59:59", "2026:10:25 02:59:59+02:00"),
+        ("2026:10:25 01:00:00", "2026:10:25 02:00:00+01:00"),
+        ("2026:12:26 11:00:00", "2026:12:26 12:00:00+01:00"),
+    ];
+    let d = Desk::new(&[]);
+    for (i, (t, _)) in local.iter().enumerate() {
+        for (from, name) in [("tiny.jpg", format!("p{i}.jpg")), ("tiny.orf", format!("r{i}.orf"))] {
+            std::fs::copy(data(from), d.path(&name)).unwrap();
+            d.exif(&[&format!("-EXIF:DateTimeOriginal={t}")], &name);
+        }
+    }
+    for (i, (t, _)) in videos.iter().enumerate() {
+        std::fs::copy(data("tiny.mp4"), d.path(&format!("v{i}.mp4"))).unwrap();
+        d.exif(&[&format!("-QuickTime:CreateDate={t}")], &format!("v{i}.mp4"));
+    }
+    let s = d.save(&d.plan(&[]));
+    assert_eq!((s.issues.len(), s.zones), (0, 2 * local.len() + videos.len()));
+    for (i, (t, offset)) in local.iter().enumerate() {
+        assert_eq!(d.tag("-ExifIFD:OffsetTimeOriginal", &format!("p{i}.jpg")), *offset, "{t}");
+        assert_eq!(d.tag("-ExifIFD:DateTimeOriginal", &format!("p{i}.jpg")), *t, "the clock of the photo stays");
+        assert_eq!(d.tag("-XMP-exif:DateTimeOriginal", &format!("r{i}.xmp")), format!("{t}{offset}"));
+    }
+    for (i, (t, want)) in videos.iter().enumerate() {
+        assert_eq!(d.tag("-Keys:CreationDate", &format!("v{i}.mp4")), *want, "{t} UTC");
+    }
+}
+
 /// Saves photos in a folder and gets killed by the test below.
 #[test]
 fn killed_child() {
