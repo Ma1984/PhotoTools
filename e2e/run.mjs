@@ -171,7 +171,15 @@ try {
   await until("Will change");
   await expect("photos without a zone are found", () => chip("No time zone"), "14");
   await expect("a raw file and its JPEG are one photo", () => count(".photo"), 15);
-  await expect("thumbnails appear", () => js("return [...document.querySelectorAll('.photo img')].filter((i) => i.naturalWidth > 0).length > 10"), true);
+  // Thumbnails load when they come into view, so every photo is scrolled to. A video needs a decoder of the system.
+  const missing = () => js(`const all = [...document.querySelectorAll('.photo')];
+    const name = (p) => p.querySelector('.name').innerText;
+    const bad = all.filter((p) => !(p.querySelector('img')?.naturalWidth > 0) && name(p) !== 'film.mp4');
+    bad[0]?.scrollIntoView();
+    return bad.map(name)`);
+  console.log("      window", JSON.stringify(await js("return [innerWidth, innerHeight, devicePixelRatio, [...document.querySelectorAll('.photo img')].filter((i) => i.naturalWidth > 0).length]")));
+  await expect("every photo gets its thumbnail", missing, []);
+  await js("document.querySelector('.photo').scrollIntoView()");
   await shot("folder");
   check(!/cannot be read|\[object|undefined/.test(await text()), "every file can be read");
 
