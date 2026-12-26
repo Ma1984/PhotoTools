@@ -39,7 +39,7 @@ If photos were taken where the clock shows something else than the zone of the f
 
 `core/tests/integrity.rs` tries to break this on Windows, Linux and macOS with every change:
 
-- some 60 photos and videos from various cameras are saved and taken back, and compared byte by byte and as decoded pictures
+- over 50 photos and videos from various cameras are saved and taken back, and compared byte by byte and as decoded pictures
 - the program is killed at various moments of saving
 - an ExifTool that cuts files short, changes one byte of the picture, or loses or adds a tag
 - damaged files, write-protected files, strange names, files changed by another program, no room for backups

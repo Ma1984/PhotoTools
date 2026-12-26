@@ -399,7 +399,11 @@ fn killing_the_program_harms_nothing() {
 /// Photos of real cameras. Any of them may be refused, none may be harmed.
 #[test]
 fn samples_of_many_cameras() {
-    let Some(from) = std::env::var_os("PHOTOTOOLS_SAMPLES") else { return };
+    let Some(from) = std::env::var_os("PHOTOTOOLS_SAMPLES") else {
+        assert!(std::env::var_os("CI").is_none(), "PHOTOTOOLS_SAMPLES is not set");
+        eprintln!("SKIPPED: set PHOTOTOOLS_SAMPLES to a folder with photos of many cameras");
+        return;
+    };
     let d = Desk::new(&[]);
     let mut n = 0;
     for e in std::fs::read_dir(from).unwrap().flatten() {
@@ -433,7 +437,11 @@ fn samples_of_many_cameras() {
         }
     }
     // The AFCP trailer of FotoStation says where it lies in the file, so it changes with every other change.
-    assert!(refused.iter().all(|r| r.contains("Refused") || r.starts_with("AFCP.jpg")), "a sound copy was turned down, see above");
+    let afcp = |name: &str| before[name].0.windows(4).any(|w| w == b"AXS!" || w == b"AXS*");
+    for i in &s.issues {
+        let name = i.path.file_name().unwrap().to_str().unwrap();
+        assert!(matches!(i.problem, save::Problem::Refused { .. }) || afcp(name), "a sound copy was turned down: {name}");
+    }
     assert!(s.saved.len() * 10 >= n * 8, "too many were refused");
     d.undo(&s);
     assert_eq!(d.snapshot(), before);

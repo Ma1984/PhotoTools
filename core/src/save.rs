@@ -244,7 +244,18 @@ fn save_batch(tool: &ExifTool, dir: &Path, batch: &[&FilePlan], writer: &mut Wri
         }
         let result = match (read.get(&slash(arg(&temp.path))), read.get(&slash(arg(f.target())))) {
             (None, _) => Err("the copy cannot be read".to_string()),
-            (Some(new), old) if f.new_sidecar || old.is_some() => check(f, old, new).and_then(|_| check_jpeg(f, &temp.path)),
+            (Some(new), old) if f.new_sidecar || old.is_some() => check(f, old, new)
+                .or_else(|e| {
+                    // What ExifTool finds in some maker notes depends on the files it read before. Only
+                    // a difference that remains when each file is read on its own counts.
+                    let alone = |p: &Path| tool.json(&tags, &[arg(p)], None).ok()?.pop();
+                    match (alone(&temp.path), old.map(|_| alone(f.target()))) {
+                        (Some(new), None) => check(f, None, &new),
+                        (Some(new), Some(Some(old))) => check(f, Some(&old), &new),
+                        _ => Err(e),
+                    }
+                })
+                .and_then(|_| check_jpeg(f, &temp.path)),
             _ => Err("the original cannot be read".to_string()),
         };
         let result = result.map_err(|text| Problem::CheckFailed { text }).and_then(|_| commit(f, &temp, writer, opt));
@@ -347,12 +358,15 @@ fn check(f: &FilePlan, old: Option<&Map<String, Value>>, new: &Map<String, Value
     if let Some(e) = new.get("ExifTool:Error") {
         return Err(format!("{e}"));
     }
+    // HEIC keeps EXIF among the pictures, so the whole block grows. The hash covers the pictures alone.
+    let hashed = |m: &Map<String, Value>| m.keys().any(|k| k.ends_with(":ImageDataHash"));
+    let block = f.facts.kind != Some(crate::folder::Kind::Video) && hashed(new) && old.is_some_and(hashed);
     let new = values(new);
     let short = |v: Option<&Vec<String>>| v.map_or("-".into(), |v| v.join(", ").chars().take(60).collect::<String>());
     if let Some(old) = old.map(values) {
         // Damaged maker notes are repaired by ExifTool, and more of them can then be read.
         let repaired = old.contains_key("ExifTool:Warning");
-        for key in old.keys().chain(new.keys()).filter(|k| !incidental(k) && !intended(f, k)) {
+        for key in old.keys().chain(new.keys()).filter(|k| !incidental(k) && !intended(f, k) && !(block && *k == "QuickTime:MediaData")) {
             let (mut added, was) = (new.get(key).cloned().unwrap_or_default(), old.get(key).cloned().unwrap_or_default());
             let kept = was.iter().all(|v| added.iter().position(|a| a == v).map(|i| added.remove(i)).is_some());
             if !kept || !added.is_empty() && !structural(key) && !repaired {
