@@ -28,6 +28,7 @@ const icons = {
   reload: "M20 12a8 8 0 1 1-2.4-5.7M20 3v4.5h-4.5",
   gear: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M10 14.5v5",
   twist: "M8 4l8 8-8 8",
+  grip: "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
   pin: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7.5v4",
   grow: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
   shrink: "M20 10h-6V4M14 10l6-6M4 14h6v6M10 14l-6 6",
@@ -250,7 +251,7 @@ function cellState(item) {
   if (!plans.length) return [];
   const p = plans.find((x) => x.zone.state === "add") ?? plans[0];
   const z = p.zone;
-  const zone = z.state === "add" ? h("span.add", {}, t("adds", { offset: z.offset })) : z.state === "has" ? h("span", {}, z.offset) : h("span.warn", { title: t("zs_" + z.state) }, t("zs_" + z.state));
+  const zone = z.state === "add" ? h("span.add", { title: season(item, z.offset) }, t("adds", { offset: z.offset })) : z.state === "has" ? h("span", {}, z.offset) : h("span.warn", { title: t("zs_" + z.state) }, t("zs_" + z.state));
   const point = pointOf(item);
   const mark = plans.some(changesPoint) ? icon("pin") : point ? icon("pin") : null;
   if (mark && plans.some((x) => x.point.state === "set")) mark.classList.add("add");
@@ -305,8 +306,10 @@ function renderChips() {
     state.filter = f;
     renderMain();
     update();
-  } }, t("f_" + f) + " ", h("b", {}, state.facts.size || f === "all" ? num(state.items.filter(filters[f]).length) : "…"))));
+  } }, t("f_" + f) + " ", h("b", {}, state.facts.size || f === "all" ? num(state.items.filter(filters[f]).length) : "…"))),
+    h("button.link", { title: "Ctrl+A", disabled: !visible().length, onclick: () => select(everything() ? [] : visible()) }, t(everything() ? "clear" : "selectAll")));
 }
+const everything = () => { const v = visible(); return v.length > 0 && v.every((i) => state.selected.has(i)); };
 
 /** Refreshes everything that depends on the plan or the selection, without building the grid again. */
 function update() {
@@ -347,6 +350,12 @@ function press(e, item) {
   }
   // A click on one of several selected photos may be the start of dragging all of them.
   if (!had) select([item], item);
+  drag(e, () => [...state.selected], () => had && select([item], item));
+}
+
+/** Carries photos to the map. Without any movement it was a click. */
+function drag(e, get, click) {
+  const items = get();
   let ghost = null;
   const map = $("panel").querySelector(".map");
   const over = (m) => {
@@ -355,7 +364,7 @@ function press(e, item) {
   };
   const move = (m) => {
     if (!ghost && Math.hypot(m.clientX - e.clientX, m.clientY - e.clientY) < 6) return;
-    if (!ghost) document.body.append((ghost = h("div.ghost", {}, state.selected.size === 1 ? item.name : t("selected", { n: state.selected.size }))));
+    if (!ghost) document.body.append((ghost = h("div.ghost", {}, items.length === 1 ? items[0].name : t("photos", { n: items.length }))));
     ghost.style.left = m.clientX + "px";
     ghost.style.top = m.clientY + "px";
     map.classList.toggle("drop", over(m));
@@ -364,8 +373,11 @@ function press(e, item) {
     for (const [n, f] of [["pointermove", move], ["pointerup", end], ["pointercancel", end], ["keydown", escape]]) removeEventListener(n, f);
     map.classList.remove("drop");
     ghost?.remove();
-    if (!ghost && had) select([item], item);
-    if (ghost && m.type === "pointerup" && over(m)) assign(theMap.mouseEventToLatLng(m));
+    if (!ghost && m.type === "pointerup") click();
+    if (ghost && m.type === "pointerup" && over(m)) {
+      select(items, items[0]);
+      assign(theMap.mouseEventToLatLng(m));
+    }
   };
   const escape = (k) => k.key === "Escape" && end(k);
   for (const [n, f] of [["pointermove", move], ["pointerup", end], ["pointercancel", end], ["keydown", escape]]) addEventListener(n, f);
@@ -398,8 +410,19 @@ function assign(at) {
   aim(false);
   if (!state.selected.size) return note(t("selectFirst"));
   const p = { lat: +at.lat.toFixed(7), lon: +(((at.lng + 180) % 360 + 360) % 360 - 180).toFixed(7) };
-  setPositions(() => filesOf(state.selected).forEach((f) => { state.positions.set(f, p); state.origin.delete(f); }));
-  replan();
+  // Among several photos, those that already have a position in the file are not moved without asking.
+  const all = [...state.selected];
+  const kept = all.filter((i) => pointOf(i) && !i.files.some((f) => state.positions.has(f)));
+  const put = (items) => {
+    setPositions(() => filesOf(items).forEach((f) => { state.positions.set(f, p); state.origin.delete(f); }));
+    replan();
+  };
+  if (!kept.length || kept.length === all.length) {
+    state.note = "";
+    return put(all);
+  }
+  put(all.filter((i) => !kept.includes(i)));
+  note(t("keptPoints", { n: kept.length }), [t("moveToo"), () => { note(""); put(kept); }]);
 }
 function removePoints() {
   setPositions(() => filesOf(state.selected).forEach((f) => {
@@ -413,8 +436,9 @@ function forgetPoints() {
   setPositions(() => filesOf(state.selected).forEach((f) => { state.positions.delete(f); state.origin.delete(f); }));
   replan();
 }
-function note(text) {
+function note(text, action = null) {
   state.note = text;
+  state.noteAction = action;
   renderFoot();
 }
 
@@ -573,17 +597,47 @@ function zonePicker(value, pick) {
   }
   function draw() {
     list.hidden = false;
-    list.replaceChildren(...(found.length ? found.map((z, i) => h("button" + (i === on ? ".on" : ""), { type: "button", tabIndex: -1, onpointerdown: (e) => { e.preventDefault(); choose(z); } }, h("span", {}, z.replaceAll("_", " ")), h("small", {}, offsetNow(z)))) : [h("div.none", { style: "padding:12px" }, t("zoneNone"))]));
+    list.replaceChildren(...(found.length ? found.map((z, i) => h("button" + (i === on ? ".on" : ""), { type: "button", tabIndex: -1, onpointerdown: (e) => { e.preventDefault(); choose(z); } }, h("span", {}, z.replaceAll("_", " ")), h("small", {}, offsetsOf(z)))) : [h("div.none", { style: "padding:12px" }, t("zoneNone"))]));
     list.children[on]?.scrollIntoView({ block: "nearest" });
   }
   return h("div.pick", {}, input, list);
 }
-function offsetNow(zone) {
-  try {
-    return new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "longOffset" }).formatToParts().find((p) => p.type === "timeZoneName").value.replace("GMT", "") || "+00:00";
-  } catch {
-    return "";
+const clocks = new Map();
+/** Winter and summer offsets of a zone in a year; `null` where the year does not have just these two. */
+function seasons(zone, year) {
+  const key = zone + year;
+  if (!clocks.has(key)) {
+    let found = null;
+    try {
+      const f = new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "longOffset" });
+      const at = (month) => f.formatToParts(Date.UTC(year, month, 15)).find((p) => p.type === "timeZoneName").value.replace("GMT", "") || "+00:00";
+      const minutes = (o) => (o[0] === "-" ? -1 : 1) * (o.slice(1, 3) * 60 + +o.slice(4, 6));
+      const [jan, jul] = [at(0), at(6)];
+      const all = new Set(Array.from({ length: 12 }, (_, m) => at(m)));
+      const [winter, summer] = [jan, jul].sort((x, y) => minutes(x) - minutes(y));
+      if (all.size === 1 || (all.size === 2 && jan !== jul)) found = { winter, summer };
+    } catch { /* a zone that this system does not know */ }
+    clocks.set(key, found);
   }
+  return clocks.get(key);
+}
+const thisYear = new Date().getFullYear();
+function offsetsOf(zone) {
+  const s = seasons(zone, thisYear);
+  return !s ? "" : s.winter === s.summer ? s.winter : `${s.winter} / ${s.summer}`;
+}
+/** Says why photos of one folder get different offsets. */
+function explainZone(zone) {
+  const years = new Set([...state.facts.values()].map((f) => f.taken && +f.taken.slice(0, 4)).filter(Boolean));
+  const found = [...(years.size ? years : [thisYear])].map((y) => seasons(zone, y));
+  const [a] = found;
+  if (!found.every((s) => s && s.winter === a.winter && s.summer === a.summer)) return t("offsetsByDate");
+  return a.winter === a.summer ? t("offsetsOne", { offset: a.winter }) : t("offsetsTwo", a);
+}
+function season(item, offset) {
+  const taken = item.files.map((f) => state.facts.get(f)?.taken).find(Boolean);
+  const s = taken && state.zone && seasons(state.zone.id, +taken.slice(0, 4));
+  return !s || s.winter === s.summer ? "" : offset === s.summer ? t("summerTime") : offset === s.winter ? t("winterTime") : "";
 }
 
 async function setZone(zone) {
@@ -593,8 +647,8 @@ async function setZone(zone) {
 }
 
 const zonePart = h("div.part"), detailPart = h("div.part"), tools = h("div");
-const placeTitle = h("div.title");
-const placePart = h("div.part.place", {}, placeTitle, mapBox, tools);
+const placeTitle = h("div.title"), bulk = h("div");
+const placePart = h("div.part.place", {}, placeTitle, bulk, mapBox, tools);
 
 function renderPanel() {
   const panel = $("panel");
@@ -610,12 +664,16 @@ function renderPanel() {
       h("div.title", {}, h("h2", {}, t("zone")), h("label.check", {}, h("input", { type: "checkbox", checked: state.addZones, onchange: (e) => { state.addZones = e.target.checked; replan(); } }), h("span", {}, t("addZones")))),
       z ? zonePicker(z.id, setZone) : "",
       z ? h("small", {}, t("z_" + z.source, { name: z.folder && baseName(z.folder) }), " ", z.source === "own" && h("button.link", { onclick: () => setZone(null) }, t("z_reset"))) : "",
+      z && state.addZones ? h("small.why", {}, explainZone(z.id)) : "",
       state.hint ? h("div.box", {}, t("hint", { n: state.hint.files, zone: state.hint.zone.replaceAll("_", " ") }), h("button.link", { onclick: () => setZone(state.hint.zone) }, t("hintUse"))) : "");
   }
 
   const n = state.selected.size;
   placeTitle.replaceChildren(h("h2", {}, t("position")), h("button.link", { onclick: phoneDialog, disabled: !state.facts.size }, t("fromPhone")));
   mapBox.dataset.drop = t("dropHere");
+  const lost = state.items.filter(filters.point);
+  bulk.replaceChildren(...(lost.length ? [h("button.bulk", { type: "button", title: t("bulkTitle"), onpointerdown: (e) => e.button === 0 && drag(e, () => lost, () => {}), onclick: () => select(lost, lost[0]) },
+    icon("grip"), h("span", {}, h("b", {}, t("bulk", { n: lost.length })), " – " + t("bulkHow")))] : []));
   if (!tools.contains(document.activeElement) || document.activeElement.type !== "text") {
     const files = filesOf(state.selected);
     const input = h("input", { type: "text", placeholder: t("coordinates"), "aria-label": t("coordinates"), spellcheck: false, onkeydown: (e) => {
@@ -656,7 +714,7 @@ function renderDetails() {
     const taken = first("taken");
     row("taken", taken ? new Date(taken + "Z").toLocaleString(getLang(), { timeZone: "UTC", dateStyle: "medium", timeStyle: "medium" }) + (f[0].videoClock && settings.video === "utc" ? " " + t("utc") : "") : t("missing"), taken ? "" : "warn");
     const z = plans.find((p) => p.zone.state === "add")?.zone;
-    row("zone", z ? t("adds", { offset: z.offset }) : first("offset") ?? t("missing"), z ? "add" : first("offset") ? "" : "warn");
+    row("zone", z ? [t("adds", { offset: z.offset }), season(item, z.offset)].filter(Boolean).join(", ") : first("offset") ?? t("missing"), z ? "add" : first("offset") ? "" : "warn");
     const p = pointOf(item), from = item.files.map((x) => state.origin.get(x)).find(Boolean);
     row("point", p ? place(p) : t("noPoint"), item.files.some((x) => state.positions.get(x)) ? "add" : p ? "" : "warn");
     if (from) rows.push(h("dt"), h("dd.dim", {}, t("fromFile", { name: from.from, time: duration(from.seconds) })));
@@ -680,7 +738,7 @@ function renderFoot() {
   const all = counts([...state.plan.values()]);
   const some = state.selected.size ? counts([...state.selected].flatMap(plansOf)) : { n: 0 };
   const text = all.n ? t("willChange", { n: all.n }) + ": " + [all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) })].filter(Boolean).join(", ") : state.facts.size ? t("nothingToSave") : "";
-  foot.replaceChildren(h("p", { role: "status" }, state.note || text), h("div.actions", {},
+  foot.replaceChildren(h("p", { role: "status" }, state.note || text, state.note && state.noteAction && [" ", h("button.link", { onclick: state.noteAction[1] }, state.noteAction[0])]), h("div.actions", {},
     some.n > 0 && some.n < all.n && h("button.btn", { onclick: () => review(filesOf(state.selected)) }, t("reviewSelected", { n: num(some.n) })),
     h("button.btn.primary", { disabled: !all.n, onclick: () => review() }, t("review"))));
 }
