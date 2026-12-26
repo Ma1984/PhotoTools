@@ -1,0 +1,164 @@
+//! What the application remembers between runs.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use crate::zone::{self, TwiceHour, VideoTime};
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Settings {
+    /// `en`, `cs`, or empty for the language of the system.
+    pub language: String,
+    pub dark: bool,
+    pub default_zone: String,
+    /// Zones set on folders.
+    pub zones: BTreeMap<String, String>,
+    pub favorites: Vec<String>,
+    pub twice: TwiceHour,
+    pub video: VideoTime,
+    pub keep_time: bool,
+    pub map: String,
+    pub map_view: Option<[f64; 3]>,
+    pub exiftool: String,
+    pub folder: String,
+    pub subfolders: bool,
+    pub phone_folder: String,
+    pub phone_minutes: u32,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Settings {
+            language: String::new(),
+            dark: false,
+            default_zone: "Europe/Prague".into(),
+            zones: BTreeMap::new(),
+            favorites: vec![],
+            twice: TwiceHour::Skip,
+            video: VideoTime::Utc,
+            keep_time: true,
+            map: "osm".into(),
+            map_view: None,
+            exiftool: "exiftool".into(),
+            folder: String::new(),
+            subfolders: false,
+            phone_folder: String::new(),
+            phone_minutes: 30,
+        }
+    }
+}
+
+pub struct Store {
+    pub path: PathBuf,
+    /// Settings of PhotoTools 0.3 and older, read once.
+    pub old: Option<PathBuf>,
+}
+
+impl Store {
+    pub fn load(&self) -> Settings {
+        match std::fs::read(&self.path) {
+            Ok(data) => {
+                let mut s: Settings = serde_json::from_slice(&data).unwrap_or_else(|_| {
+                    // Folder zones are work of the user; a damaged file is kept for rescue.
+                    let _ = std::fs::rename(&self.path, self.path.with_extension("bad.json"));
+                    Settings::default()
+                });
+                if zone::find(&s.default_zone).is_none() {
+                    s.default_zone = Settings::default().default_zone;
+                }
+                s
+            }
+            Err(_) => self.old.as_deref().and_then(import).unwrap_or_default(),
+        }
+    }
+
+    pub fn save(&self, s: &Settings) -> std::io::Result<()> {
+        let dir = self.path.parent().unwrap_or(Path::new("."));
+        std::fs::create_dir_all(dir)?;
+        let temp = self.path.with_extension("new");
+        let mut f = std::fs::File::create(&temp)?;
+        f.write_all(&serde_json::to_vec_pretty(s)?)?;
+        f.sync_all()?;
+        std::fs::rename(&temp, &self.path)
+    }
+}
+
+fn import(path: &Path) -> Option<Settings> {
+    let data = std::fs::read(path).ok()?;
+    let v: Value = serde_json::from_slice(data.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&data)).ok()?;
+    let text = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
+    let number = |k: &str| v.get(k).and_then(Value::as_f64);
+    let valid = |z: &str| zone::find(z).is_some();
+    let base = Settings::default();
+    Some(Settings {
+        language: match text("Language") {
+            "English" => "en".into(),
+            "Czech" => "cs".into(),
+            _ => String::new(),
+        },
+        dark: matches!(text("Theme"), "Dark" | "Lightroom"),
+        default_zone: Some(text("DefaultZoneId")).filter(|z| valid(z)).map_or(base.default_zone, Into::into),
+        zones: v
+            .get("FolderZones")
+            .and_then(Value::as_object)
+            .into_iter()
+            .flatten()
+            .filter_map(|(k, z)| Some((k.clone(), z.as_str().filter(|z| valid(z))?.to_string())))
+            .collect(),
+        favorites: v.get("FavoriteFolders").and_then(Value::as_array).into_iter().flatten().filter_map(|f| Some(f.as_str()?.to_string())).collect(),
+        twice: match text("AmbiguousPolicy") {
+            "Earlier" => TwiceHour::Summer,
+            "Later" => TwiceHour::Winter,
+            _ => TwiceHour::Skip,
+        },
+        video: if text("VideoTime") == "Local" { VideoTime::Local } else { VideoTime::Utc },
+        keep_time: v.get("PreserveModificationTime").and_then(Value::as_bool).unwrap_or(true),
+        map: if text("MapProviderId").to_lowercase().contains("topo") { "topo".into() } else { base.map },
+        map_view: number("MapLatitude").zip(number("MapLongitude")).zip(number("MapZoom")).map(|((a, b), c)| [a, b, c]),
+        // The old version was unpacked with its own ExifTool; only a path chosen by the user is worth keeping.
+        exiftool: Some(text("ExifToolPath")).filter(|p| Path::new(p).is_file()).map_or(base.exiftool, Into::into),
+        folder: text("BrowserFolder").into(),
+        subfolders: v.get("TimeZoneIncludeSubfolders").and_then(Value::as_bool).unwrap_or(false),
+        ..Settings::default()
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn survives_a_round_and_damage() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store { path: dir.path().join("a/config.json"), old: None };
+        assert_eq!(store.load(), Settings::default());
+        let s = Settings { zones: [("/a".to_string(), "Asia/Kolkata".to_string())].into(), dark: true, ..Default::default() };
+        store.save(&s).unwrap();
+        assert_eq!(store.load(), s);
+        std::fs::write(&store.path, "{ broken").unwrap();
+        assert_eq!(store.load(), Settings::default());
+        assert!(dir.path().join("a/config.bad.json").exists());
+        // Settings written by another version: unknown keys are ignored, missing ones get their default.
+        std::fs::write(&store.path, r#"{ "dark": true, "future": 1 }"#).unwrap();
+        assert!(store.load().dark && store.load().keep_time);
+    }
+
+    #[test]
+    fn takes_over_the_old_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("settings.json");
+        std::fs::write(&old, "\u{feff}".to_string() + r#"{ "Language": "Czech", "Theme": "Lightroom", "DefaultZoneId": "Asia/Kolkata", "AmbiguousPolicy": "Later",
+            "PreserveModificationTime": false, "FolderZones": { "C:\\Foto\\Nepál": "Asia/Kathmandu", "x": "Nonsense" }, "FavoriteFolders": ["C:\\Foto"],
+            "VideoTime": "Local", "MapProviderId": "opentopomap", "MapLatitude": 1.5, "MapLongitude": 2, "MapZoom": 7, "ExifToolPath": "exiftool" }"#).unwrap();
+        let store = Store { path: dir.path().join("config.json"), old: Some(old.clone()) };
+        let s = store.load();
+        assert_eq!((s.language.as_str(), s.dark, s.default_zone.as_str(), s.twice, s.keep_time), ("cs", true, "Asia/Kolkata", TwiceHour::Winter, false));
+        assert_eq!(s.zones, [("C:\\Foto\\Nepál".to_string(), "Asia/Kathmandu".to_string())].into());
+        assert_eq!((s.favorites.len(), s.video, s.map.as_str(), s.map_view), (1, VideoTime::Local, "topo", Some([1.5, 2.0, 7.0])));
+        assert!(old.exists());
+    }
+}

@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  # Running it by hand checks everything and publishes the version in app/Cargo.toml.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push makes the previous run pointless; releases always finish.
+concurrency:
+  group: ${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  # Also the source of photos from many cameras for the integrity tests.
+  EXIFTOOL_TAG: "13.71"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get ExifTool and its sample photos
+        shell: bash
+        run: |
+          git clone --quiet --depth 1 --branch "$EXIFTOOL_TAG" https://github.com/exiftool/exiftool.git "$RUNNER_TEMP/et"
+          echo "PHOTOTOOLS_SAMPLES=$RUNNER_TEMP/et/t/images" >> "$GITHUB_ENV"
+          if [ "$RUNNER_OS" != Windows ]; then echo "EXIFTOOL=$RUNNER_TEMP/et/exiftool" >> "$GITHUB_ENV"; fi
+      - name: ExifTool for Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./scripts/Get-ExifTool.ps1 -Destination "$env:RUNNER_TEMP\exiftool"
+          "EXIFTOOL=$env:RUNNER_TEMP\exiftool\exiftool.exe" >> $env:GITHUB_ENV
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --locked -p photo-core -- --nocapture
+
+  windows-app:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      # No Visual C++ runtime needed on the user's computer.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo test --locked -p phototools
+      - run: cargo build --locked --release -p phototools --features custom-protocol
+      - name: Put the package together
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item target\release\phototools.exe dist\PhotoTools.exe
+          Copy-Item LICENSE, THIRD-PARTY.md dist
+          ./scripts/Get-ExifTool.ps1 -Destination dist\exiftool
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phototools-windows
+          path: dist
+      - name: Drive the real window
+        # Without EXIFTOOL for the application: it has to find the one in its package.
+        run: node e2e/run.mjs dist/PhotoTools.exe
+        env:
+          E2E_EXIFTOOL: dist/exiftool/exiftool.exe
+        timeout-minutes: 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: e2e/screenshots
+
+  linux-app:
+    # An older system, so that the program also runs on others.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
+      - run: cargo build --locked --release -p phototools --features custom-protocol
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phototools-linux
+          path: target/release/phototools
+
+  # Pushing a tag such as v0.4.0 publishes a release, but only if everything above passed.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    needs: [test, windows-app, linux-app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+      - run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' app/Cargo.toml)"
+          tag="v$version"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match version $tag in app/Cargo.toml" >&2
+            exit 1
+          fi
+          win="$PWD/PhotoTools-$version-win-x64.zip"
+          linux="$PWD/PhotoTools-$version-linux-x64.tar.gz"
+          (cd packages/phototools-windows && zip -qr "$win" .)
+          chmod +x packages/phototools-linux/phototools
+          cp LICENSE THIRD-PARTY.md packages/phototools-linux/
+          tar czf "$linux" -C packages/phototools-linux .
+          sha256sum "$(basename "$win")" "$(basename "$linux")" > SHA256SUMS.txt
+          gh release create "$tag" "$win" "$linux" SHA256SUMS.txt --target "$GITHUB_SHA" \
+            --title "PhotoTools $version" --notes-file "docs/releases/$tag.md"
+        env:
+          GH_TOKEN: ${{ github.token }}

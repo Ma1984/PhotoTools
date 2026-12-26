@@ -1,0 +1,440 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod pictures;
+
+use photo_core::backup::{Backups, Set, Undone};
+use photo_core::exiftool::{locate, ExifTool};
+use photo_core::facts::{self, Facts};
+use photo_core::folder::{self, Dir, Item};
+use photo_core::nearby::{self, Suggestion};
+use photo_core::plan::{self, Plan, Rules};
+use photo_core::save::{self, Options, Summary};
+use photo_core::settings::{Settings, Store};
+use photo_core::zone::{self, FolderZone};
+use photo_core::{Error, Point};
+use pictures::Pictures;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_dialog::DialogExt;
+
+/// Errors reach the UI as `{ code, … }`, see `photo_core::Error`.
+type Fail = Value;
+
+fn fail(e: Error) -> Fail {
+    serde_json::to_value(e).unwrap_or_default()
+}
+fn internal(e: impl ToString) -> Fail {
+    json!({ "code": "internal", "text": e.to_string() })
+}
+
+struct App {
+    store: Store,
+    settings: Mutex<Settings>,
+    backups: Backups,
+    pictures: Pictures,
+    /// What files said when they were read last.
+    known: Mutex<HashMap<PathBuf, Facts>>,
+    /// Files of the folder that is open.
+    open: Mutex<Vec<PathBuf>>,
+    /// The plan that the user sees in the review, and nothing else, is what `save` writes.
+    reviewed: Mutex<Option<Plan>>,
+    /// Stops the reading or saving in progress.
+    reading: Mutex<Arc<AtomicBool>>,
+    saving: Mutex<Option<Arc<AtomicBool>>>,
+    /// There are positions that were not saved.
+    unsaved: AtomicBool,
+}
+
+impl App {
+    fn settings(&self) -> Settings {
+        self.settings.lock().unwrap().clone()
+    }
+
+    fn change(&self, change: impl FnOnce(&mut Settings)) -> Result<Settings, Fail> {
+        let mut s = self.settings.lock().unwrap();
+        let mut new = s.clone();
+        change(&mut new);
+        self.store.save(&new).map_err(internal)?;
+        *s = new.clone();
+        Ok(new)
+    }
+
+    fn exiftool(&self) -> ExifTool {
+        ExifTool::new(locate(&self.settings.lock().unwrap().exiftool))
+    }
+
+    /// Reads files; those that did not change since the last time are not read again.
+    fn read(&self, window: &AppHandle, tool: &ExifTool, files: &[PathBuf], phase: &str) -> Result<Vec<Facts>, Fail> {
+        let new: Vec<PathBuf> = {
+            let known = self.known.lock().unwrap();
+            files.iter().filter(|f| !known.get(*f).is_some_and(|k| k.error.is_none() && k.unchanged())).cloned().collect()
+        };
+        let last = Mutex::new(Instant::now());
+        let found = facts::read(tool, &new, &|done| {
+            let mut last = last.lock().unwrap();
+            if last.elapsed().as_millis() > 100 {
+                *last = Instant::now();
+                let _ = window.emit("progress", json!({ "phase": phase, "done": files.len() - new.len() + done, "total": files.len() }));
+            }
+        })
+        .map_err(fail)?;
+        let mut known = self.known.lock().unwrap();
+        known.extend(found.into_iter().map(|f| (f.path.clone(), f)));
+        Ok(files.iter().filter_map(|f| known.get(f).cloned()).collect())
+    }
+
+    fn plan(&self, request: &Request) -> Plan {
+        let (s, known, open) = (self.settings(), self.known.lock().unwrap(), self.open.lock().unwrap());
+        let facts: Vec<Facts> = open.iter().filter_map(|f| known.get(f).cloned()).collect();
+        let positions = request.positions.iter().map(|(f, p)| (f.clone(), p.and_then(|p| Point::new(p.lat, p.lon)))).collect();
+        plan::make(&facts, &positions, request.add_zones, &rules(&s))
+    }
+}
+
+fn rules(s: &Settings) -> Rules<'_> {
+    Rules { zones: &s.zones, default_zone: &s.default_zone, twice: s.twice, video: s.video }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Request {
+    /// New positions; `null` removes the one that the file has.
+    positions: Vec<(PathBuf, Option<Point>)>,
+    add_zones: bool,
+}
+
+#[derive(Serialize)]
+struct Place {
+    code: &'static str,
+    path: PathBuf,
+}
+
+/// Usual places with photos, as far as they exist.
+fn places(app: &AppHandle) -> Vec<Place> {
+    let p = app.path();
+    let mut v = vec![("pictures", p.picture_dir().ok()), ("videos", p.video_dir().ok()), ("desktop", p.desktop_dir().ok()), ("home", p.home_dir().ok())];
+    for name in ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"] {
+        v.push(("onedrive", std::env::var_os(name).map(PathBuf::from)));
+    }
+    if cfg!(windows) {
+        v.extend((b'A'..=b'Z').map(|c| ("disk", Some(PathBuf::from(format!("{}:\\", c as char))))));
+    } else {
+        v.push(("disk", Some("/".into())));
+    }
+    let mut seen = HashSet::new();
+    v.into_iter().filter_map(|(code, path)| Some(Place { code, path: path? })).filter(|p| p.path.is_dir() && seen.insert(p.path.clone())).collect()
+}
+
+#[tauri::command(async)]
+fn start(window: AppHandle, app: State<App>) -> Value {
+    json!({ "settings": app.settings(), "zones": zone::all(), "places": places(&window), "version": env!("CARGO_PKG_VERSION") })
+}
+
+#[tauri::command(async)]
+fn exiftool_version(app: State<App>) -> Option<String> {
+    app.exiftool().version()
+}
+
+/// Changes some of the settings.
+#[tauri::command(async)]
+fn set_settings(app: State<App>, change: serde_json::Map<String, Value>) -> Result<Settings, Fail> {
+    let mut all = serde_json::to_value(app.settings()).map_err(internal)?;
+    all.as_object_mut().unwrap().extend(change.clone());
+    let new: Settings = serde_json::from_value(all).map_err(internal)?;
+    if zone::find(&new.default_zone).is_none() {
+        return Err(json!({ "code": "unknownZone" }));
+    }
+    app.change(|s| *s = new)
+}
+
+/// Sets the zone of a folder; without one the folder takes it from its parent again.
+#[tauri::command(async)]
+fn set_zone(app: State<App>, folder: PathBuf, zone: Option<String>) -> Result<Settings, Fail> {
+    if zone.as_deref().is_some_and(|z| zone::find(z).is_none()) {
+        return Err(json!({ "code": "unknownZone" }));
+    }
+    let key = zone::folder_key(&folder);
+    app.change(|s| {
+        s.zones.retain(|k, _| zone::folder_key(Path::new(k)) != key);
+        if let Some(z) = zone {
+            s.zones.insert(folder.display().to_string(), z);
+        }
+    })
+}
+
+#[tauri::command(async)]
+fn list_dirs(path: PathBuf) -> Vec<Dir> {
+    folder::dirs(&path).unwrap_or_default()
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Opened {
+    path: PathBuf,
+    items: Vec<Item>,
+    online_only: usize,
+}
+
+#[tauri::command(async)]
+fn open_folder(app: State<App>, path: PathBuf, subfolders: bool) -> Result<Opened, Fail> {
+    // A file stands for its folder.
+    let path = if path.is_file() { path.parent().map(Path::to_path_buf).unwrap_or(path) } else { path };
+    let path: PathBuf = path.components().collect();
+    let l = folder::list(&path, subfolders).map_err(|e| json!({ "code": "io", "path": path, "text": e.to_string() }))?;
+    app.reading.lock().unwrap().store(true, Relaxed);
+    *app.open.lock().unwrap() = l.items.iter().flat_map(|i| i.files.clone()).collect();
+    *app.reviewed.lock().unwrap() = None;
+    let _ = app.change(|s| {
+        s.folder = path.display().to_string();
+        s.subfolders = subfolders;
+    });
+    Ok(Opened { path, items: l.items, online_only: l.online_only })
+}
+
+/// Reads the files of the open folder.
+#[tauri::command(async)]
+fn read_folder(window: AppHandle, app: State<App>) -> Result<Vec<Facts>, Fail> {
+    let tool = app.exiftool();
+    *app.reading.lock().unwrap() = tool.cancel.clone();
+    let files = app.open.lock().unwrap().clone();
+    app.read(&window, &tool, &files, "read")
+}
+
+#[derive(Serialize)]
+struct Preview {
+    plan: Plan,
+    folder: Option<FolderZone>,
+}
+
+#[tauri::command(async)]
+fn make_plan(app: State<App>, request: Request, folder: Option<PathBuf>) -> Preview {
+    let s = app.settings();
+    Preview { plan: app.plan(&request), folder: folder.map(|f| zone::of_folder(&f, &s.zones, &s.default_zone)) }
+}
+
+/// The plan to be confirmed, for some of the files or for all.
+#[tauri::command(async)]
+fn review(app: State<App>, request: Request, only: Option<HashSet<PathBuf>>) -> Plan {
+    let mut plan = app.plan(&request);
+    if let Some(only) = only {
+        plan::only(&mut plan, &only);
+    }
+    *app.reviewed.lock().unwrap() = Some(plan.clone());
+    plan
+}
+
+/// Writes the plan that was reviewed last.
+#[tauri::command(async)]
+fn save(window: AppHandle, app: State<App>) -> Result<Summary, Fail> {
+    let plan = app.reviewed.lock().unwrap().take().ok_or_else(|| internal("nothing to save"))?;
+    let tool = app.exiftool();
+    {
+        let mut saving = app.saving.lock().unwrap();
+        if saving.is_some() {
+            return Err(internal("another operation is running"));
+        }
+        *saving = Some(tool.cancel.clone());
+    }
+    let opt = Options { keep_time: app.settings().keep_time };
+    let result = save::run(&tool, &plan.files, &app.backups, &opt, &|done, total| {
+        let _ = window.emit("progress", json!({ "phase": "save", "done": done, "total": total }));
+    });
+    // Files can keep their size and time, so what was known about them is dropped.
+    forget(&app, plan.files.iter().map(|f| &f.path));
+    *app.saving.lock().unwrap() = None;
+    result.map_err(fail)
+}
+
+fn forget<'a>(app: &App, files: impl Iterator<Item = &'a PathBuf>) {
+    let mut known = app.known.lock().unwrap();
+    for f in files {
+        known.remove(f);
+    }
+}
+
+#[tauri::command(async)]
+fn cancel(app: State<App>) {
+    app.reading.lock().unwrap().store(true, Relaxed);
+    if let Some(c) = &*app.saving.lock().unwrap() {
+        c.store(true, Relaxed);
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Suggested {
+    found: Vec<Suggestion>,
+    /// Photos of the phone that have a position.
+    known: usize,
+    online_only: usize,
+}
+
+/// Looks for positions among photos from a phone.
+#[tauri::command(async)]
+fn suggest(window: AppHandle, app: State<App>, folder: PathBuf, minutes: u32) -> Result<Suggested, Fail> {
+    let l = folder::list(&folder, true).map_err(|e| json!({ "code": "io", "path": folder, "text": e.to_string() }))?;
+    let tool = app.exiftool();
+    *app.reading.lock().unwrap() = tool.cancel.clone();
+    let files: Vec<PathBuf> = l.items.into_iter().flat_map(|i| i.files).collect();
+    let phone = app.read(&window, &tool, &files, "phone")?;
+    let s = app.change(|s| {
+        s.phone_folder = folder.display().to_string();
+        s.phone_minutes = minutes;
+    })?;
+    let photos: Vec<Facts> = {
+        let (known, open) = (app.known.lock().unwrap(), app.open.lock().unwrap());
+        open.iter().filter_map(|f| known.get(f).cloned()).collect()
+    };
+    let moment = |f: &Facts| {
+        let z = zone::of_folder(f.path.parent()?, &s.zones, &s.default_zone);
+        f.moment(&zone::find(&z.id)?, s.twice, s.video)
+    };
+    Ok(Suggested { found: nearby::suggest(&photos, moment, &phone, minutes), known: phone.iter().filter(|f| f.point.is_some()).count(), online_only: l.online_only })
+}
+
+#[tauri::command(async)]
+fn backups(app: State<App>) -> Vec<Set> {
+    app.backups.sets()
+}
+
+#[tauri::command(async)]
+fn undo(window: AppHandle, app: State<App>, id: String) -> Result<Undone, Fail> {
+    {
+        let mut saving = app.saving.lock().unwrap();
+        if saving.is_some() {
+            return Err(internal("another operation is running"));
+        }
+        *saving = Some(Default::default());
+    }
+    let r = app.backups.undo(&id, &|done, total| {
+        let _ = window.emit("progress", json!({ "phase": "undo", "done": done, "total": total }));
+    });
+    app.known.lock().unwrap().clear();
+    *app.saving.lock().unwrap() = None;
+    r.map_err(fail)
+}
+
+#[tauri::command(async)]
+fn clear_backups(app: State<App>) -> Result<(), Fail> {
+    if app.saving.lock().unwrap().is_some() {
+        return Err(internal("another operation is running"));
+    }
+    app.backups.clear().map_err(fail)
+}
+
+#[tauri::command(async)]
+fn pick_folder(window: AppHandle, start: Option<String>) -> Option<PathBuf> {
+    let mut d = window.dialog().file();
+    if let Some(s) = start.filter(|s| Path::new(s).is_dir()) {
+        d = d.set_directory(s);
+    }
+    d.blocking_pick_folder()?.into_path().ok()
+}
+
+#[tauri::command(async)]
+fn pick_file(window: AppHandle) -> Option<PathBuf> {
+    window.dialog().file().blocking_pick_file()?.into_path().ok()
+}
+
+/// Opens a photo in the application that the user has for it.
+#[tauri::command(async)]
+fn open_file(app: State<App>, path: PathBuf) -> Result<(), Fail> {
+    if !app.open.lock().unwrap().contains(&path) {
+        return Err(internal("not in the folder"));
+    }
+    folder::show(&path).map_err(internal)
+}
+
+#[tauri::command(async)]
+fn set_unsaved(app: State<App>, unsaved: bool) {
+    app.unsaved.store(unsaved, Relaxed);
+}
+
+#[tauri::command]
+fn quit(app: AppHandle) {
+    app.exit(0);
+}
+
+fn decode(s: &str) -> Option<String> {
+    let mut out = vec![];
+    let mut b = s.bytes();
+    while let Some(c) = b.next() {
+        if c != b'%' {
+            out.push(c);
+            continue;
+        }
+        let hex = [b.next()?, b.next()?];
+        out.push(u8::from_str_radix(std::str::from_utf8(&hex).ok()?, 16).ok()?);
+    }
+    String::from_utf8(out).ok()
+}
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .register_asynchronous_uri_scheme_protocol("pt", |ctx, request, responder| {
+            let path = decode(request.uri().path().trim_start_matches('/')).unwrap_or_default();
+            ctx.app_handle().state::<App>().pictures.answer(&path, responder);
+        })
+        .setup(|app| {
+            // Tests keep everything in a folder of their own.
+            let test = std::env::var_os("PHOTOTOOLS_DIR").map(PathBuf::from);
+            let config = test.clone().map_or_else(|| app.path().config_dir().map(|d| d.join("PhotoTools")), Ok)?;
+            let data = test.map_or_else(|| app.path().local_data_dir().map(|d| d.join("PhotoTools")), Ok)?;
+            let store = Store { path: config.join("config.json"), old: Some(config.join("settings.json")) };
+            let settings = store.load();
+            let handle = app.handle().clone();
+            app.manage(App {
+                settings: Mutex::new(settings),
+                store,
+                backups: Backups::new(data.join("backups")),
+                pictures: Pictures::new(&data.join("cache"), move || handle.state::<App>().exiftool()),
+                known: Default::default(),
+                open: Default::default(),
+                reviewed: Default::default(),
+                reading: Default::default(),
+                saving: Default::default(),
+                unsaved: Default::default(),
+            });
+            let config = app.config().app.windows[0].clone();
+            #[allow(unused_mut)]
+            let mut window = WebviewWindowBuilder::from_config(app.handle(), &config)?;
+            #[cfg(windows)]
+            if let Ok(args) = std::env::var("PHOTOTOOLS_BROWSER_ARGS") {
+                window = window.additional_browser_args(&args);
+            }
+            window.build()?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.state::<App>();
+                if app.saving.lock().unwrap().is_some() || app.unsaved.load(Relaxed) {
+                    api.prevent_close();
+                    let _ = window.emit("close-requested", ());
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, backups, undo,
+            clear_backups, pick_folder, pick_file, open_file, set_unsaved, quit
+        ])
+        .run(tauri::generate_context!())
+        .expect("cannot start the application");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn addresses() {
+        assert_eq!(super::decode("thumb/C%3A%5CL%C3%A9to%20100%25%2F1.jpg").unwrap(), "thumb/C:\\Léto 100%/1.jpg");
+        assert_eq!(super::decode("a%2"), None);
+        assert_eq!(super::decode("a%zz"), None);
+    }
+}

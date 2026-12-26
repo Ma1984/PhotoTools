@@ -1,0 +1,356 @@
+//! Reads what files say about themselves: time, zone, position, camera.
+
+use jiff::civil::DateTime;
+use jiff::tz::TimeZone;
+use jiff::Timestamp;
+use serde::Serialize;
+use serde_json::{Map, Value};
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::Mutex;
+
+use crate::exiftool::{arg, ExifTool};
+use crate::folder::{kind, sidecar, Kind};
+use crate::zone::{self, Local, TwiceHour, VideoTime};
+use crate::{Point, Result, Stamp};
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Facts {
+    pub path: PathBuf,
+    #[serde(skip)]
+    pub kind: Option<Kind>,
+    /// State of the files when they were read.
+    #[serde(skip)]
+    pub stamp: Option<Stamp>,
+    #[serde(skip)]
+    pub sidecar: Option<Stamp>,
+    pub error: Option<String>,
+    /// `2026-07-15T12:00:00`; for videos without a zone it is what the file stores, see `clock_is_utc`.
+    pub taken: Option<String>,
+    /// The time comes from the clock of a video, which usually runs in UTC.
+    pub video_clock: bool,
+    pub offset: Option<String>,
+    pub point: Option<Point>,
+    pub altitude: Option<f64>,
+    /// The position is inside a raw file, which is never written.
+    pub point_in_raw: bool,
+    /// The file also has a position in XMP, which must not contradict the main one.
+    #[serde(skip)]
+    pub xmp_point: bool,
+    pub camera: Option<String>,
+    pub lens: Option<String>,
+    pub exposure: Option<String>,
+    pub dimensions: Option<String>,
+    pub duration: Option<String>,
+}
+
+const TAGS: &[&str] = &[
+    "-fast", "-G0", "-a", "-Make", "-Model", "-LensModel", "-LensID", "-Lens", "-ExposureTime", "-FNumber", "-ISO", "-FocalLength",
+    "-DateTimeOriginal", "-CreateDate", "-CreationDate", "-OffsetTimeOriginal", "-OffsetTime", "-OffsetTimeDigitized", "-ImageSize", "-Duration",
+    "-GPSLatitude#", "-GPSLatitudeRef#", "-GPSLongitude#", "-GPSLongitudeRef#", "-GPSAltitude#", "-GPSCoordinates#", "-GPSPosition#",
+];
+const BATCH: usize = 60;
+
+/// Reads files, several at a time. `progress` gets the number of files finished.
+pub fn read(tool: &ExifTool, files: &[PathBuf], progress: &(dyn Fn(usize) + Sync)) -> Result<Vec<Facts>> {
+    let batches: Vec<&[PathBuf]> = files.chunks(BATCH).collect();
+    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
+    let results: Mutex<Vec<Option<Result<Vec<Facts>>>>> = Mutex::new((0..batches.len()).map(|_| None).collect());
+    let workers = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 4).min(batches.len());
+    std::thread::scope(|s| {
+        for _ in 0..workers {
+            s.spawn(|| loop {
+                let i = next.fetch_add(1, Relaxed);
+                let Some(batch) = batches.get(i) else { return };
+                let r = read_batch(tool, batch);
+                if r.is_err() {
+                    next.store(batches.len(), Relaxed);
+                }
+                results.lock().unwrap()[i] = Some(r);
+                progress(done.fetch_add(batch.len(), Relaxed) + batch.len());
+            });
+        }
+    });
+    let results = results.into_inner().unwrap();
+    let mut out = Vec::with_capacity(files.len());
+    let mut missing = false;
+    for r in results {
+        match r {
+            Some(r) => out.extend(r?),
+            None => missing = true,
+        }
+    }
+    debug_assert!(!missing, "a skipped batch follows a failed one");
+    Ok(out)
+}
+
+fn read_batch(tool: &ExifTool, files: &[PathBuf]) -> Result<Vec<Facts>> {
+    // Stamps are taken first: a change while reading is then noticed before writing.
+    let stamps: Vec<_> = files
+        .iter()
+        .map(|f| {
+            let side = (kind(f) == Some(Kind::Raw)).then(|| sidecar(f)).filter(|s| s.exists());
+            (Stamp::of(f), side.as_deref().and_then(Stamp::of), side)
+        })
+        .collect();
+    let mut names: Vec<String> = files.iter().map(|f| arg(f)).collect();
+    names.extend(stamps.iter().filter_map(|s| s.2.as_deref()).map(arg));
+    let found: HashMap<String, Map<String, Value>> =
+        tool.json(TAGS, &names, None)?.into_iter().filter_map(|m| Some((m.get("SourceFile")?.as_str()?.to_string(), m))).collect();
+    let get = |p: &Path| found.get(&arg(p).replace('\\', if cfg!(windows) { "/" } else { "\\" }));
+    Ok(files
+        .iter()
+        .zip(stamps)
+        .map(|(path, (stamp, side_stamp, side))| {
+            let mut f = Facts { path: path.clone(), kind: kind(path), stamp, sidecar: side_stamp, ..Default::default() };
+            match get(path) {
+                Some(m) => fill(&mut f, m),
+                None => f.error = Some("cannot be read".into()),
+            }
+            if let Some(m) = side.as_deref().and_then(get) {
+                overlay(&mut f, m);
+            }
+            f
+        })
+        .collect())
+}
+
+fn text(m: &Map<String, Value>, group: &str, tag: &str) -> Option<String> {
+    let s = match m.get(&format!("{group}:{tag}"))? {
+        Value::String(s) => s.trim().to_string(),
+        Value::Number(n) => n.to_string(),
+        _ => return None,
+    };
+    (!s.is_empty()).then_some(s)
+}
+
+/// The value from the first of the groups that has one, else from any.
+fn any(m: &Map<String, Value>, tag: &str) -> Option<String> {
+    ["EXIF", "XMP", "QuickTime", "Composite", "MakerNotes"].iter().find_map(|g| text(m, g, tag)).or_else(|| {
+        let end = format!(":{tag}");
+        m.keys().find(|k| k.ends_with(&end)).and_then(|k| text(m, k.strip_suffix(&end)?, tag))
+    })
+}
+
+fn number(m: &Map<String, Value>, group: &str, tag: &str) -> Option<f64> {
+    text(m, group, tag)?.parse().ok().filter(|v: &f64| v.is_finite())
+}
+
+/// Splits `2026:07:15 12:00:00.00+02:00` into the time and the zone.
+fn date(s: &str) -> Option<(DateTime, Option<String>)> {
+    let head = s.get(..19)?;
+    let b = head.as_bytes();
+    if b[4] != b':' || b[7] != b':' || head.starts_with("0000") {
+        return None;
+    }
+    let iso = format!("{}-{}-{}T{}", &head[..4], &head[5..7], &head[8..10], &head[11..]);
+    let rest = s[19..].trim_start_matches(|c: char| c == '.' || c.is_ascii_digit());
+    Some((iso.parse().ok()?, zone::parse(rest).and_then(zone::text)))
+}
+
+fn exif_point(m: &Map<String, Value>) -> Option<Point> {
+    let signed = |tag: &str, negative: &str| {
+        let v = number(m, "EXIF", tag)?;
+        let r = text(m, "EXIF", &format!("{tag}Ref")).unwrap_or_default();
+        Some(if r.to_uppercase().starts_with(negative) { -v.abs() } else { v })
+    };
+    place(signed("GPSLatitude", "S")?, signed("GPSLongitude", "W")?)
+}
+
+fn xmp_point(m: &Map<String, Value>) -> Option<Point> {
+    place(number(m, "XMP", "GPSLatitude")?, number(m, "XMP", "GPSLongitude")?)
+}
+
+fn video_point(m: &Map<String, Value>) -> Option<Point> {
+    let s = text(m, "QuickTime", "GPSCoordinates")?;
+    let mut n = s.split([' ', ',']).filter(|p| !p.is_empty()).map(|p| p.parse::<f64>().ok());
+    place(n.next()??, n.next()??)
+}
+
+/// Cameras without a signal store 0, 0.
+fn place(lat: f64, lon: f64) -> Option<Point> {
+    Point::new(lat, lon).filter(|p| p.lat != 0.0 || p.lon != 0.0)
+}
+
+fn fill(f: &mut Facts, m: &Map<String, Value>) {
+    if let Some(e) = m.get("ExifTool:Error").or_else(|| m.get("Error")).and_then(Value::as_str) {
+        f.error = Some(e.to_string());
+    }
+    let is_video = matches!(f.kind, Some(Kind::Video | Kind::VideoReadOnly));
+    if is_video {
+        // A time with a zone is certain; the plain clock of the file is not.
+        let zoned = [text(m, "QuickTime", "CreationDate"), text(m, "XMP", "DateTimeOriginal"), any(m, "DateTimeOriginal")];
+        if let Some((t, z)) = zoned.into_iter().flatten().filter_map(|s| date(&s)).find(|d| d.1.is_some()) {
+            f.taken = Some(t.to_string());
+            f.offset = z;
+        } else if let Some((t, _)) = text(m, "QuickTime", "CreateDate").and_then(|s| date(&s)) {
+            f.taken = Some(t.to_string());
+            f.video_clock = true;
+        } else if let Some((t, _)) = any(m, "DateTimeOriginal").and_then(|s| date(&s)) {
+            f.taken = Some(t.to_string());
+        }
+        f.duration = any(m, "Duration");
+        f.point = video_point(m).or_else(|| xmp_point(m)).or_else(|| exif_point(m));
+    } else {
+        let when = any(m, "DateTimeOriginal").and_then(|s| date(&s)).or_else(|| any(m, "CreateDate").and_then(|s| date(&s)));
+        if let Some((t, z)) = when {
+            f.taken = Some(t.to_string());
+            f.offset = z;
+        }
+        // Any of the three is a zone that must stay, even an odd one.
+        let offsets = ["OffsetTimeOriginal", "OffsetTime", "OffsetTimeDigitized"].map(|t| any(m, t));
+        if let Some(o) = offsets.into_iter().flatten().find(|o| o.contains(|c: char| c.is_ascii_digit() || c == 'Z')) {
+            f.offset = Some(zone::parse(&o).and_then(zone::text).unwrap_or(o));
+        }
+        f.point = exif_point(m).or_else(|| xmp_point(m));
+    }
+    f.xmp_point = m.contains_key("XMP:GPSLatitude") || m.contains_key("XMP:GPSLongitude");
+    f.altitude = f.point.and_then(|_| number(m, "Composite", "GPSAltitude").or_else(|| number(m, "EXIF", "GPSAltitude")));
+    f.point_in_raw = f.kind == Some(Kind::Raw) && f.point.is_some();
+    f.dimensions = any(m, "ImageSize").map(|s| s.replace('x', " × "));
+    let (make, model) = (any(m, "Make"), any(m, "Model"));
+    f.camera = match (make, model) {
+        (Some(make), Some(model)) => {
+            let brand = make.split_whitespace().next().unwrap_or_default().to_lowercase();
+            Some(if model.to_lowercase().starts_with(&brand) { model } else { format!("{make} {model}") })
+        }
+        (a, b) => b.or(a),
+    };
+    f.lens = ["LensModel", "LensID", "Lens"].iter().find_map(|t| any(m, t)).filter(|l| !l.starts_with("Unknown") && l != "----");
+    let parts = [
+        any(m, "ExposureTime").map(|s| s + " s"),
+        any(m, "FNumber").map(|s| "f/".to_string() + &s),
+        any(m, "ISO").map(|s| "ISO ".to_string() + &s),
+        any(m, "FocalLength"),
+    ];
+    let parts: Vec<String> = parts.into_iter().flatten().collect();
+    f.exposure = (!parts.is_empty()).then(|| parts.join(" · "));
+}
+
+/// What a sidecar says wins over the raw file, as in photo editors.
+fn overlay(f: &mut Facts, m: &Map<String, Value>) {
+    if let Some(e) = m.get("ExifTool:Error").and_then(Value::as_str) {
+        f.error = Some(format!("{}: {e}", sidecar(&f.path).file_name().unwrap_or_default().to_string_lossy()));
+    }
+    let when = ["DateTimeOriginal", "DateCreated", "CreateDate"].iter().find_map(|t| text(m, "XMP", t)).and_then(|s| date(&s));
+    if let Some((t, z)) = when {
+        f.taken = Some(t.to_string());
+        f.offset = z.or(f.offset.take());
+    }
+    if let Some(p) = xmp_point(m) {
+        f.point = Some(p);
+        f.altitude = number(m, "XMP", "GPSAltitude");
+        f.point_in_raw = false;
+    }
+}
+
+impl Facts {
+    /// Local time, offset and moment of the photo, with `zone` filling in what the file does not say.
+    pub fn time_in(&self, zone: &TimeZone, twice: TwiceHour, video: VideoTime) -> std::result::Result<(DateTime, jiff::tz::Offset), Unknown> {
+        let t: DateTime = self.taken.as_deref().and_then(|t| t.parse().ok()).ok_or(Unknown::NoDate)?;
+        if let Some(o) = self.offset.as_deref().and_then(zone::parse) {
+            return Ok((t, o));
+        }
+        if self.video_clock && video == VideoTime::Utc {
+            let at = TimeZone::UTC.to_timestamp(t).map_err(|_| Unknown::NoDate)?;
+            let o = zone::offset_of_instant(zone, at);
+            return Ok((o.to_datetime(at), o));
+        }
+        match zone::offset_of_local(zone, t, twice) {
+            Local::Offset(o) => Ok((t, o)),
+            Local::Twice => Err(Unknown::Twice),
+            Local::Never => Err(Unknown::Never),
+        }
+    }
+
+    pub fn moment(&self, zone: &TimeZone, twice: TwiceHour, video: VideoTime) -> Option<Timestamp> {
+        let (t, o) = self.time_in(zone, twice, video).ok()?;
+        o.to_timestamp(t).ok()
+    }
+
+    /// The file and its sidecar are still as they were when read.
+    pub fn unchanged(&self) -> bool {
+        let side = (self.kind == Some(Kind::Raw)).then(|| Stamp::of(&sidecar(&self.path))).flatten();
+        self.stamp.is_some() && Stamp::of(&self.path) == self.stamp && side == self.sidecar
+    }
+}
+
+/// Why the offset of a photo is not known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unknown {
+    NoDate,
+    Twice,
+    Never,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn facts(name: &str, v: Value) -> Facts {
+        let mut f = Facts { kind: kind(Path::new(name)), ..Default::default() };
+        fill(&mut f, v.as_object().unwrap());
+        f
+    }
+
+    #[test]
+    fn dates() {
+        let d = |s: &str| date(s).map(|(t, z)| (t.to_string(), z));
+        assert_eq!(d("2026:07:15 12:00:00"), Some(("2026-07-15T12:00:00".into(), None)));
+        assert_eq!(d("2026:07:15 12:00:00.123+05:30"), Some(("2026-07-15T12:00:00".into(), Some("+05:30".into()))));
+        assert_eq!(d("2026:07:15 12:00:00Z").unwrap().1, Some("+00:00".into()));
+        for bad in ["", "0000:00:00 00:00:00", "    :  :     :  :  ", "2026:13:45 12:00:00", "2026:07:15", "ěščřžýáíéúůěščřž"] {
+            assert_eq!(d(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_photo() {
+        let f = facts("a.jpg", json!({
+            "EXIF:Make": "NIKON CORPORATION", "EXIF:Model": "NIKON D70", "EXIF:DateTimeOriginal": "2026:07:15 12:00:00",
+            "EXIF:GPSLatitude": 33.5, "EXIF:GPSLatitudeRef": "S", "EXIF:GPSLongitude": 70.6, "EXIF:GPSLongitudeRef": "W",
+            "XMP:GPSLatitude": 1, "EXIF:FNumber": 2.8, "EXIF:ISO": 200, "EXIF:ExposureTime": "1/250",
+        }));
+        assert_eq!(f.camera.as_deref(), Some("NIKON D70"));
+        assert_eq!(f.point, Some(Point { lat: -33.5, lon: -70.6 }));
+        assert_eq!(f.exposure.as_deref(), Some("1/250 s · f/2.8 · ISO 200"));
+        assert!(f.xmp_point && f.offset.is_none());
+    }
+
+    #[test]
+    fn any_stored_zone_counts() {
+        for tag in ["OffsetTimeOriginal", "OffsetTime", "OffsetTimeDigitized"] {
+            let f = facts("a.jpg", json!({ "EXIF:DateTimeOriginal": "2026:07:15 12:00:00", format!("EXIF:{tag}"): "+02:00" }));
+            assert_eq!(f.offset.as_deref(), Some("+02:00"));
+        }
+        assert_eq!(facts("a.jpg", json!({ "EXIF:OffsetTime": "   :  " })).offset, None);
+        assert_eq!(facts("a.jpg", json!({ "EXIF:OffsetTime": "+2" })).offset.as_deref(), Some("+2"));
+        assert_eq!(facts("a.dng", json!({ "XMP:DateTimeOriginal": "2026:07:15 12:00:00+01:00" })).offset.as_deref(), Some("+01:00"));
+    }
+
+    #[test]
+    fn videos_and_zero_positions() {
+        let f = facts("a.mp4", json!({ "QuickTime:CreateDate": "2026:07:15 10:00:00", "QuickTime:GPSCoordinates": "50.5 14.25 300" }));
+        assert!(f.video_clock && f.offset.is_none());
+        assert_eq!(f.point, Some(Point { lat: 50.5, lon: 14.25 }));
+        let prague = zone::find("Europe/Prague").unwrap();
+        let local = |v| f.time_in(&prague, TwiceHour::Skip, v).unwrap().0.to_string();
+        assert_eq!(local(VideoTime::Utc), "2026-07-15T12:00:00");
+        assert_eq!(local(VideoTime::Local), "2026-07-15T10:00:00");
+        let f = facts("a.mov", json!({ "QuickTime:CreateDate": "2026:07:15 10:00:00", "QuickTime:CreationDate": "2026:07:15 12:00:00+02:00" }));
+        assert_eq!((f.video_clock, f.offset.as_deref()), (false, Some("+02:00")));
+        assert_eq!(facts("a.jpg", json!({ "EXIF:GPSLatitude": 0, "EXIF:GPSLongitude": 0 })).point, None);
+    }
+
+    #[test]
+    fn sidecars_win() {
+        let mut f = facts("a.orf", json!({ "EXIF:DateTimeOriginal": "2026:07:15 12:00:00", "EXIF:GPSLatitude": 1, "EXIF:GPSLongitude": 2 }));
+        assert!(f.point_in_raw);
+        overlay(&mut f, json!({ "XMP:DateTimeOriginal": "2026:07:15 13:00:00+02:00", "XMP:GPSLatitude": -5, "XMP:GPSLongitude": 6 }).as_object().unwrap());
+        assert_eq!((f.taken.as_deref(), f.offset.as_deref()), (Some("2026-07-15T13:00:00"), Some("+02:00")));
+        assert_eq!((f.point, f.point_in_raw), (Some(Point { lat: -5.0, lon: 6.0 }), false));
+    }
+}

@@ -1,15 +1,7 @@
-# Build output
-bin/
-obj/
-artifacts/
-publish/
-*.user
-*.suo
-.vs/
-.vscode/
-.idea/
-TestResults/
-*.trx
-# OS
+/target
+/dist
+/app/gen
+node_modules
+/e2e/screenshots
 .DS_Store
 Thumbs.db

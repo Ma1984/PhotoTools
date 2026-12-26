@@ -1,0 +1,20 @@
+[package]
+name = "phototools"
+version = "0.4.0"
+edition = "2021"
+description = "Adds the missing time zone and position to photos"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+photo-core = { path = "../core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+ureq = "3"
+
+[features]
+# Embeds the UI in the executable. Needed for release builds.
+custom-protocol = ["tauri/custom-protocol"]

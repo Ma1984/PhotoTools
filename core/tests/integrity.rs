@@ -1,0 +1,440 @@
+//! Photos must survive everything. These tests need ExifTool: on the PATH, or given by EXIFTOOL.
+//! PHOTOTOOLS_SAMPLES can name a folder with photos of many cameras; all of them are then saved and taken back.
+
+use photo_core::backup::Backups;
+use photo_core::exiftool::{locate, ExifTool};
+use photo_core::facts::{self, Facts};
+use photo_core::folder;
+use photo_core::plan::{self, Plan, Rules, ZoneChange};
+use photo_core::save::{self, Options, Problem, Summary};
+use photo_core::zone::{TwiceHour, VideoTime};
+use photo_core::{Error, Point};
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering::Relaxed;
+
+const PRAGUE: Point = Point { lat: 50.0875123, lon: 14.4214456 };
+const SANTIAGO: Point = Point { lat: -33.45, lon: -70.66 };
+
+fn exiftool() -> ExifTool {
+    let t = ExifTool::new(std::env::var_os("EXIFTOOL").map_or_else(|| locate("exiftool"), PathBuf::from));
+    assert!(t.version().is_some(), "these tests need ExifTool ({})", t.path.display());
+    t
+}
+
+struct Desk {
+    _temp: tempfile::TempDir,
+    photos: PathBuf,
+    backups: Backups,
+    backup_dir: PathBuf,
+    tool: ExifTool,
+}
+
+fn data(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data").join(name)
+}
+
+impl Desk {
+    fn new(files: &[(&str, &str)]) -> Desk {
+        let temp = tempfile::tempdir().unwrap();
+        let photos = temp.path().join("Léto 50%d 写真");
+        std::fs::create_dir(&photos).unwrap();
+        let backup_dir = temp.path().join("backups");
+        let d = Desk { photos, backups: Backups::new(&backup_dir), backup_dir, tool: exiftool(), _temp: temp };
+        for (from, to) in files {
+            std::fs::copy(data(from), d.path(to)).unwrap();
+        }
+        d
+    }
+    fn path(&self, name: &str) -> PathBuf {
+        self.photos.join(name)
+    }
+    fn exif(&self, args: &[&str], name: &str) {
+        let mut a = vec!["-charset", "filename=utf8", "-overwrite_original"];
+        a.extend(args);
+        let p = self.path(name);
+        a.push(p.to_str().unwrap());
+        let out = self.tool.run(&a, None).unwrap();
+        assert!(String::from_utf8_lossy(&out.stdout).contains("1 image files"), "{}", out.stderr);
+    }
+    fn tag(&self, tag: &str, name: &str) -> String {
+        let p = self.path(name);
+        let out = self.tool.run(&["-charset", "filename=utf8", "-s3", "-n", tag, p.to_str().unwrap()], None).unwrap();
+        String::from_utf8_lossy(&out.stdout).trim().to_string()
+    }
+    fn read(&self) -> Vec<Facts> {
+        let files: Vec<PathBuf> = folder::list(&self.photos, true).unwrap().items.into_iter().flat_map(|i| i.files).collect();
+        facts::read(&self.tool, &files, &|_| {}).unwrap()
+    }
+    /// Plans a zone for everything and a position for the named files (`*` for all).
+    fn plan(&self, positions: &[(&str, Option<Point>)]) -> Plan {
+        let facts = self.read();
+        let mut at: HashMap<PathBuf, Option<Point>> = HashMap::new();
+        for (name, p) in positions {
+            for f in &facts {
+                if *name == "*" || f.path == self.path(name) {
+                    at.insert(f.path.clone(), *p);
+                }
+            }
+        }
+        let zones = BTreeMap::new();
+        plan::make(&facts, &at, true, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc })
+    }
+    fn save(&self, plan: &Plan) -> Summary {
+        save::run(&self.tool, &plan.files, &self.backups, &Options { keep_time: true }, &|_, _| {}).unwrap()
+    }
+    fn snapshot(&self) -> BTreeMap<String, (Vec<u8>, std::time::SystemTime)> {
+        std::fs::read_dir(&self.photos)
+            .unwrap()
+            .map(|e| {
+                let e = e.unwrap();
+                (e.file_name().into_string().unwrap(), (std::fs::read(e.path()).unwrap(), e.metadata().unwrap().modified().unwrap()))
+            })
+            .collect()
+    }
+    fn undo(&self, s: &Summary) -> save::Problem {
+        let u = self.backups.undo(s.backup.as_ref().unwrap(), &|_, _| {}).unwrap();
+        u.issues.into_iter().next().map_or(Problem::Failed { text: "none".into() }, |i| i.problem)
+    }
+}
+
+const ALL: [(&str, &str); 5] = [("tiny.jpg", "a.jpg"), ("tiny.orf", "b.ORF"), ("tiny.mp4", "c.mp4"), ("tiny.mov", "d.MOV"), ("thumb.jpg", "undated.jpg")];
+
+#[test]
+fn saves_and_takes_back() {
+    let d = Desk::new(&ALL);
+    filetime::set_file_mtime(d.path("a.jpg"), filetime::FileTime::from_unix_time(1_600_000_000, 0)).unwrap();
+    let before = d.snapshot();
+    let s = d.save(&d.plan(&[("*", Some(PRAGUE))]));
+    assert_eq!(s.issues, []);
+    assert_eq!((s.saved.len(), s.positions), (5, 5));
+
+    let after = d.snapshot();
+    assert_eq!(after["b.ORF"], before["b.ORF"], "a raw file is never written");
+    assert_eq!(after.len(), 6, "only the sidecar is new: {:?}", after.keys());
+    assert_eq!(after["a.jpg"].1, before["a.jpg"].1, "the time of the file stays");
+    assert_ne!(after["a.jpg"].0, before["a.jpg"].0);
+    assert_eq!(d.tag("-ExifIFD:OffsetTimeOriginal", "a.jpg"), "+02:00");
+    assert_eq!(d.tag("-XMP-exif:DateTimeOriginal", "b.xmp"), "2026:07:15 12:00:00+02:00");
+    assert_eq!(d.tag("-Keys:CreationDate", "c.mp4"), "2026:07:15 12:00:00+02:00");
+
+    // Read again: everything is in place and there is nothing left to write.
+    let again = d.plan(&[("*", Some(PRAGUE))]);
+    assert!(again.files.iter().all(|f| !f.writes()), "{:?}", again.files);
+    assert!(again.files.iter().all(|f| f.facts.point.unwrap().same(&PRAGUE)));
+
+    assert_eq!(d.backups.sets()[0].files, 5);
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
+    assert!(d.backups.sets().is_empty());
+}
+
+#[test]
+fn an_existing_zone_is_sacred() {
+    let d = Desk::new(&[("tiny.jpg", "one.jpg"), ("tiny.jpg", "other.jpg"), ("tiny.mp4", "v.mp4")]);
+    d.exif(&["-ExifIFD:OffsetTime=+09:00"], "one.jpg");
+    d.exif(&["-ExifIFD:OffsetTimeDigitized=-03:00"], "other.jpg");
+    d.exif(&["-Keys:CreationDate=2026:07:15 19:00:00+09:00"], "v.mp4");
+    let before = d.snapshot();
+    assert!(d.save(&d.plan(&[])).saved.is_empty());
+    assert_eq!(d.snapshot(), before);
+    // A new position does not touch it either.
+    assert_eq!(d.save(&d.plan(&[("*", Some(SANTIAGO))])).saved.len(), 3);
+    assert_eq!((d.tag("-ExifIFD:OffsetTime", "one.jpg"), d.tag("-ExifIFD:OffsetTimeOriginal", "one.jpg")), ("+09:00".into(), "".into()));
+    assert_eq!(d.tag("-Keys:CreationDate", "v.mp4"), "2026:07:15 19:00:00+09:00");
+}
+
+#[test]
+fn positions_are_set_moved_and_removed() {
+    let d = Desk::new(&ALL);
+    let point = |d: &Desk| d.read().iter().map(|f| f.point).collect::<Vec<_>>();
+    d.exif(&["-GPS:GPSAltitude=300", "-GPS:GPSAltitudeRef=0", "-GPS:GPSLatitude=1", "-GPS:GPSLongitude=1", "-GPS:GPSLatitudeRef=N", "-GPS:GPSLongitudeRef=E", "-XMP-exif:GPSLatitude=1", "-XMP-exif:GPSLongitude=1"], "a.jpg");
+    for p in [SANTIAGO, PRAGUE] {
+        assert_eq!(d.save(&d.plan(&[("*", Some(p))])).issues, []);
+        assert!(point(&d).iter().all(|q| q.unwrap().same(&p)), "{:?}", point(&d));
+    }
+    assert_eq!(d.tag("-GPSAltitude", "a.jpg"), "", "the height of the old place is gone");
+    assert_eq!(d.tag("-XMP-exif:GPSLatitude", "a.jpg"), "50.0875123", "the second copy of the position agrees");
+    assert_eq!(d.save(&d.plan(&[("*", None)])).issues, []);
+    assert!(point(&d).iter().all(Option::is_none), "{:?}", point(&d));
+    assert_eq!(d.tag("-XMP-exif:DateTimeOriginal", "b.xmp"), "2026:07:15 12:00:00+02:00", "the zone stays");
+}
+
+#[test]
+fn strange_names() {
+    let mut names = vec!["100% d %f.jpg", "-dash.jpg", "#hash.jpg", "Žluťoučký kůň 写真 🐎.jpg", " space .jpg", "a'b $x & (1);.jpg", "@.jpg", "~.jpg"];
+    if cfg!(not(windows)) {
+        names.extend(["quote\".jpg", "back\\slash.jpg", "star*?.jpg"]);
+    }
+    let d = Desk::new(&names.iter().map(|n| ("tiny.jpg", *n)).collect::<Vec<_>>());
+    let before = d.snapshot();
+    let s = d.save(&d.plan(&[("*", Some(PRAGUE))]));
+    assert_eq!(s.issues, []);
+    assert_eq!(s.saved.len(), names.len());
+    assert_eq!(d.snapshot().keys().collect::<Vec<_>>(), before.keys().collect::<Vec<_>>());
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
+}
+
+#[test]
+fn a_sidecar_keeps_the_work_of_photo_editors() {
+    let d = Desk::new(&[("tiny.orf", "a.orf")]);
+    let xmp = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="4" crs:Exposure2012="+0.85" crs:Contrast2012="12">
+<crs:ToneCurvePV2012><rdf:Seq><rdf:li>0, 0</rdf:li><rdf:li>64, 50</rdf:li></rdf:Seq></crs:ToneCurvePV2012></rdf:Description></rdf:RDF></x:xmpmeta>"#;
+    std::fs::write(d.path("a.xmp"), xmp).unwrap();
+    let before = d.snapshot();
+    let s = d.save(&d.plan(&[("*", Some(PRAGUE))]));
+    assert_eq!((s.issues.len(), s.saved.len()), (0, 1));
+    for (tag, want) in [("-XMP:Rating", "4"), ("-XMP-crs:Exposure2012", "+0.85"), ("-XMP-crs:ToneCurvePV2012", "0, 0, 64, 50")] {
+        assert_eq!(d.tag(tag, "a.xmp").trim_start_matches('+'), want.trim_start_matches('+'));
+    }
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
+}
+
+#[test]
+fn a_file_changed_in_the_meantime_is_left_alone() {
+    let d = Desk::new(&[("tiny.jpg", "a.jpg"), ("tiny.jpg", "b.jpg"), ("tiny.orf", "c.orf"), ("tiny.jpg", "d.jpg")]);
+    let plan = d.plan(&[]);
+    std::fs::write(d.path("a.jpg"), "edited elsewhere").unwrap();
+    std::fs::write(d.path("c.xmp"), "a new sidecar").unwrap();
+    std::fs::remove_file(d.path("d.jpg")).unwrap();
+    let s = d.save(&plan);
+    assert_eq!(s.saved, [d.path("b.jpg")]);
+    let codes: Vec<_> = s.issues.iter().map(|i| i.problem.clone()).collect();
+    assert_eq!(codes, [Problem::Changed, Problem::Changed, Problem::Missing]);
+    assert_eq!(std::fs::read(d.path("a.jpg")).unwrap(), b"edited elsewhere");
+    assert_eq!(std::fs::read(d.path("c.xmp")).unwrap(), b"a new sidecar");
+}
+
+#[test]
+fn undo_respects_later_changes() {
+    let d = Desk::new(&[("tiny.jpg", "a.jpg"), ("tiny.jpg", "b.jpg"), ("tiny.orf", "c.orf")]);
+    let original = std::fs::read(d.path("b.jpg")).unwrap();
+    let s = d.save(&d.plan(&[]));
+    std::fs::write(d.path("a.jpg"), "edited later").unwrap();
+    assert_eq!(d.undo(&s), Problem::ChangedSince);
+    assert_eq!(std::fs::read(d.path("a.jpg")).unwrap(), b"edited later");
+    assert_eq!(std::fs::read(d.path("b.jpg")).unwrap(), original);
+    assert!(!d.path("c.xmp").exists());
+    // The original that did not go back is still there.
+    assert_eq!(d.backups.sets()[0].files, 1);
+    let kept = d.backup_dir.join(&d.backups.sets()[0].id);
+    assert!(std::fs::read_dir(kept).unwrap().any(|e| std::fs::read(e.unwrap().path()).unwrap() == original));
+}
+
+#[test]
+fn damaged_and_foreign_files() {
+    let d = Desk::new(&[("tiny.jpg", "good.jpg"), ("tiny.mp4", "photo.jpg")]);
+    let whole = std::fs::read(data("tiny.jpg")).unwrap();
+    std::fs::write(d.path("cut.jpg"), &whole[..whole.len() / 3]).unwrap();
+    std::fs::write(d.path("empty.jpg"), "").unwrap();
+    std::fs::write(d.path("text.jpg"), "hello").unwrap();
+    let before = d.snapshot();
+    let s = d.save(&d.plan(&[("*", Some(PRAGUE))]));
+    assert!(s.saved.contains(&d.path("good.jpg")));
+    let after = d.snapshot();
+    for (name, old) in &before {
+        if !s.saved.contains(&d.path(name)) {
+            assert_eq!(&after[name], old, "{name}");
+        }
+    }
+    assert_eq!(after.len(), before.len());
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
+}
+
+#[test]
+fn cancelling_and_a_missing_exiftool() {
+    let d = Desk::new(&ALL);
+    let before = d.snapshot();
+    let plan = d.plan(&[]);
+    d.tool.cancel.store(true, Relaxed);
+    let s = d.save(&plan);
+    assert!(s.cancelled && s.saved.is_empty() && s.backup.is_none());
+    let nothing = ExifTool::new(d.path("no exiftool"));
+    let e = save::run(&nothing, &plan.files, &d.backups, &Options { keep_time: true }, &|_, _| {}).unwrap_err();
+    assert!(matches!(e, Error::ExifToolMissing { .. }));
+    assert_eq!(d.snapshot(), before);
+    assert!(d.backups.sets().is_empty());
+}
+
+/// An ExifTool that does its work and then spoils it.
+#[cfg(unix)]
+fn saboteur(d: &Desk, damage: &str) -> ExifTool {
+    use std::os::unix::fs::PermissionsExt;
+    let path = d.photos.parent().unwrap().join("saboteur.sh");
+    let script = format!(
+        "#!/bin/sh\n'{}' \"$@\"\nif grep -qx -e -execute \"$4\"; then for f in '~phototools-'*; do {damage}; done; fi\n",
+        d.tool.path.display()
+    );
+    std::fs::write(&path, script).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    ExifTool::new(path)
+}
+
+#[cfg(unix)]
+#[test]
+fn a_spoiled_copy_never_replaces_the_photo() {
+    let et = exiftool().path.display().to_string();
+    let damages = [
+        ("truncated", "truncate -s -7 \"$f\"".to_string()),
+        ("emptied", ": > \"$f\"".to_string()),
+        ("lost", "rm \"$f\"".to_string()),
+        ("one byte of the picture", "printf 'X' | dd of=\"$f\" bs=1 seek=$(($(stat -c %s \"$f\" 2>/dev/null || stat -f %z \"$f\") - 4)) conv=notrunc 2>/dev/null".to_string()),
+        ("another tag lost", format!("'{et}' -q -overwrite_original -DateTimeOriginal= -Make= \"$f\"")),
+        ("another tag changed", format!("'{et}' -q -overwrite_original -XMP:Title=x \"$f\"")),
+        ("wrong zone", format!("'{et}' -q -overwrite_original -OffsetTimeOriginal=+07:00 -Keys:CreationDate='2020:01:01 00:00:00+07:00' \"$f\"")),
+    ];
+    for (what, damage) in damages {
+        let d = Desk::new(&[("tiny.jpg", "a.jpg"), ("tiny.mp4", "b.mp4")]);
+        let before = d.snapshot();
+        let tool = saboteur(&d, &damage);
+        let s = save::run(&tool, &d.plan(&[]).files, &d.backups, &Options { keep_time: true }, &|_, _| {}).unwrap();
+        assert_eq!((s.saved.len(), s.issues.len()), (0, 2), "{what}: {:?}", s);
+        assert_eq!(d.snapshot(), before, "{what}");
+        assert!(d.backups.sets().is_empty(), "{what}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn write_protection_is_respected() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = Desk::new(&[("tiny.jpg", "a.jpg"), ("tiny.jpg", "b.jpg")]);
+    std::fs::set_permissions(d.path("a.jpg"), std::fs::Permissions::from_mode(0o444)).unwrap();
+    std::fs::set_permissions(d.path("b.jpg"), std::fs::Permissions::from_mode(0o640)).unwrap();
+    let s = d.save(&d.plan(&[]));
+    assert_eq!(s.issues[0].problem, Problem::ReadOnlyFile);
+    assert_eq!(s.saved, [d.path("b.jpg")]);
+    assert_eq!(std::fs::metadata(d.path("b.jpg")).unwrap().permissions().mode() & 0o777, 0o640);
+}
+
+#[test]
+fn a_save_that_cannot_make_backups_changes_nothing() {
+    let d = Desk::new(&[("tiny.jpg", "a.jpg")]);
+    let before = d.snapshot();
+    std::fs::write(&d.backup_dir, "a file where the folder should be").unwrap();
+    let s = d.save(&d.plan(&[]));
+    assert!(matches!(s.issues[0].problem, Problem::Failed { .. }) && s.saved.is_empty());
+    assert_eq!(d.snapshot(), before);
+}
+
+/// Saves photos in a folder and gets killed by the test below.
+#[test]
+fn killed_child() {
+    let Some(root) = std::env::var_os("PHOTOTOOLS_KILL").map(PathBuf::from) else { return };
+    let tool = exiftool();
+    let files: Vec<PathBuf> = folder::list(&root.join("photos"), false).unwrap().items.into_iter().flat_map(|i| i.files).collect();
+    let facts = facts::read(&tool, &files, &|_| {}).unwrap();
+    let zones = BTreeMap::new();
+    let plan = plan::make(&facts, &HashMap::new(), true, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+    std::fs::write(root.join("started"), "").unwrap();
+    save::run(&tool, &plan.files, &Backups::new(root.join("backups")), &Options { keep_time: true }, &|_, _| {}).unwrap();
+}
+
+#[test]
+fn killing_the_program_harms_nothing() {
+    let original = std::fs::read(data("tiny.jpg")).unwrap();
+    let raw = std::fs::read(data("tiny.orf")).unwrap();
+    let partly = std::sync::atomic::AtomicUsize::new(0);
+    let round = &|round: usize| {
+        let temp = tempfile::tempdir().unwrap();
+        let photos = temp.path().join("photos");
+        std::fs::create_dir(&photos).unwrap();
+        for i in 0..45 {
+            std::fs::write(photos.join(format!("{i:03}.jpg")), &original).unwrap();
+            std::fs::write(photos.join(format!("{i:03}r.orf")), &raw).unwrap();
+        }
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "killed_child", "--test-threads=1"])
+            .env("PHOTOTOOLS_KILL", temp.path())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        // Different moments of the work, from the first copies to the last ones.
+        let changed = || std::fs::read_dir(&photos).unwrap().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "xmp")).count();
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while child.try_wait().unwrap().is_none() && std::time::Instant::now() < until {
+            if round > 0 && changed() >= round * 9 || round == 0 && temp.path().join("started").exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        let _ = child.kill();
+        child.wait().unwrap();
+
+        let tool = exiftool();
+        let mut new = 0;
+        for i in 0..45 {
+            let p = photos.join(format!("{i:03}.jpg"));
+            assert_eq!(std::fs::read(photos.join(format!("{i:03}r.orf"))).unwrap(), raw);
+            if std::fs::read(&p).unwrap() != original {
+                new += 1;
+                let f = &facts::read(&tool, &[p], &|_| {}).unwrap()[0];
+                assert_eq!((f.offset.as_deref(), &f.error), (Some("+02:00"), &None), "neither old nor new");
+            }
+        }
+        partly.fetch_add((new > 0 && new < 45) as usize, Relaxed);
+        let backups = Backups::new(temp.path().join("backups"));
+        for s in backups.sets() {
+            assert_eq!(backups.undo(&s.id, &|_, _| {}).unwrap().issues, []);
+        }
+        for e in std::fs::read_dir(&photos).unwrap().flatten() {
+            let (name, d) = (e.file_name().into_string().unwrap(), std::fs::read(e.path()).unwrap());
+            assert!(d == original && name.ends_with(".jpg") || d == raw || name.starts_with(save::TEMP_PREFIX), "{name}");
+        }
+    };
+    std::thread::scope(|s| {
+        for r in 0..5 {
+            s.spawn(move || round(r));
+        }
+    });
+    let partly = partly.into_inner();
+    assert!(partly >= 2, "the program was hardly killed in the middle ({partly})");
+}
+
+/// Photos of real cameras. Any of them may be refused, none may be harmed.
+#[test]
+fn samples_of_many_cameras() {
+    let Some(from) = std::env::var_os("PHOTOTOOLS_SAMPLES") else { return };
+    let d = Desk::new(&[]);
+    let mut n = 0;
+    for e in std::fs::read_dir(from).unwrap().flatten() {
+        if folder::kind(&e.path()).is_some() && e.path().is_file() {
+            std::fs::copy(e.path(), d.photos.join(e.file_name())).unwrap();
+            n += 1;
+        }
+    }
+    let before = d.snapshot();
+    let plan = d.plan(&[("*", Some(SANTIAGO))]);
+    let s = d.save(&plan);
+    let after = d.snapshot();
+    for f in plan.files.iter().filter(|f| f.sidecar.is_some()) {
+        let name = f.path.file_name().unwrap().to_str().unwrap();
+        assert_eq!(after[name], before[name], "raw file {name}");
+    }
+    for p in &s.saved {
+        let name = p.file_name().unwrap().to_str().unwrap();
+        // The same picture by another decoder than the one used for the check.
+        let pixels = |b: &[u8]| image::load_from_memory(b).ok().map(|i| i.into_rgb8());
+        assert!(pixels(&before[name].0) == pixels(&after[name].0), "{name}");
+    }
+    let refused: Vec<_> = s.issues.iter().map(|i| format!("{}: {:?}", i.path.file_name().unwrap().to_string_lossy(), i.problem)).collect();
+    println!("{n} files, {} saved, refused:\n{}", s.saved.len(), refused.join("\n"));
+    let again = d.read();
+    for f in again.iter().filter(|f| s.saved.contains(&f.path)) {
+        assert!(f.point.unwrap().same(&SANTIAGO), "{:?}", f);
+        let was = plan.files.iter().find(|p| p.path == f.path).unwrap();
+        if let ZoneChange::Has { offset } = &was.zone {
+            assert_eq!(f.offset.as_ref(), Some(offset));
+        }
+    }
+    // The AFCP trailer of FotoStation says where it lies in the file, so it changes with every other change.
+    assert!(refused.iter().all(|r| r.contains("Refused") || r.starts_with("AFCP.jpg")), "a sound copy was turned down, see above");
+    assert!(s.saved.len() * 10 >= n * 8, "too many were refused");
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
+}

@@ -1,0 +1,161 @@
+//! Serves pictures to the window: thumbnails of photos and tiles of the map.
+
+use photo_core::exiftool::ExifTool;
+use photo_core::thumbs::{self, Found, Thumbs};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, SystemTime};
+use tauri::http::{header, Response};
+use tauri::UriSchemeResponder;
+
+/// A stack of work: what was asked for last is on the screen now, so it goes first.
+struct Stack<T>(Mutex<Vec<T>>, Condvar);
+
+impl<T: Send + 'static> Stack<T> {
+    fn new() -> Arc<Stack<T>> {
+        Arc::new(Stack(Mutex::new(vec![]), Condvar::new()))
+    }
+    fn push(&self, job: T) {
+        self.0.lock().unwrap().push(job);
+        self.1.notify_one();
+    }
+    fn pop(&self, most: usize) -> Vec<T> {
+        let mut jobs = self.1.wait_while(self.0.lock().unwrap(), |v| v.is_empty()).unwrap();
+        let at = jobs.len().saturating_sub(most);
+        jobs.split_off(at)
+    }
+}
+
+type Job = Box<dyn FnOnce() + Send>;
+
+pub struct Pictures {
+    photos: Arc<Stack<Job>>,
+    tiles: Arc<Stack<Job>>,
+    embedded: Arc<Stack<(PathBuf, UriSchemeResponder)>>,
+    thumbs: Arc<Thumbs>,
+    tile_dir: PathBuf,
+    http: ureq::Agent,
+}
+
+const TILE_DAYS: u64 = 30;
+
+pub fn source(map: &str) -> (&'static str, &'static str) {
+    match map {
+        "topo" => ("topo", "https://tile.opentopomap.org"),
+        _ => ("osm", "https://tile.openstreetmap.org"),
+    }
+}
+
+impl Pictures {
+    pub fn new(cache: &Path, exiftool: impl Fn() -> ExifTool + Send + 'static) -> Pictures {
+        let thumbs = Arc::new(Thumbs::new(cache.join("thumbs")));
+        let embedded: Arc<Stack<(PathBuf, UriSchemeResponder)>> = Stack::new();
+        let config = ureq::Agent::config_builder()
+            .timeout_global(Some(Duration::from_secs(20)))
+            // The map services ask applications to say who they are.
+            .user_agent(concat!("PhotoTools/", env!("CARGO_PKG_VERSION")))
+            .build();
+        {
+            let (queue, thumbs) = (embedded.clone(), thumbs.clone());
+            std::thread::spawn(move || loop {
+                let (paths, answers): (Vec<_>, Vec<_>) = queue.pop(thumbs::BATCH).into_iter().unzip();
+                let found = thumbs.embedded(&exiftool(), &paths);
+                for (data, answer) in found.into_iter().zip(answers) {
+                    respond(answer, data);
+                }
+            });
+        }
+        {
+            let (thumbs, tiles) = (thumbs.clone(), cache.join("tiles"));
+            std::thread::spawn(move || {
+                thumbs.tidy();
+                thumbs::tidy(&tiles, 200 << 20);
+            });
+        }
+        let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
+        Pictures { photos: pool(cores.clamp(2, 6)), tiles: pool(4), embedded, thumbs, tile_dir: cache.join("tiles"), http: config.into() }
+    }
+
+    /// `path` of the address, already decoded: `thumb/<file>` or `tile/<map>/<z>/<x>/<y>`.
+    pub fn answer(&self, path: &str, to: UriSchemeResponder) {
+        if let Some(file) = path.strip_prefix("thumb/").map(PathBuf::from) {
+            // Only photos and videos, nothing else on the disk.
+            if photo_core::folder::kind(&file).is_none() {
+                return respond(to, None);
+            }
+            let (thumbs, embedded) = (self.thumbs.clone(), self.embedded.clone());
+            self.photos.push(Box::new(move || match thumbs.get(&file) {
+                Found::Ready(data) => respond(to, Some(data)),
+                Found::Embedded => embedded.push((file, to)),
+                Found::Nothing => respond(to, None),
+            }));
+        } else if let Some((map, z, x, y)) = path.strip_prefix("tile/").and_then(tile) {
+            let (name, base) = source(map);
+            let file = self.tile_dir.join(name).join(z.to_string()).join(x.to_string()).join(format!("{y}.png"));
+            let (url, http) = (format!("{base}/{z}/{x}/{y}.png"), self.http.clone());
+            self.tiles.push(Box::new(move || respond(to, load_tile(&http, &url, &file))));
+        } else {
+            respond(to, None);
+        }
+    }
+}
+
+fn pool(threads: usize) -> Arc<Stack<Job>> {
+    let stack: Arc<Stack<Job>> = Stack::new();
+    for _ in 0..threads {
+        let stack = stack.clone();
+        std::thread::spawn(move || loop {
+            for job in stack.pop(1) {
+                // A picture that a decoder cannot stand must not take the worker with it.
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(job));
+            }
+        });
+    }
+    stack
+}
+
+fn tile(s: &str) -> Option<(&str, u32, u32, u32)> {
+    let mut p = s.split('/');
+    let map = p.next()?;
+    let mut n = || p.next()?.parse::<u32>().ok();
+    let (z, x, y) = (n()?, n()?, n()?);
+    (z <= 19 && x < 1 << z && y < 1 << z).then_some((map, z, x, y))
+}
+
+fn load_tile(http: &ureq::Agent, url: &str, file: &Path) -> Option<Vec<u8>> {
+    let age = std::fs::metadata(file).and_then(|m| m.modified()).ok().and_then(|t| SystemTime::now().duration_since(t).ok());
+    let old = || std::fs::read(file).ok();
+    if age.is_some_and(|a| a < Duration::from_secs(TILE_DAYS * 86400)) {
+        return old();
+    }
+    let new = http.get(url).call().ok().and_then(|mut r| r.body_mut().read_to_vec().ok()).filter(|d| !d.is_empty());
+    match new {
+        Some(data) => {
+            let _ = thumbs::write_atomic(file, &data);
+            Some(data)
+        }
+        // Without a connection an old map is better than none.
+        None => old(),
+    }
+}
+
+fn respond(to: UriSchemeResponder, data: Option<Vec<u8>>) {
+    let status = if data.is_some() { 200 } else { 404 };
+    let data = data.unwrap_or_default();
+    let mime = if data.starts_with(b"\x89PNG") { "image/png" } else { "image/jpeg" };
+    let r = Response::builder().status(status).header(header::CONTENT_TYPE, mime).header(header::CACHE_CONTROL, "max-age=3600");
+    to.respond(r.body(data).unwrap());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tile_addresses() {
+        assert_eq!(tile("osm/2/3/1"), Some(("osm", 2, 3, 1)));
+        for bad in ["osm/2/4/1", "osm/20/1/1", "osm/1/1", "osm/a/1/1", "osm/1/-1/0", ""] {
+            assert_eq!(tile(bad), None, "{bad}");
+        }
+    }
+}
