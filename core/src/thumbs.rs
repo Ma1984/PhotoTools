@@ -10,13 +10,16 @@ use crate::exiftool::{arg, ExifTool};
 use crate::folder::{kind, Kind};
 use crate::Stamp;
 
-pub const SIZE: u32 = 400;
+/// The longer side of a picture in the grid, and of one that fills the window.
+pub const SMALL: u32 = 400;
+pub const LARGE: u32 = 2000;
 const LIMIT: u64 = 300 << 20;
 /// Raw files read by one run of ExifTool; their previews can have several megabytes.
 pub const BATCH: usize = 8;
 
 pub struct Thumbs {
     dir: PathBuf,
+    size: u32,
 }
 
 /// What a file needs to get its picture.
@@ -28,20 +31,20 @@ pub enum Found {
 }
 
 impl Thumbs {
-    pub fn new(dir: impl Into<PathBuf>) -> Thumbs {
-        Thumbs { dir: dir.into() }
+    pub fn new(dir: impl Into<PathBuf>, size: u32) -> Thumbs {
+        Thumbs { dir: dir.into(), size }
     }
 
     fn place(&self, path: &Path) -> Option<PathBuf> {
         let s = Stamp::of(path)?;
-        let key = format!("{}|{}|{:?}|{SIZE}", path.display(), s.size, s.time);
+        let key = format!("{}|{}|{:?}|{}", path.display(), s.size, s.time, self.size);
         let name = blake3::hash(key.as_bytes()).to_hex();
         Some(self.dir.join(&name[..2]).join(format!("{name}.jpg")))
     }
 
     fn keep(&self, path: &Path, img: DynamicImage) -> Option<Vec<u8>> {
         let mut out = Cursor::new(vec![]);
-        let small = shrink(img).into_rgb8();
+        let small = shrink(img, self.size).into_rgb8();
         image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 82).encode_image(&small).ok()?;
         let data = out.into_inner();
         if let Some(to) = self.place(path) {
@@ -57,11 +60,11 @@ impl Thumbs {
         }
         let ext = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
         let direct = match ext.as_str() {
-            "jpg" | "jpeg" | "png" | "tif" | "tiff" => decode(ImageReader::open(path).ok(), None),
+            "jpg" | "jpeg" | "png" | "tif" | "tiff" => decode(ImageReader::open(path).ok(), None, self.size),
             _ => None,
         };
         let video = matches!(kind(path), Some(Kind::Video | Kind::VideoReadOnly));
-        let img = direct.or_else(|| if video || ext.starts_with("hei") { from_system(path) } else { None }).or_else(|| if video { from_ffmpeg(path) } else { None });
+        let img = direct.or_else(|| if video || ext.starts_with("hei") { from_system(path, self.size) } else { None }).or_else(|| if video { from_ffmpeg(path, self.size) } else { None });
         match img.and_then(|i| self.keep(path, i)) {
             Some(data) => Found::Ready(data),
             None if video => Found::Nothing,
@@ -86,10 +89,10 @@ impl Thumbs {
                     .collect();
                 pictures.sort_by_key(Vec::len);
                 let reader = |d: Vec<u8>| ImageReader::new(Cursor::new(d)).with_guessed_format().ok();
-                let big = |d: &Vec<u8>| reader(d.clone()).and_then(|r| r.into_dimensions().ok()).is_some_and(|(w, h)| w.max(h) >= SIZE);
+                let big = |d: &Vec<u8>| reader(d.clone()).and_then(|r| r.into_dimensions().ok()).is_some_and(|(w, h)| w.max(h) >= self.size);
                 let at = pictures.iter().position(big).or(pictures.len().checked_sub(1))?;
                 let orientation = m.get("Orientation").and_then(|o| o.as_u64()).unwrap_or(1);
-                self.keep(path, decode(reader(pictures.swap_remove(at)), Some(orientation as u8))?)
+                self.keep(path, decode(reader(pictures.swap_remove(at)), Some(orientation as u8), self.size)?)
             })
             .collect()
     }
@@ -100,9 +103,9 @@ impl Thumbs {
     }
 }
 
-fn shrink(img: DynamicImage) -> DynamicImage {
-    if img.width().max(img.height()) > SIZE {
-        img.thumbnail(SIZE, SIZE)
+fn shrink(img: DynamicImage, size: u32) -> DynamicImage {
+    if img.width().max(img.height()) > size {
+        img.thumbnail(size, size)
     } else {
         img
     }
@@ -141,18 +144,18 @@ pub fn tidy(dir: &Path, limit: u64) {
 }
 
 /// `orientation`: the EXIF value to use instead of the one in the picture.
-fn decode<R: std::io::BufRead + std::io::Seek>(reader: Option<ImageReader<R>>, orientation: Option<u8>) -> Option<DynamicImage> {
+fn decode<R: std::io::BufRead + std::io::Seek>(reader: Option<ImageReader<R>>, orientation: Option<u8>, size: u32) -> Option<DynamicImage> {
     let mut decoder = reader?.with_guessed_format().ok()?.into_decoder().ok()?;
     let own = decoder.orientation().ok();
     let o = orientation.and_then(image::metadata::Orientation::from_exif).or(own);
-    let mut img = shrink(DynamicImage::from_decoder(decoder).ok()?);
+    let mut img = shrink(DynamicImage::from_decoder(decoder).ok()?, size);
     if let Some(o) = o {
         img.apply_orientation(o);
     }
     Some(img)
 }
 
-fn from_ffmpeg(path: &Path) -> Option<DynamicImage> {
+fn from_ffmpeg(path: &Path, size: u32) -> Option<DynamicImage> {
     let tool = crate::exiftool::locate("ffmpeg");
     let mut c = std::process::Command::new(tool);
     #[cfg(windows)]
@@ -163,20 +166,20 @@ fn from_ffmpeg(path: &Path) -> Option<DynamicImage> {
     let out = c
         .args(["-v", "error", "-nostdin", "-i"])
         .arg(path)
-        .args(["-frames:v", "1", "-vf", &format!("scale={SIZE}:-2"), "-f", "image2pipe", "-c:v", "mjpeg", "-"])
+        .args(["-frames:v", "1", "-vf", &format!("scale={size}:-2"), "-f", "image2pipe", "-c:v", "mjpeg", "-"])
         .output()
         .ok()?;
-    decode(Some(ImageReader::new(Cursor::new(out.stdout))), None)
+    decode(Some(ImageReader::new(Cursor::new(out.stdout))), None, size)
 }
 
 #[cfg(not(windows))]
-fn from_system(_: &Path) -> Option<DynamicImage> {
+fn from_system(_: &Path, _: u32) -> Option<DynamicImage> {
     None
 }
 
 /// The picture that Explorer shows.
 #[cfg(windows)]
-fn from_system(path: &Path) -> Option<DynamicImage> {
+fn from_system(path: &Path, size: u32) -> Option<DynamicImage> {
     use std::os::windows::ffi::OsStrExt;
     use windows::core::PCWSTR;
     use windows::Win32::Foundation::SIZE as Size;
@@ -188,7 +191,7 @@ fn from_system(path: &Path) -> Option<DynamicImage> {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let factory: IShellItemImageFactory = SHCreateItemFromParsingName(PCWSTR(name.as_ptr()), None).ok()?;
-        let bitmap = factory.GetImage(Size { cx: SIZE as i32, cy: SIZE as i32 }, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK).ok()?;
+        let bitmap = factory.GetImage(Size { cx: size as i32, cy: size as i32 }, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK).ok()?;
         let mut b = BITMAP::default();
         let mut img = None;
         if GetObjectW(bitmap.into(), size_of::<BITMAP>() as i32, Some(&mut b as *mut _ as *mut _)) != 0 && b.bmWidth > 0 {
@@ -219,7 +222,7 @@ mod tests {
     fn a_rotated_photo_and_the_cache() {
         let dir = tempfile::tempdir().unwrap();
         let photo = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/thumb.jpg");
-        let t = Thumbs::new(dir.path().join("cache"));
+        let t = Thumbs::new(dir.path().join("cache"), SMALL);
         let Found::Ready(a) = t.get(&photo) else { panic!("no picture") };
         let img = image::load_from_memory(&a).unwrap();
         // 64 × 48 with orientation 6 stands upright.
@@ -235,7 +238,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let bad = dir.path().join("a.jpg");
         std::fs::write(&bad, "not a photo").unwrap();
-        assert!(matches!(Thumbs::new(dir.path()).get(&bad), Found::Embedded));
-        assert!(matches!(Thumbs::new(dir.path()).get(&dir.path().join("missing.mp4")), Found::Nothing));
+        assert!(matches!(Thumbs::new(dir.path(), SMALL).get(&bad), Found::Embedded));
+        assert!(matches!(Thumbs::new(dir.path(), SMALL).get(&dir.path().join("missing.mp4")), Found::Nothing));
     }
 }

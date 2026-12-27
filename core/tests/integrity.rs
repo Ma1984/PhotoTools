@@ -579,6 +579,10 @@ fn the_library_only_reads() {
     assert_eq!(sum, [(5, 4, 0, 1, 3), (1, 1, 0, 0, 1)], "{:?}", o.folders);
     assert_eq!(o.points.iter().map(|p| p.3.as_str()).collect::<Vec<_>>(), ["a.jpg"]);
 
+    // Photos of the library tell positions of others that were taken at the same time.
+    let near = photo_core::nearby::suggest(&d.read(), |_| "2026-07-15T10:00:30Z".parse().ok(), &l.witnesses(), 5);
+    assert!(near.len() == 6 && near.iter().all(|s| s.from == "a.jpg" && s.point.same(&PRAGUE) && s.seconds == 30), "{near:?}");
+
     // The next time only what changed is read.
     let mut l = Library::load(&index);
     assert_eq!(l.scan(&d.tool, &roots, &|_, _| {}).unwrap().read, 0);

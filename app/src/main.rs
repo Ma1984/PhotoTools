@@ -3,6 +3,7 @@
 mod pictures;
 
 use photo_core::backup::{Backups, Set, Undone};
+use photo_core::cities::{self, City};
 use photo_core::exiftool::{locate, ExifTool};
 use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder::{self, Dir, Item};
@@ -304,7 +305,16 @@ struct Suggested {
 
 /// Looks for positions among photos from a phone.
 #[tauri::command(async)]
-fn suggest(window: AppHandle, app: State<App>, folder: PathBuf, minutes: u32) -> Result<Suggested, Fail> {
+fn suggest(window: AppHandle, app: State<App>, folder: Option<PathBuf>, minutes: u32) -> Result<Suggested, Fail> {
+    let Some(folder) = folder else {
+        // Everything on the map of the library, without reading anything.
+        let phone = app.library.lock().unwrap().witnesses();
+        let s = app.change(|s| {
+            s.phone_library = true;
+            s.phone_minutes = minutes;
+        })?;
+        return Ok(suggested(&app, &s, &phone, minutes, 0));
+    };
     let l = folder::list(&folder, true).map_err(|e| json!({ "code": "io", "path": folder, "text": e.to_string() }))?;
     let tool = app.exiftool();
     *app.reading.lock().unwrap() = tool.cancel.clone();
@@ -312,8 +322,13 @@ fn suggest(window: AppHandle, app: State<App>, folder: PathBuf, minutes: u32) ->
     let phone = app.read(&window, &tool, &files, "phone")?;
     let s = app.change(|s| {
         s.phone_folder = folder.display().to_string();
+        s.phone_library = false;
         s.phone_minutes = minutes;
     })?;
+    Ok(suggested(&app, &s, &phone, minutes, l.online_only))
+}
+
+fn suggested(app: &App, s: &Settings, phone: &[Facts], minutes: u32, online_only: usize) -> Suggested {
     let photos: Vec<Facts> = {
         let (known, open) = (app.known.lock().unwrap(), app.open.lock().unwrap());
         open.iter().filter_map(|f| known.get(f).cloned()).collect()
@@ -322,7 +337,7 @@ fn suggest(window: AppHandle, app: State<App>, folder: PathBuf, minutes: u32) ->
         let z = zone::of_folder(f.path.parent()?, &s.zones, &s.default_zone);
         f.moment(&zone::find(&z.id)?, s.twice, s.video)
     };
-    Ok(Suggested { found: nearby::suggest(&photos, moment, &phone, minutes), known: phone.iter().filter(|f| f.point.is_some()).count(), online_only: l.online_only })
+    Suggested { found: nearby::suggest(&photos, moment, phone, minutes), known: phone.iter().filter(|f| f.point.is_some()).count(), online_only }
 }
 
 fn roots(app: &App) -> Vec<PathBuf> {
@@ -423,6 +438,20 @@ fn open_file(app: State<App>, path: PathBuf) -> Result<(), Fail> {
     folder::show(&path).map_err(internal)
 }
 
+/// Shows a photo in the file manager.
+#[tauri::command(async)]
+fn reveal_file(app: State<App>, path: PathBuf) -> Result<(), Fail> {
+    if !app.open.lock().unwrap().contains(&path) && !app.library.lock().unwrap().contains(&path) {
+        return Err(internal("not in the folder"));
+    }
+    folder::reveal(&path).map_err(internal)
+}
+
+#[tauri::command(async)]
+fn find_cities(query: String) -> Vec<City> {
+    cities::find(&query, 8)
+}
+
 #[tauri::command(async)]
 fn set_unsaved(app: State<App>, unsaved: bool) {
     app.unsaved.store(unsaved, Relaxed);
@@ -498,7 +527,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
-            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, set_unsaved, quit
+            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, set_unsaved, quit
         ])
         .run(tauri::generate_context!())
         .expect("cannot start the application");

@@ -14,10 +14,21 @@ A desktop app for Windows and Linux in English and Czech, with a light and a dar
 
 1. **Open a folder.** Every photo shows its time zone and whether it has a position. A raw file and its JPEG are one photo.
 2. **Set the zone** of the folder, for example `Asia/Kolkata`. Subfolders take it over. Each photo gets the offset that applied at that place when it was taken. With `Europe/Prague`, photos from January get +01:00 and photos from July +02:00; EXIF stores this offset, not the name of the zone.
-3. **Place photos on the map**: drag them there, right-click the place, or type coordinates. All photos without a position can be dragged at once. Photos in a larger selection that already have a position keep it, unless you say otherwise. Or let PhotoTools match them with photos from your phone taken at the same time.
+3. **Place photos on the map**: drag them there, right-click the place, or look for a city or coordinates. Cities are known in many languages and need no network. All photos without a position can be dragged at once. Photos in a larger selection that already have a position keep it, unless you say otherwise. Or let PhotoTools match them with photos taken at the same time by your phone, from one folder or from the map of all photos.
 4. **Review and save.** The list shows every change before anything is written.
 
 If photos were taken where the clock shows something else than the zone of the folder, PhotoTools says so. The choice stays yours.
+
+**Order by time** shows the photos as a phone or a photo service will sort them: by the moment they were taken, whatever the time zone, with the changes you are about to save.
+
+| Key | |
+|---|---|
+| Space or double click | Large picture, arrows go on |
+| Ctrl+C, Ctrl+V | Copy a position to other photos |
+| Delete | Remove the position |
+| Ctrl+Z, Ctrl+Y | Take back a step that is not saved yet, repeat it |
+| Ctrl+S | Review and save |
+| Right click | All of this and more |
 
 ## Correcting the time
 
@@ -25,13 +36,13 @@ If photos were taken where the clock shows something else than the zone of the f
 
 - **the right local time**, only the zone in the file is wrong or missing: the time stays and the zone changes
 - **the time of another zone**, for example from home: 08:30 +02:00 becomes 12:00 +05:30
-- **a wrong time**: move it by hand by hours, minutes and seconds
+- **a wrong time**: move it by hand, or set the right time of one photo and the others move by the same difference
 
 No phone photo and no position is needed. If there are positions, PhotoTools also points out photos whose zone does not fit their place.
 
 ## Map of all photos
 
-Add the folders where you keep photos and see all of them on one map. Click a number to see the photos of that place and to open their folder. The list next to it shows which folders have photos without a position, a time zone, a date or an author.
+Add the folders where you keep photos and see all of them on one map. Click a number to see the photos of that place and to open their folder. The bars below show years and months; a click leaves only those photos on the map. The list next to it shows which folders have photos without a position, a time zone, a date or an author.
 
 The folders are only read. What was found is remembered, so the next time only new and changed photos are read.
 

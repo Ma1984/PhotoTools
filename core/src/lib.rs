@@ -7,6 +7,7 @@
 //!   stored in the backups, and only then does the copy take its place. See `save`.
 
 pub mod backup;
+pub mod cities;
 pub mod exiftool;
 pub mod facts;
 pub mod folder;

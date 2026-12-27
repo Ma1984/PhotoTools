@@ -32,6 +32,7 @@ put("tiny.orf", trip, "DSC_100.ORF");
 put("tiny.mp4", trip, "film.mp4");
 put("thumb.jpg", trip, "scan & <b>.jpg".replace(/[<>]/g, process.platform === "win32" ? "" : "$&"));
 put("thumb.jpg", phone, "IMG_1.jpg", at(4), "-OffsetTimeOriginal=+05:30", "-GPSLatitude=28.6129", "-GPSLatitudeRef=N", "-GPSLongitude=77.2295", "-GPSLongitudeRef=E");
+put("thumb.jpg", phone, "IMG_0.jpg", "-DateTimeOriginal=2025:05:01 10:00:00", "-OffsetTimeOriginal=+02:00", "-GPSLatitude=41.8902", "-GPSLatitudeRef=N", "-GPSLongitude=12.4922", "-GPSLongitudeRef=E");
 const mixed = path.join(dir, "Photos", "Prague");
 fs.mkdirSync(mixed);
 put("thumb.jpg", mixed, "january.jpg", "-DateTimeOriginal=2026:01:15 12:00:00");
@@ -41,7 +42,7 @@ put("thumb.jpg", mixed, "placed.jpg", at(1), "-GPSLatitude=50.0875", "-GPSLatitu
 const wrong = path.join(dir, "Photos", "Delhi export");
 fs.mkdirSync(wrong);
 for (const [i, name] of ["one.jpg", "two.jpg"].entries()) put("thumb.jpg", wrong, name, `-DateTimeOriginal=2026:07:15 08:3${i}:00`, "-OffsetTimeOriginal=+02:00", "-Make=OLYMPUS", "-Model=E-M1MarkII");
-put("thumb.jpg", wrong, "phone.jpg", "-DateTimeOriginal=2026:07:15 12:00:30", "-OffsetTimeOriginal=+05:30", "-Make=Apple", "-Model=iPhone 15", "-GPSLatitude=28.6129", "-GPSLatitudeRef=N", "-GPSLongitude=77.2295", "-GPSLongitudeRef=E");
+put("thumb.jpg", wrong, "IMG_2.jpg", "-DateTimeOriginal=2026:07:15 12:00:30", "-OffsetTimeOriginal=+05:30", "-Make=Apple", "-Model=iPhone 15", "-GPSLatitude=28.6129", "-GPSLatitudeRef=N", "-GPSLongitude=77.2295", "-GPSLongitudeRef=E");
 const snapshot = (d) => Object.fromEntries(fs.readdirSync(d).sort().map((f) => [f, fs.readFileSync(path.join(d, f)).toString("base64")]));
 const before = JSON.stringify(snapshot(trip));
 
@@ -163,6 +164,9 @@ const expect = async (what, get, want, ms = 15000) => {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (JSON.stringify((got = await get())) === JSON.stringify(want)) return check(true, what);
   check(false, `${what}: ${JSON.stringify(got)} instead of ${JSON.stringify(want)}`);
 };
+const key = (k, props = {}) => js("(document.querySelector('dialog') ?? document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: arguments[0], bubbles: true, cancelable: true, ...arguments[1] }))", k, props);
+const look = (selector, what) => js("const i = document.querySelector(arguments[0]); i.focus(); i.value = arguments[1]; i.dispatchEvent(new Event('input'))", selector, what);
+const names = () => js("return [...document.querySelectorAll('.photo .name')].map((e) => e.innerText)");
 // The first photo whose name starts like this.
 const mark = (name) => js("document.querySelectorAll('.marked').forEach((e) => e.classList.remove('marked')); [...document.querySelectorAll('.photo')].find((p) => p.querySelector('.name').innerText.startsWith(arguments[0])).classList.add('marked')", name);
 
@@ -173,6 +177,11 @@ try {
   await click("Light");
   await until("Every photo with its time zone");
   await shot("welcome");
+  const settings = () => js("document.querySelector('.brand .icon').click()");
+  await settings();
+  await until("version ");
+  await click("Close");
+  await until("Every photo with its time zone");
 
   if (process.env.EXIFTOOL) await command("set_settings", { change: { exiftool } });
   await command("open_folder", { path: trip, subfolders: false });
@@ -211,13 +220,50 @@ try {
     window.__pin = document.querySelector('.details .add + dt + .add')?.innerText;
     f('pointerdown', a.x + 9, a.y + 9, s); f('pointermove', a.x + 60, a.y + 60, window); f('pointermove', b.x + 200, b.y + 180, window); f('pointerup', b.x + 200, b.y + 180, window)`);
   await expect("dragging moves it", () => js("const p = document.querySelector('.details .add + dt + .add')?.innerText; return !!p && p !== window.__pin"), true);
-  await js("const i = document.querySelector('.place input'); i.value = '27.1751, 78.0421'; i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))");
-  await until("27.1751, 78.0421");
+  // Looking for a place on the map.
+  const options = () => js("return [...document.querySelectorAll('.map .find .options button')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim())");
+  const dragged = await js("return document.querySelector('.details .add + dt + .add')?.innerText.trim()");
+  await look(".map .find input", "rim");
+  await expect("cities are found in other languages", async () => (await options())[0], "Řím Rome Italy");
+  await shot("search");
+  await look(".map .find input", "27°10'30.36\"N 78°2'31.56\"E");
+  await expect("coordinates are understood", options, ["27.1751, 78.0421"]);
+  await js("document.querySelector('.map .find input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))");
+  await click("Place 1 photo here");
+  const at7 = () => js("return document.querySelector('.details .add + dt + .add')?.innerText.trim()");
+  await expect("the place that was found is used", at7, "27.1751, 78.0421");
   await shot("position");
+  // Steps back and forth, copying, the menu.
+  await key("z", { ctrlKey: true });
+  await expect("a step is taken back", async () => [await count(".pin.new"), (await at7()) === dragged], [1, true]);
+  await key("y", { ctrlKey: true });
+  await expect("and repeated", at7, "27.1751, 78.0421");
+  await key("c", { ctrlKey: true });
+  await mark("DSC_108");
+  await press(".marked");
+  await key("v", { ctrlKey: true });
+  await expect("a position is copied to another photo", async () => [await at7(), await js("return document.querySelector('.pin.new')?.innerText.trim()")], ["27.1751, 78.0421", "2"]);
+  await js("const e = document.querySelector('.marked'), r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 40, clientY: r.y + 40, button: 2 }))");
+  await until("Show in folder");
+  await shot("menu");
+  await click("Discard changes");
+  await expect("the menu works for the photo under it", async () => [await count(".menu"), await count(".photo svg.add")], [0, 1]);
+
+  // A large picture.
+  await mark("DSC_103");
+  await press(".marked");
+  await key(" ");
+  const large = () => js("const i = document.querySelector('.loupe-pic img'); return [document.querySelector('.loupe-text b').innerText, i?.src.includes('view') && i.naturalWidth > 0]");
+  await expect("space shows a photo large", large, ["DSC_103.jpg", true]);
+  await key("ArrowRight");
+  await expect("arrows go on", large, ["DSC_104.jpg", true]);
+  await shot("large");
+  await key(" ");
+  await expect("and the selection follows", async () => [await count("dialog"), await js("return document.querySelector('.photo[aria-selected=true] .name').innerText")], [0, "DSC_104.jpg"]);
 
   await command("set_settings", { change: { phoneFolder: phone } });
   const found = (await command("suggest", { folder: phone, minutes: 15 })).ok;
-  check(found.known === 1 && found.found.length === 13, `the phone gives positions (${found.found.length})`);
+  check(found.known === 2 && found.found.length === 13, `the phone gives positions (${found.found.length})`);
   await command("set_settings", { change: { phoneFolder: phone, phoneMinutes: 15 } });
   await js("location.reload()");
   await until("Will change");
@@ -239,6 +285,8 @@ try {
   await click("Review and save");
   await until("Save 14 files");
   await shot("review");
+  await settings();
+  check((await count("dialog")) === 0, "the settings cannot be changed under a review");
   check((await text()).includes("DSC_100.xmp"), "the raw file gets a sidecar");
   await click("Save 14 files");
   await until("Saved and checked", 60000);
@@ -290,6 +338,13 @@ try {
   await command("open_folder", { path: wrong, subfolders: false });
   await js("location.reload()");
   await expect("nothing would change by itself", () => chip("Will change"), "0");
+  // The order of names is not the order in which the photos were taken.
+  await expect("photos stand by name", names, ["IMG_2.jpg", "one.jpg", "two.jpg"]);
+  await click("Time");
+  await expect("or by the moment, as in a phone", names, ["one.jpg", "IMG_2.jpg", "two.jpg"]);
+  await expect("under their days", () => js("return [...document.querySelectorAll('.day')].map((d) => d.innerText.replace(/\\s+/g, ' ').trim())"), ["Wed, July 15, 2026 3 photos"]);
+  await shot("by-time");
+  await click("Name");
   const zoneTo = async (selector, city, id) => {
     await js("const i = document.querySelector(arguments[0]); i.focus(); i.value = arguments[1]; i.dispatchEvent(new Event('input'))", selector, city);
     await until(id);
@@ -299,16 +354,23 @@ try {
   await until("2 photos have another time zone than their place.");
   await click("Correct the time");
   await until("The camera showed");
-  await expect("the phone is left out", () => js("return [...document.querySelectorAll('dialog input[type=checkbox]')].map((c) => [c.parentElement.innerText.trim().split(' · ')[0], c.checked])"), [["OLYMPUS E-M1MarkII", true], ["Apple iPhone 15", false]]);
+  await expect("the phone is left out", () => js("return [...document.querySelectorAll('dialog input[type=checkbox]')].map((c) => [c.parentElement.innerText.trim().split(' · ')[0], c.checked])"), [["Apple iPhone 15", false], ["OLYMPUS E-M1MarkII", true]]);
   const result = () => js("return document.querySelector('.preview b')?.innerText.split('→').pop().trim()");
   await expect("only the zone is wrong", result, "8:30:00 AM +05:30");
   await js("document.querySelector('dialog input[value=home]').click()");
   await expect("the clock stayed at home", result, "12:00:00 PM +05:30");
+  await expect("everything fits in the dialog", () => js("const d = document.querySelector('dialog'), r = d.getBoundingClientRect(); return [...d.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > r.right).map((e) => e.outerHTML.slice(0, 80))"), []);
   await shot("clock");
   await js("const n = document.querySelectorAll('dialog input[type=number]'); n[1].value = 7; n[1].dispatchEvent(new Event('input'))");
   await expect("the time is moved by hand", result, "8:37:00 AM +05:30");
   await js("document.querySelector('dialog input[value=home]').click()");
   await expect("and back", result, "12:00:00 PM +05:30");
+  await js("const e = document.querySelector('dialog input[type=datetime-local]'); e.value = '2026-07-15T09:15:20'; e.dispatchEvent(new Event('input'))");
+  await expect("or the right time of one photo is given", result, "9:15:20 AM +05:30");
+  await expect("which sets the difference for all", () => js("return [...document.querySelectorAll('dialog input[type=number]')].map((e) => e.value)"), ["0", "45", "20"]);
+  await click("Earlier");
+  await expect("the direction can be changed", () => js("return [document.querySelector('dialog .under .seg [aria-pressed=true]').innerText, document.querySelector('.preview b').innerText.split('→').pop().trim()]"), ["Earlier", "7:44:40 AM +05:30"]);
+  await js("document.querySelector('dialog input[value=home]').click()");
   await click("Use for 2 photos");
   await expect("the correction waits for a save", () => chip("Will change"), "2");
   await click("Review and save");
@@ -317,13 +379,13 @@ try {
   await click("Save 2 files");
   await until("times corrected", 60000);
   const own = (t, f) => spawnSync(exiftool, ["-s3", "-n", t, path.join(wrong, f)], { encoding: "utf8" }).stdout.trim();
-  const times = ["one.jpg", "phone.jpg", "two.jpg"].map((f) => own("-DateTimeOriginal", f) + own("-OffsetTimeOriginal", f));
+  const times = ["one.jpg", "IMG_2.jpg", "two.jpg"].map((f) => own("-DateTimeOriginal", f) + own("-OffsetTimeOriginal", f));
   check(JSON.stringify(times) === JSON.stringify(["2026:07:15 12:00:00+05:30", "2026:07:15 12:00:30+05:30", "2026:07:15 12:01:00+05:30"]), "photos of the camera and the phone are in order " + times);
   await click("Done");
   await expect("nothing is left to correct", () => js("return document.body.innerText.includes('another time zone')"), false);
 
   // A favorite place.
-  await mark("phone");
+  await mark("IMG_2");
   await press(".marked");
   await click("+ Save as a favorite place");
   await until("never written to photos");
@@ -344,16 +406,25 @@ try {
   await until("Correct the time");
   const all = JSON.stringify([trip, phone, mixed, wrong].map(snapshot));
   await click("Map of all photos");
-  await until("22 photos", 60000);
-  await expect("photos with a position are on the map", () => js("return [...document.querySelectorAll('.lib-pin')].reduce((n, p) => n + +p.innerText, 0)"), 3);
+  await until("23 photos", 60000);
+  await expect("photos with a position are on the map", () => js("return [...document.querySelectorAll('.lib-pin')].reduce((n, p) => n + +p.innerText, 0)"), 4);
   await expect("folders with gaps are listed", () => js("return [...document.querySelectorAll('.gap-row')].map((r) => r.innerText.trim().split(/\\s*\\n\\s*/))"), [["Indie 2026", "15 of 15"], ["Delhi export", "2 of 3"], ["Prague", "2 of 3"]]);
   await js("[...document.querySelectorAll('.lib-pin')].find((p) => p.innerText === '2').click()");
-  await expect("a click shows the photos of a place", () => js("return [...document.querySelectorAll('.shot')].map((s) => [s.innerText.trim(), s.querySelector('img').naturalWidth > 0])"), [["phone.jpg", true], ["IMG_1.jpg", true]]);
+  await expect("a click shows the photos of a place", () => js("return [...document.querySelectorAll('.shot')].map((s) => [s.innerText.trim(), s.querySelector('img').naturalWidth > 0])"), [["IMG_2.jpg", true], ["IMG_1.jpg", true]]);
+  await js("document.querySelector('.shot').click()");
+  await expect("a photo of the map is shown large", () => js("const i = document.querySelector('.loupe-pic img'); return !!i?.src.includes('view') && i.naturalWidth > 0"), true);
+  await key(" ");
   // As many photos as a favorite place can have must not push the rest out of the window.
   await js("const r = document.querySelector('.strip-row'); for (let i = 0; i < 40; i++) r.append(r.firstChild.cloneNode(true))");
   await expect("many photos fit in the window", () => js("return document.querySelector('.lib-list').getBoundingClientRect().right <= innerWidth && document.querySelector('.strip-row').scrollWidth > innerWidth"), true);
   await js("const r = document.querySelector('.strip-row'); while (r.childElementCount > 2) r.lastChild.remove()");
   await shot("library");
+  await js("[...document.querySelectorAll('.year')].find((y) => y.innerText.trim() === '2025').click()");
+  await expect("a year limits the map", () => js("return [[...document.querySelectorAll('.lib-pin')].map((p) => p.innerText.trim()), document.querySelectorAll('.year').length]"), [["1"], 12]);
+  await shot("year");
+  await click("All years");
+  const near = (await command("suggest", { folder: null, minutes: 15 })).ok;
+  check(near.known === 4, `the library tells positions of others (${near.known})`);
   check(JSON.stringify([trip, phone, mixed, wrong].map(snapshot)) === all, "the library only reads");
   await js("[...document.querySelectorAll('.gap-row')].find((r) => r.innerText.startsWith('Prague')).click()");
   await until("2 without a position");
@@ -378,7 +449,7 @@ try {
   await mark("DSC_105");
   await press(".marked");
   await shot("czech-dark");
-  await js("document.querySelector('.top .icon:last-child').click()");
+  await settings();
   await until("Hodina, která nastane dvakrát");
   await until("verze ");
   await shot("settings");

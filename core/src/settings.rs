@@ -31,6 +31,10 @@ pub struct Settings {
     /// Folders whose photos are on the map of the library.
     pub library: Vec<String>,
     pub spots: Vec<Spot>,
+    /// Photos stand in the order in which they were taken, not by name.
+    pub by_time: bool,
+    /// Positions come from all photos of the library instead of one folder.
+    pub phone_library: bool,
 }
 
 /// A favorite place. The name is only for the user and is never written to photos.
@@ -61,6 +65,8 @@ impl Default for Settings {
             phone_minutes: 30,
             library: vec![],
             spots: vec![],
+            by_time: false,
+            phone_library: false,
         }
     }
 }

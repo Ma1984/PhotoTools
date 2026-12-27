@@ -183,6 +183,19 @@ pub fn show(path: &Path) -> std::io::Result<()> {
     std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(path).spawn().map(|_| ())
 }
 
+/// Shows a file in the file manager.
+pub fn reveal(path: &Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let explorer = Path::new(&std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into())).join("explorer.exe");
+        // Explorer has its own rules for quotes; a name of a file cannot contain them.
+        std::process::Command::new(explorer).raw_arg(format!("/select,\"{}\"", path.display())).spawn().map(|_| ())
+    }
+    #[cfg(not(windows))]
+    show(path.parent().unwrap_or(path))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

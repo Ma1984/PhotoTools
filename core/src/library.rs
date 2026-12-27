@@ -13,7 +13,7 @@ use crate::folder::{self, sidecar, Kind};
 use crate::{Error, Point, Result, Stamp};
 
 /// Grows when the index stores something new; an older index is then read again.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 /// The index is stored after this many files, so that an interrupted scan goes on where it stopped.
 const STEP: usize = 3000;
 
@@ -28,6 +28,8 @@ pub struct Entry {
     point: Option<Point>,
     author: bool,
     video: bool,
+    /// `taken` is in UTC.
+    utc: bool,
     bad: bool,
 }
 
@@ -91,6 +93,7 @@ fn entry(f: Facts, state: (u64, u64, u64, u64)) -> Entry {
         point: f.point,
         author: f.author.is_some(),
         video: matches!(f.kind, Some(Kind::Video | Kind::VideoReadOnly)),
+        utc: f.video_clock && f.offset.is_none(),
         bad: f.error.is_some(),
         path: f.path,
     }
@@ -201,6 +204,12 @@ impl Library {
     /// Whether a picture of this file may be shown.
     pub fn contains(&self, path: &Path) -> bool {
         self.items.iter().any(|i| i.iter().any(|e| e.path == path))
+    }
+
+    /// Photos that tell where somebody was at a time, for finding positions of others.
+    pub fn witnesses(&self) -> Vec<Facts> {
+        let e = self.items.iter().flatten().filter(|e| e.point.is_some() && e.taken.is_some());
+        e.map(|e| Facts { path: e.path.clone(), kind: folder::kind(&e.path), point: e.point, taken: e.taken.clone(), video_clock: e.utc, ..Default::default() }).collect()
     }
 
     pub fn has(&self) -> bool {

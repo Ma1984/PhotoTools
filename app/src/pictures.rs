@@ -27,12 +27,15 @@ impl<T: Send + 'static> Stack<T> {
 }
 
 type Job = Box<dyn FnOnce() + Send>;
+/// A picture stored inside a file, by the index of its size.
+type Wanted = (usize, PathBuf, UriSchemeResponder);
 
 pub struct Pictures {
     photos: Arc<Stack<Job>>,
     tiles: Arc<Stack<Job>>,
-    embedded: Arc<Stack<(PathBuf, UriSchemeResponder)>>,
-    thumbs: Arc<Thumbs>,
+    embedded: Arc<Stack<Wanted>>,
+    /// Small pictures and large ones.
+    thumbs: [Arc<Thumbs>; 2],
     tile_dir: PathBuf,
     http: ureq::Agent,
 }
@@ -48,8 +51,8 @@ pub fn source(map: &str) -> (&'static str, &'static str) {
 
 impl Pictures {
     pub fn new(cache: &Path, exiftool: impl Fn() -> ExifTool + Send + 'static) -> Pictures {
-        let thumbs = Arc::new(Thumbs::new(cache.join("thumbs")));
-        let embedded: Arc<Stack<(PathBuf, UriSchemeResponder)>> = Stack::new();
+        let thumbs = [("thumbs", thumbs::SMALL), ("views", thumbs::LARGE)].map(|(dir, size)| Arc::new(Thumbs::new(cache.join(dir), size)));
+        let embedded: Arc<Stack<Wanted>> = Stack::new();
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(20)))
             // The map services ask applications to say who they are.
@@ -58,17 +61,24 @@ impl Pictures {
         {
             let (queue, thumbs) = (embedded.clone(), thumbs.clone());
             std::thread::spawn(move || loop {
-                let (paths, answers): (Vec<_>, Vec<_>) = queue.pop(thumbs::BATCH).into_iter().unzip();
-                let found = thumbs.embedded(&exiftool(), &paths);
-                for (data, answer) in found.into_iter().zip(answers) {
-                    respond(answer, data);
+                let mut jobs = [vec![], vec![]];
+                queue.pop(thumbs::BATCH).into_iter().for_each(|(size, path, to)| jobs[size].push((path, to)));
+                for (thumbs, jobs) in thumbs.iter().zip(jobs).rev() {
+                    let (paths, answers): (Vec<_>, Vec<_>) = jobs.into_iter().unzip();
+                    if paths.is_empty() {
+                        continue;
+                    }
+                    let found = thumbs.embedded(&exiftool(), &paths);
+                    for (data, answer) in found.into_iter().zip(answers) {
+                        respond(answer, data);
+                    }
                 }
             });
         }
         {
             let (thumbs, tiles) = (thumbs.clone(), cache.join("tiles"));
             std::thread::spawn(move || {
-                thumbs.tidy();
+                thumbs.iter().for_each(|t| t.tidy());
                 thumbs::tidy(&tiles, 200 << 20);
             });
         }
@@ -76,17 +86,18 @@ impl Pictures {
         Pictures { photos: pool(cores.clamp(2, 6)), tiles: pool(4), embedded, thumbs, tile_dir: cache.join("tiles"), http: config.into() }
     }
 
-    /// `path` of the address, already decoded: `thumb/<file>` or `tile/<map>/<z>/<x>/<y>`.
+    /// `path` of the address, already decoded: `thumb/<file>`, `view/<file>` or `tile/<map>/<z>/<x>/<y>`.
     pub fn answer(&self, path: &str, to: UriSchemeResponder) {
-        if let Some(file) = path.strip_prefix("thumb/").map(PathBuf::from) {
+        let photo = path.strip_prefix("thumb/").map(|p| (0, p)).or(path.strip_prefix("view/").map(|p| (1, p)));
+        if let Some((size, file)) = photo.map(|(s, p)| (s, PathBuf::from(p))) {
             // Only photos and videos, nothing else on the disk.
             if photo_core::folder::kind(&file).is_none() {
                 return respond(to, None);
             }
-            let (thumbs, embedded) = (self.thumbs.clone(), self.embedded.clone());
+            let (thumbs, embedded) = (self.thumbs[size].clone(), self.embedded.clone());
             self.photos.push(Box::new(move || match thumbs.get(&file) {
                 Found::Ready(data) => respond(to, Some(data)),
-                Found::Embedded => embedded.push((file, to)),
+                Found::Embedded => embedded.push((size, file, to)),
                 Found::Nothing => respond(to, None),
             }));
         } else if let Some((map, z, x, y)) = path.strip_prefix("tile/").and_then(tile) {
