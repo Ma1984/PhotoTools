@@ -940,7 +940,7 @@ const placePart = h("div.part.place", {}, placeTitle, bulk, mapBox, spots, tools
 function renderPanel() {
   const panel = $("panel");
   panel.hidden = !state.folder;
-  document.body.style.gridTemplateColumns = state.folder ? "" : "236px 1fr";
+  document.body.style.gridTemplateColumns = state.folder ? "" : "236px minmax(0, 1fr)";
   if (!state.folder) return;
   if (!panel.childElementCount) panel.append(zonePart, placePart, detailPart);
 

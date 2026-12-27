@@ -349,6 +349,10 @@ try {
   await expect("folders with gaps are listed", () => js("return [...document.querySelectorAll('.gap-row')].map((r) => r.innerText.trim().split(/\\s*\\n\\s*/))"), [["Indie 2026", "15 of 15"], ["Delhi export", "2 of 3"], ["Prague", "2 of 3"]]);
   await js("[...document.querySelectorAll('.lib-pin')].find((p) => p.innerText === '2').click()");
   await expect("a click shows the photos of a place", () => js("return [...document.querySelectorAll('.shot')].map((s) => [s.innerText.trim(), s.querySelector('img').naturalWidth > 0])"), [["phone.jpg", true], ["IMG_1.jpg", true]]);
+  // As many photos as a favorite place can have must not push the rest out of the window.
+  await js("const r = document.querySelector('.strip-row'); for (let i = 0; i < 40; i++) r.append(r.firstChild.cloneNode(true))");
+  await expect("many photos fit in the window", () => js("return document.querySelector('.lib-list').getBoundingClientRect().right <= innerWidth && document.querySelector('.strip-row').scrollWidth > innerWidth"), true);
+  await js("const r = document.querySelector('.strip-row'); while (r.childElementCount > 2) r.lastChild.remove()");
   await shot("library");
   check(JSON.stringify([trip, phone, mixed, wrong].map(snapshot)) === all, "the library only reads");
   await js("[...document.querySelectorAll('.gap-row')].find((r) => r.innerText.startsWith('Prague')).click()");
