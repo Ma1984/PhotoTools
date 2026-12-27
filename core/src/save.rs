@@ -15,7 +15,7 @@ use std::time::{Duration, SystemTime};
 
 use crate::backup::{copy_mode, hash, Backups, Writer};
 use crate::exiftool::{arg, ExifTool, COMMON};
-use crate::plan::{FilePlan, PointChange, ZoneChange};
+use crate::plan::{FilePlan, PointChange};
 use crate::{Error, Result};
 
 pub const TEMP_PREFIX: &str = "~phototools-";
@@ -52,6 +52,8 @@ pub struct Summary {
     pub saved: Vec<PathBuf>,
     pub zones: usize,
     pub positions: usize,
+    /// Corrected times and zones.
+    pub fixed: usize,
     pub issues: Vec<Issue>,
     pub cancelled: bool,
     /// The backup to undo this save.
@@ -263,6 +265,7 @@ fn save_batch(tool: &ExifTool, dir: &Path, batch: &[&FilePlan], writer: &mut Wri
             Ok(()) => {
                 out.zones += f.adds_zone() as usize;
                 out.positions += f.moves() as usize;
+                out.fixed += f.fixes() as usize;
                 out.saved.push(f.path.clone());
             }
             Err(problem) => out.issues.push(Issue { path: f.path.clone(), problem }),
@@ -332,7 +335,18 @@ fn intended(f: &FilePlan, key: &str) -> bool {
             "DateCreated" => group == "XMP-photoshop",
             _ => false,
         };
-    zone || f.moves() && tag.starts_with("GPS")
+    // A correction changes only the dates that it knows how to change.
+    let fix = f.fixes()
+        && match tag {
+            "OffsetTime" | "OffsetTimeOriginal" | "OffsetTimeDigitized" | "DateTimeOriginal" => group == "ExifIFD" || key == "XMP-exif:DateTimeOriginal",
+            "CreationDate" => group == "Keys",
+            "DateCreated" if group == "XMP-photoshop" => true,
+            "TimeCreated" => f.dates.iter().any(|(d, _)| d.tag == "IPTC:DateCreated") && group == "IPTC",
+            "DigitalCreationTime" => f.dates.iter().any(|(d, _)| d.tag == "IPTC:DigitalCreationDate") && group == "IPTC",
+            "IPTCDigest" => f.facts.iptc_digest && f.dates.iter().any(|(d, _)| d.tag.starts_with("IPTC")),
+            _ => f.dates.iter().any(|(d, _)| d.tag == key),
+        };
+    zone || fix || f.moves() && tag.starts_with("GPS")
 }
 
 /// All values of each tag. Tags can repeat, and their order is not the point.
@@ -379,10 +393,14 @@ fn check(f: &FilePlan, old: Option<&Map<String, Value>>, new: &Map<String, Value
     let number = |k: &str| text(k).parse::<f64>().ok();
     let video = f.facts.kind == Some(crate::folder::Kind::Video);
     let side = f.sidecar.is_some();
-    if let ZoneChange::Add { offset, .. } = &f.zone {
-        let keys: &[&str] = if side { &["XMP-exif:DateTimeOriginal", "XMP-photoshop:DateCreated"] } else if video { &["Keys:CreationDate", "XMP-exif:DateTimeOriginal"] } else { &["ExifIFD:OffsetTimeOriginal", "ExifIFD:OffsetTime", "ExifIFD:OffsetTimeDigitized"] };
-        if let Some(k) = keys.iter().find(|k| !text(k).ends_with(offset.as_str())) {
-            return Err(format!("{k}: {}", short(new.get(*k))));
+    for a in f.args() {
+        let Some((key, want)) = a.strip_prefix('-').and_then(|a| a.split_once('=')) else { continue };
+        // Positions are numbers and are compared as such below.
+        if key.contains("GPS") || want.is_empty() || key == "Photoshop:IPTCDigest" {
+            continue;
+        }
+        if !new.get(key).is_some_and(|v| v.iter().any(|v| v == want)) {
+            return Err(format!("{key}: {} ≠ {want}", short(new.get(key))));
         }
     }
     match &f.point {

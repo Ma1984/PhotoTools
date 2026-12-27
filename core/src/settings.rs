@@ -28,6 +28,17 @@ pub struct Settings {
     pub subfolders: bool,
     pub phone_folder: String,
     pub phone_minutes: u32,
+    /// Folders whose photos are on the map of the library.
+    pub library: Vec<String>,
+    pub spots: Vec<Spot>,
+}
+
+/// A favorite place. The name is only for the user and is never written to photos.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Spot {
+    pub name: String,
+    pub lat: f64,
+    pub lon: f64,
 }
 
 impl Default for Settings {
@@ -48,6 +59,8 @@ impl Default for Settings {
             subfolders: false,
             phone_folder: String::new(),
             phone_minutes: 30,
+            library: vec![],
+            spots: vec![],
         }
     }
 }

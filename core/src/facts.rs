@@ -3,7 +3,7 @@
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
 use jiff::Timestamp;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -39,6 +39,15 @@ pub struct Facts {
     /// The file also has a position in XMP, which must not contradict the main one.
     #[serde(skip)]
     pub xmp_point: bool,
+    /// The dates that have to move together when the time is corrected.
+    #[serde(skip)]
+    pub dates: Vec<Stored>,
+    #[serde(skip)]
+    pub iptc_digest: bool,
+    /// Fractions of the second for the sidecar, such as `.25`; they keep a burst in order.
+    #[serde(skip)]
+    pub fraction: String,
+    pub author: Option<String>,
     pub camera: Option<String>,
     pub lens: Option<String>,
     pub exposure: Option<String>,
@@ -46,10 +55,20 @@ pub struct Facts {
     pub duration: Option<String>,
 }
 
+/// A date in a file: the tag that ExifTool writes, its time, and fractions of a second such as `.25`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Stored {
+    pub tag: &'static str,
+    pub time: DateTime,
+    pub fraction: String,
+}
+
 const TAGS: &[&str] = &[
     "-fast", "-G0", "-a", "-Make", "-Model", "-LensModel", "-LensID", "-Lens", "-ExposureTime", "-FNumber", "-ISO", "-FocalLength",
     "-DateTimeOriginal", "-CreateDate", "-CreationDate", "-OffsetTimeOriginal", "-OffsetTime", "-OffsetTimeDigitized", "-ImageSize", "-Duration",
     "-GPSLatitude#", "-GPSLatitudeRef#", "-GPSLongitude#", "-GPSLongitudeRef#", "-GPSAltitude#", "-GPSCoordinates#", "-GPSPosition#",
+    "-DateCreated", "-TimeCreated", "-DigitalCreationDate", "-DigitalCreationTime", "-IPTCDigest",
+    "-SubSecTimeOriginal", "-Artist", "-Creator", "-By-line",
 ];
 const BATCH: usize = 60;
 
@@ -150,6 +169,34 @@ fn date(s: &str) -> Option<(DateTime, Option<String>)> {
     Some((iso.parse().ok()?, zone::parse(rest).and_then(zone::text)))
 }
 
+fn dates(m: &Map<String, Value>) -> Vec<Stored> {
+    let whole = |key: &str| m.get(key).and_then(Value::as_str).map(str::to_string);
+    let iptc = |d: &str, t: &str| Some(format!("{} {}", whole(d)?, whole(t)?));
+    [
+        ("ExifIFD:DateTimeOriginal", whole("EXIF:DateTimeOriginal")),
+        ("ExifIFD:CreateDate", whole("EXIF:CreateDate")),
+        ("XMP-exif:DateTimeOriginal", whole("XMP:DateTimeOriginal")),
+        ("XMP-photoshop:DateCreated", whole("XMP:DateCreated")),
+        ("XMP-xmp:CreateDate", whole("XMP:CreateDate")),
+        ("IPTC:DateCreated", iptc("IPTC:DateCreated", "IPTC:TimeCreated")),
+        ("IPTC:DigitalCreationDate", iptc("IPTC:DigitalCreationDate", "IPTC:DigitalCreationTime")),
+    ]
+    .into_iter()
+    .filter_map(|(tag, s)| {
+        let s = s?;
+        let fraction = s.get(19..).filter(|r| r.starts_with('.')).map(|r| format!(".{}", r[1..].chars().take_while(char::is_ascii_digit).collect::<String>()));
+        Some(Stored { tag, time: date(&s)?.0, fraction: fraction.unwrap_or_default() })
+    })
+    .collect()
+}
+
+fn author(m: &Map<String, Value>) -> Option<String> {
+    [("EXIF", "Artist"), ("XMP", "Creator"), ("IPTC", "By-line")].iter().find_map(|(g, t)| match m.get(&format!("{g}:{t}")) {
+        Some(Value::Array(a)) => a.first()?.as_str().map(Into::into),
+        _ => text(m, g, t),
+    })
+}
+
 fn exif_point(m: &Map<String, Value>) -> Option<Point> {
     let signed = |tag: &str, negative: &str| {
         let v = number(m, "EXIF", tag)?;
@@ -206,6 +253,10 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
         }
         f.point = exif_point(m).or_else(|| xmp_point(m));
     }
+    f.dates = if f.kind == Some(Kind::Raw) { vec![] } else { dates(m) };
+    f.author = author(m);
+    f.fraction = text(m, "EXIF", "SubSecTimeOriginal").filter(|s| s.bytes().all(|b| b.is_ascii_digit())).map(|s| format!(".{s}")).unwrap_or_default();
+    f.iptc_digest = m.contains_key("Photoshop:IPTCDigest");
     f.xmp_point = m.contains_key("XMP:GPSLatitude") || m.contains_key("XMP:GPSLongitude");
     f.altitude = f.point.and_then(|_| number(m, "Composite", "GPSAltitude").or_else(|| number(m, "EXIF", "GPSAltitude")));
     f.point_in_raw = f.kind == Some(Kind::Raw) && f.point.is_some();
@@ -239,6 +290,11 @@ fn overlay(f: &mut Facts, m: &Map<String, Value>) {
         f.taken = Some(t.to_string());
         f.offset = z.or(f.offset.take());
     }
+    f.dates = dates(m);
+    f.author = author(m).or(f.author.take());
+    if let Some(d) = f.dates.iter().find(|d| d.tag == "XMP-exif:DateTimeOriginal" || d.tag == "XMP-photoshop:DateCreated") {
+        f.fraction = d.fraction.clone();
+    }
     if let Some(p) = xmp_point(m) {
         f.point = Some(p);
         f.altitude = number(m, "XMP", "GPSAltitude");
@@ -265,6 +321,35 @@ impl Facts {
         }
     }
 
+    /// Corrects a time that the camera recorded: the photo then has the time of `zone`.
+    pub fn fixed(&self, t: DateTime, fix: &Fix, zone: &TimeZone, twice: TwiceHour) -> std::result::Result<(DateTime, jiff::tz::Offset), Unknown> {
+        let t = t.checked_add(jiff::SignedDuration::from_secs(fix.shift)).map_err(|_| Unknown::NoDate)?;
+        let offset = |z: &TimeZone| match zone::offset_of_local(z, t, twice) {
+            Local::Offset(o) => Ok(o),
+            Local::Twice => Err(Unknown::Twice),
+            Local::Never => Err(Unknown::Never),
+        };
+        match &fix.clock {
+            None => Ok((t, offset(zone)?)),
+            Some(z) => {
+                let clock = zone::find(z).ok_or(Unknown::NoDate)?;
+                let at = offset(&clock)?.to_timestamp(t).map_err(|_| Unknown::NoDate)?;
+                let o = zone::offset_of_instant(zone, at);
+                Ok((o.to_datetime(at), o))
+            }
+        }
+    }
+
+    /// The corrected time of this photo.
+    pub fn fixed_time(&self, fix: &Fix, zone: &TimeZone, twice: TwiceHour, video: VideoTime) -> std::result::Result<(DateTime, jiff::tz::Offset), Unknown> {
+        let t: DateTime = self.taken.as_deref().and_then(|t| t.parse().ok()).ok_or(Unknown::NoDate)?;
+        if self.video_clock && video == VideoTime::Utc {
+            // This clock does not depend on where the camera thinks it is.
+            return self.fixed(t, &Fix { clock: Some("UTC".into()), ..fix.clone() }, zone, twice);
+        }
+        self.fixed(t, fix, zone, twice)
+    }
+
     pub fn moment(&self, zone: &TimeZone, twice: TwiceHour, video: VideoTime) -> Option<Timestamp> {
         let (t, o) = self.time_in(zone, twice, video).ok()?;
         o.to_timestamp(t).ok()
@@ -275,6 +360,18 @@ impl Facts {
         let side = (self.kind == Some(Kind::Raw)).then(|| Stamp::of(&sidecar(&self.path))).flatten();
         self.stamp.is_some() && Stamp::of(&self.path) == self.stamp && side == self.sidecar
     }
+}
+
+/// What was wrong with the clock of a camera.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Fix {
+    /// The zone that the clock was set to; without one it showed the time of the place.
+    pub clock: Option<String>,
+    /// Seconds to add, because the clock was slow or fast.
+    pub shift: i64,
+    /// Where the photo was taken; without one its position tells, or its folder.
+    pub zone: Option<String>,
 }
 
 /// Why the offset of a photo is not known.

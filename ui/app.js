@@ -31,6 +31,9 @@ const icons = {
   grip: "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
   pin: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7.5v4",
   grow: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
+  map: "M9 4L3 6.5v13L9 17l6 3 6-2.5v-13L15 7zM9 4v13M15 7v13",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2",
+  cross: "M7 7l10 10M17 7L7 17",
   shrink: "M20 10h-6V4M14 10l6-6M4 14h6v6M10 14l-6 6",
 };
 function icon(name) {
@@ -74,6 +77,7 @@ const state = {
   plan: new Map(), // by path
   hint: null, zone: null,
   positions: new Map(), // unsaved: path → place, or null to remove it
+  fixes: new Map(), // unsaved: path → what was wrong with the clock
   origin: new Map(), // path → where a suggested position comes from
   selected: new Set(), // items
   anchor: null,
@@ -89,7 +93,7 @@ async function change(c) {
   settings = await invoke("set_settings", { change: c });
 }
 
-const request = () => ({ positions: [...state.positions].map(([f, p]) => [f, p]), addZones: state.addZones });
+const request = () => ({ positions: [...state.positions].map(([f, p]) => [f, p]), addZones: state.addZones, fixes: [...state.fixes] });
 const plansOf = (item) => item.files.map((f) => state.plan.get(f)).filter(Boolean);
 /** The place an item will have; `undefined` while it is not known. */
 function pointOf(item) {
@@ -99,13 +103,17 @@ function pointOf(item) {
   return facts.length ? facts.find((f) => f.point)?.point ?? null : undefined;
 }
 const changesPoint = (p) => p.point.state === "set" || p.point.state === "remove";
-const writes = (p) => p.zone.state === "add" || changesPoint(p);
+const writes = (p) => p.zone.state === "add" || p.zone.state === "fix" || changesPoint(p);
 const filters = {
   all: () => true,
   zone: (i) => state.facts.has(i.files[0]) && i.files.some((f) => state.facts.get(f)?.offset == null),
   point: (i) => pointOf(i) === null,
   changed: (i) => plansOf(i).some(writes),
+  date: (i) => i.files.some((f) => state.facts.has(f) && !state.facts.get(f).taken),
+  author: (i) => i.kind !== "video" && i.kind !== "videoReadOnly" && i.files.some((f) => state.facts.has(f) && !state.facts.get(f).author),
 };
+/** These come from the overview of the library and are offered only then. */
+const rare = ["date", "author"];
 const visible = () => state.items.filter(filters[state.filter]);
 
 /* ---------- sidebar ---------- */
@@ -140,6 +148,7 @@ function renderSide() {
   const at = side.querySelector(".tree")?.scrollTop ?? 0;
   side.replaceChildren(
     h("div.brand", {}, "PhotoTools"),
+    h("button.btn.quiet.lib-open", { onclick: openLibrary }, icon("map"), t("library")),
     h("div.tree", {},
       settings.favorites.length > 0 && [h("h3", {}, t("favorites")), settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f"))],
       h("h3", {}, t("places")),
@@ -158,13 +167,14 @@ const theme = () => (document.documentElement.dataset.theme = settings.dark ? "d
 let generation = 0;
 
 async function leave() {
-  if (!state.positions.size) return true;
-  if (!(await ask(t("discardQ"), t("discardText", { n: state.positions.size }), t("discard"), t("stay"), true))) return false;
-  setPositions(() => state.positions.clear());
+  const pending = new Set([...state.positions.keys(), ...state.fixes.keys()]).size;
+  if (!pending) return true;
+  if (!(await ask(t("discardQ"), t("discardText", { n: pending }), t("discard"), t("stay"), true))) return false;
+  setPositions(() => { state.positions.clear(); state.fixes.clear(); });
   return true;
 }
 
-async function open(path, keep) {
+async function open(path, keep, filter) {
   if (state.busy || (!keep && !(await leave()))) return;
   const mine = ++generation;
   let o;
@@ -177,7 +187,7 @@ async function open(path, keep) {
   const same = state.folder === o.path;
   const names = new Set([...state.selected].map((i) => i.files[0]));
   Object.assign(state, { folder: o.path, items: o.items, onlineOnly: o.onlineOnly, facts: new Map(), plan: new Map(), hint: null, note: "" });
-  if (!same) state.filter = "all";
+  if (filter || !same) state.filter = filter ?? "all";
   state.selected = new Set(same ? o.items.filter((i) => names.has(i.files[0])) : []);
   settings.folder = o.path;
   render();
@@ -201,7 +211,8 @@ async function read(mine, fit) {
   if (mine !== generation) return;
   progress({ done: 0, total: 0 });
   await replan();
-  if (state.missing) renderMain();
+  // Only now it is known which photos a filter shows.
+  if (state.missing || state.filter !== "all") { renderMain(); update(); }
   if (fit) fitMap(state.items);
 }
 
@@ -220,7 +231,7 @@ async function replan() {
 
 function setPositions(edit) {
   edit();
-  invoke("set_unsaved", { unsaved: state.positions.size > 0 });
+  invoke("set_unsaved", { unsaved: state.positions.size + state.fixes.size > 0 });
 }
 
 /* ---------- photos ---------- */
@@ -249,9 +260,11 @@ function cell(item) {
 function cellState(item) {
   const plans = plansOf(item);
   if (!plans.length) return [];
-  const p = plans.find((x) => x.zone.state === "add") ?? plans[0];
+  const p = plans.find((x) => x.zone.state === "fix") ?? plans.find((x) => x.zone.state === "add") ?? plans[0];
   const z = p.zone;
-  const zone = z.state === "add" ? h("span.add", { title: season(item, z.offset) }, t("adds", { offset: z.offset })) : z.state === "has" ? h("span", {}, z.offset) : h("span.warn", { title: t("zs_" + z.state) }, t("zs_" + z.state));
+  const zone = z.state === "fix" ? h("span.add", { title: fixText(z) }, t("adds", { offset: z.time.slice(11, 16) + " " + z.offset }))
+    : z.state === "has" && z.expected ? h("span.warn", { title: t("wrongZone", z) }, z.offset)
+    : z.state === "add" ? h("span.add", { title: season(item, z.offset) }, t("adds", { offset: z.offset })) : z.state === "has" ? h("span", {}, z.offset) : h("span.warn", { title: t("zs_" + z.state) }, t("zs_" + z.state));
   const point = pointOf(item);
   const mark = plans.some(changesPoint) ? icon("pin") : point ? icon("pin") : null;
   if (mark && plans.some((x) => x.point.state === "set")) mark.classList.add("add");
@@ -302,7 +315,7 @@ function renderMain() {
 const reload = () => { children.clear(); renderSide(); if (state.folder) open(state.folder, true); };
 
 function renderChips() {
-  $("chips")?.replaceChildren(...Object.keys(filters).map((f) => h("button.chip", { "aria-pressed": String(state.filter === f), onclick: () => {
+  $("chips")?.replaceChildren(...Object.keys(filters).filter((f) => !rare.includes(f) || state.filter === f).map((f) => h("button.chip", { "aria-pressed": String(state.filter === f), onclick: () => {
     state.filter = f;
     renderMain();
     update();
@@ -447,10 +460,13 @@ const mapBox = h("div.map");
 
 const Tiles = L.TileLayer.extend({ getTileUrl: (c) => convertFileSrc(`tile/${settings.map}/${c.z}/${c.x}/${c.y}`, "pt") });
 
+function makeTiles() {
+  const topo = settings.map === "topo";
+  return new Tiles("", { maxZoom: 19, maxNativeZoom: topo ? 17 : 19, attribution: "© OpenStreetMap" + (topo ? ", SRTM · © OpenTopoMap (CC-BY-SA)" : "") });
+}
 function setTiles() {
   tiles?.remove();
-  const topo = settings.map === "topo";
-  tiles = new Tiles("", { maxZoom: 19, maxNativeZoom: topo ? 17 : 19, attribution: "© OpenStreetMap" + (topo ? ", SRTM · © OpenTopoMap (CC-BY-SA)" : "") }).addTo(theMap);
+  tiles = makeTiles().addTo(theMap);
 }
 
 function startMap() {
@@ -569,6 +585,277 @@ async function phoneDialog() {
     });
 }
 
+/* ---------- wrong clocks ---------- */
+
+const when = (iso, style = "medium") => new Date(iso + "Z").toLocaleString(getLang(), { timeZone: "UTC", dateStyle: style, timeStyle: "medium" });
+/** The old and the new time, without repeating the date. */
+function fixText(z) {
+  const next = z.was.slice(0, 10) === z.time.slice(0, 10) ? new Date(z.time + "Z").toLocaleTimeString(getLang(), { timeZone: "UTC" }) : when(z.time, "short");
+  return `${when(z.was, "short")} ${z.from ?? ""} → ${next} ${z.offset}`.replace(/ {2,}/g, " ");
+}
+/** Files whose zone does not fit their place or their folder. */
+const wrongZones = () => state.items.filter((i) => plansOf(i).some((p) => p.zone.state === "has" && p.zone.expected));
+
+async function fixDialog() {
+  const all = (state.selected.size ? [...state.selected] : state.items).filter((i) => i.files.some((f) => state.facts.get(f)?.taken));
+  if (!all.length) return note(t("zs_noDate"));
+  // Every camera has its own clock.
+  const cameras = new Map();
+  for (const i of all) {
+    const c = i.files.map((f) => state.facts.get(f)?.camera).find(Boolean) ?? t("otherCamera");
+    if (!cameras.has(c)) cameras.set(c, []);
+    cameras.get(c).push(i);
+  }
+  const right = (i) => i.files.every((f) => { const z = state.plan.get(f)?.zone; return z?.state === "has" && !z.expected; });
+  const off = [...cameras].filter(([, items]) => items.every(right)).map(([c]) => c);
+  const on = new Set([...cameras.keys()].filter((c) => state.selected.size || off.length === cameras.size || !off.includes(c)));
+  const chosen = () => [...cameras].flatMap(([c, items]) => (on.has(c) ? items : []));
+
+  let mode = "zone", taken = null, clock = settings.defaultZone, sign = 1;
+  const field = (max, label) => h("input", { type: "number", min: 0, max, value: 0, "aria-label": label, oninput: () => { mode = "hand"; draw(); } });
+  const [hours, minutes, seconds] = [field(999, t("hours")), field(59, t("minutesLong")), field(59, t("seconds"))];
+  const fix = () => {
+    const n = (i) => Math.max(0, Math.trunc(+i.value) || 0);
+    return mode === "home" ? { clock, shift: 0, zone: taken } : { clock: null, zone: taken, shift: mode === "hand" ? sign * (n(hours) * 3600 + n(minutes) * 60 + n(seconds)) : 0 };
+  };
+  const cams = h("div.stack"), modes = h("div.stack"), target = h("div"), preview = h("div.preview", { role: "status" });
+  const go = h("button.btn.primary");
+  let asked = 0;
+  async function show() {
+    const mine = ++asked, items = chosen(), f = fix();
+    go.disabled = !items.length;
+    go.textContent = t("useFor", { n: items.length });
+    if (!items.length) return preview.replaceChildren();
+    // The core says what would happen, so the example is what will really be written.
+    const some = [...new Set([items[0], items[items.length >> 1], items[items.length - 1]])].map((i) => i.files[0]);
+    const r = await invoke("make_plan", { request: { positions: [], addZones: false, fixes: some.map((x) => [x, f]) }, folder: state.folder });
+    if (mine !== asked) return;
+    const plans = new Map(r.plan.files.map((p) => [p.path, p]));
+    preview.replaceChildren(...some.map((x) => {
+      const z = plans.get(x)?.zone;
+      return h("div", {}, h("span.dim", {}, baseName(x)), z?.state === "fix" ? h("b", {}, fixText(z)) : h("span.dim", {}, z?.state === "has" ? t("fixNothing") : t("zs_" + z?.state)));
+    }));
+  }
+  const radio = (value, label, ...rest) => h("div", {}, h("label.check", {}, h("input", { type: "radio", name: "clock", value, checked: mode === value, onchange: () => { mode = value; draw(); } }), h("span", {}, label)), rest);
+  const home = h("div.under"), hand = h("div.under.row");
+  function draw() {
+    if (!modes.childElementCount) modes.append(radio("zone", t("fixZone")), radio("home", t("fixHome"), home), radio("hand", t("fixHand"), hand));
+    for (const r of modes.querySelectorAll("input[type=radio]")) r.checked = r.value === mode;
+    home.replaceChildren(zonePicker(clock, (z) => { clock = z; mode = "home"; draw(); }));
+    if (!hand.contains(document.activeElement)) hand.replaceChildren(segment([[1, t("later")], [-1, t("earlier")]], sign, (v) => { sign = v; mode = "hand"; draw(); }, t("fixHand")), hours, "h", minutes, "min", seconds, "s");
+    show();
+  }
+  const drawTarget = () => target.replaceChildren(zonePicker(taken ?? state.zone.id, (z) => { taken = z; drawTarget(); show(); }), h("p.hint", {}, t(taken ? "fixTargetAll" : "fixTargetHint")));
+  if (cameras.size > 1) cams.append(...[...cameras].map(([c, items]) => h("label.check", {}, h("input", { type: "checkbox", checked: on.has(c), onchange: (e) => { on[e.target.checked ? "add" : "delete"](c); show(); } }), h("span", {}, c, h("span.dim", {}, " · " + t("photos", { n: items.length }))))));
+  drawTarget();
+  draw();
+  await dialog(".big", h("h2", {}, t("fixTitle")), h("p.dim", {}, t("fixText")),
+    cameras.size > 1 && h("div.set", {}, h("b", {}, t("fixCameras")), cams),
+    h("div.set", {}, h("b", {}, t("fixTarget")), target),
+    h("div.set", {}, h("b", {}, t("fixClock")), modes),
+    h("div.set", {}, h("b", {}, t("fixPreview")), preview),
+    (d) => {
+      go.onclick = () => {
+        const f = fix();
+        setPositions(() => filesOf(chosen()).forEach((x) => state.fixes.set(x, f)));
+        d.close();
+        replan();
+      };
+      return h("div.actions", {}, h("button.btn", { onclick: () => d.close() }, t("cancel")), go);
+    });
+}
+function forgetFixes() {
+  setPositions(() => state.fixes.clear());
+  replan();
+}
+
+/* ---------- favorite places ---------- */
+
+const spots = h("div.chips");
+
+function renderSpots() {
+  const p = [...state.selected].map(pointOf).find(Boolean);
+  spots.replaceChildren(
+    ...settings.spots.map((s) => h("span.chip.spot", {},
+      h("button", { type: "button", title: t(state.selected.size ? "spotPlace" : "spotShow"), onclick: () => {
+        theMap.setView([s.lat, s.lon], Math.max(theMap.getZoom(), 13));
+        if (state.selected.size) assign({ lat: s.lat, lng: s.lon });
+      } }, s.name),
+      h("button.x", { type: "button", title: t("spotRemove", s), "aria-label": t("spotRemove", s), onclick: async () => {
+        if (await ask(t("spotRemove", s), t("spotRemoveText"), t("spotRemoveYes"), t("cancel"), true)) { await change({ spots: settings.spots.filter((x) => x.name !== s.name) }); renderSpots(); }
+      } }, icon("cross")))),
+    p ? h("button.link", { onclick: () => addSpot(p) }, "+ " + t("spotAdd")) : "");
+}
+
+async function addSpot(p) {
+  const input = h("input", { type: "text", style: "width:100%", maxLength: 60, placeholder: t("spotName"), "aria-label": t("spotName"), spellcheck: false });
+  const answer = await dialog("", h("h2", {}, t("spotAdd")), h("p.dim", {}, t("spotText")), h("p", { style: "margin-top:12px" }, input), (d) => {
+    input.onkeydown = (e) => e.key === "Enter" && d.close("yes");
+    return h("div.actions", {}, h("button.btn", { onclick: () => d.close() }, t("cancel")), h("button.btn.primary", { onclick: () => d.close("yes") }, t("spotSave")));
+  });
+  const name = input.value.trim();
+  if (answer !== "yes" || !name) return;
+  await change({ spots: [...settings.spots.filter((s) => s.name !== name), { name, ...p }].sort((a, b) => a.name.localeCompare(b.name, getLang())) });
+  renderSpots();
+}
+
+/* ---------- the map of all photos ---------- */
+
+const lib = { data: { folders: [], points: [] }, scanning: false, again: false, what: "position", map: null, pins: null, shown: [], status: "" };
+const libMap = h("div.map"), libStrip = h("div.strip", { hidden: true }), libList = h("div.lib-list"), libStatus = h("span.dim", { role: "status" }), libTop = h("div.row"), libHint = h("div.lib-hint", { hidden: true });
+const join = (dir, name) => dir + (/[\\/]$/.test(dir) ? "" : dir.includes("\\") ? "\\" : "/") + name;
+const inLibrary = () => libMap.isConnected;
+
+async function openLibrary() {
+  if (state.busy) return;
+  cover(h("div.lib", {}, h("div.top", {}, libTop), h("div.lib-body", {}, h("div.lib-map", {}, libMap, libStrip), libList)));
+  if (!lib.map) {
+    const el = h("div", { style: "position:absolute" });
+    libMap.append(el, libHint);
+    lib.map = L.map(el, { worldCopyJump: true, attributionControl: false, zoomSnap: 0.5 }).setView([30, 10], 2);
+    L.control.attribution({ prefix: false }).addTo(lib.map);
+    lib.pins = L.layerGroup().addTo(lib.map);
+    new ResizeObserver(() => lib.map.invalidateSize({ pan: false })).observe(libMap);
+    lib.map.on("moveend", libPins);
+  }
+  lib.tiles?.remove();
+  lib.tiles = makeTiles().addTo(lib.map);
+  renderLibrary();
+  await loadLibrary(true);
+  if (settings.library.length) scanLibrary();
+}
+
+async function loadLibrary(fit) {
+  lib.data = await invoke("library");
+  if (!inLibrary()) return;
+  renderLibrary();
+  if (fit && lib.data.points.length) {
+    lib.map.invalidateSize({ pan: false });
+    lib.map.fitBounds(L.latLngBounds(lib.data.points.map((p) => [p[0], p[1]])), { padding: [50, 50], maxZoom: 13, animate: false });
+  }
+  libPins();
+}
+
+async function scanLibrary() {
+  if (lib.scanning) {
+    lib.again = true;
+    return invoke("stop_scan");
+  }
+  lib.scanning = true;
+  const empty = !lib.data.points.length;
+  libStatus.textContent = t("lookingForPhotos");
+  let line = "";
+  try {
+    const r = await invoke("scan_library");
+    line = [t("photos", { n: r.photos }), r.onlineOnly && t("onlineOnly", { n: r.onlineOnly }), r.missing.length && t("notConnected", { names: r.missing.map(baseName).join(", ") })].filter(Boolean).join(". ");
+  } catch (e) {
+    line = errorText(e);
+  }
+  lib.scanning = false;
+  await loadLibrary(empty);
+  libStatus.textContent = line;
+  if (lib.again) {
+    lib.again = false;
+    scanLibrary();
+  }
+}
+
+async function setRoots(roots) {
+  await change({ library: roots });
+  libShow([]);
+  await loadLibrary(true);
+  scanLibrary();
+}
+
+function renderLibrary() {
+  const roots = settings.library;
+  const add = async () => { const d = await invoke("pick_folder", { start: roots[0] ?? state.folder }); if (d && !settings.library.includes(d)) setRoots([...settings.library, d]); };
+  libTop.replaceChildren(h("h1", {}, t("library")), libStatus, h("div.gap"),
+    ...(roots.length ? [h("button.btn.small", { onclick: add }, "+ " + t("addFolder")), iconButton("reload", t("reload"), scanLibrary)] : []),
+    h("button.btn.small", { onclick: closeLibrary }, t("close")));
+  libHint.hidden = lib.data.points.length > 0 && roots.length > 0;
+  libHint.replaceChildren(...(roots.length ? [h("p", {}, t(lib.scanning ? "libReading" : "libNoPoints"))] : [h("h2", {}, t("libTitle")), h("p.dim", {}, t("libText")), h("button.btn.primary", { onclick: add }, t("addFolder"))]));
+  libList.hidden = !roots.length;
+  const kinds = ["position", "zone", "date", "author"];
+  const total = (k) => lib.data.folders.reduce((n, f) => n + f[k], 0);
+  const list = lib.data.folders.filter((f) => f[lib.what]).sort((a, b) => b[lib.what] - a[lib.what] || a.path.localeCompare(b.path));
+  const under = (path) => { const r = roots.find((x) => path.startsWith(x)); return r && path.length > r.length ? path.slice(r.length).replace(/^[\\/]/, "") : baseName(path); };
+  const at = libList.querySelector(".gaps")?.scrollTop ?? 0;
+  libList.replaceChildren(
+    h("div.part", {}, h("h2", {}, t("libFolders")), roots.map((r) => h("div.root", { title: r }, h("span", {}, r), iconButton("cross", t("libRemove"), () => setRoots(settings.library.filter((x) => x !== r)))))),
+    h("div.part.grow-part", {}, h("h2", {}, t("libMissing")),
+      h("div.chips", {}, kinds.map((k) => h("button.chip", { "aria-pressed": String(lib.what === k), onclick: () => { lib.what = k; renderLibrary(); } }, t("miss_" + k) + " ", h("b", {}, num(total(k)))))),
+      h("div.gaps", {}, list.length ? list.slice(0, 1000).map((f) => h("button.gap-row", { type: "button", title: f.path, onclick: () => goTo(f.path, { position: "point", zone: "zone" }[lib.what] ?? lib.what) },
+        h("span.name", {}, under(f.path)), h("span.dim", {}, t("ofPhotos", { some: num(f[lib.what]), all: num(f.photos) })),
+        h("i", {}, h("i", { style: `width:${(100 * f[lib.what]) / f.photos}%` })))) : h("div.none", {}, lib.data.folders.length ? t("libComplete") : ""))));
+  libList.querySelector(".gaps").scrollTop = at;
+}
+
+/** Photos close to each other on the screen share a pin; only what is in view is drawn. */
+function libPins() {
+  if (!inLibrary()) return;
+  const view = lib.map.getBounds().pad(0.2), zoom = lib.map.getZoom(), groups = new Map();
+  const mid = lib.map.getCenter().lng;
+  for (const p of lib.data.points) {
+    // The world repeats sideways.
+    const lon = p[1] + 360 * Math.round((mid - p[1]) / 360);
+    if (!view.contains([p[0], lon])) continue;
+    const xy = lib.map.project([p[0], lon], zoom);
+    const key = Math.floor(xy.x / 54) + " " + Math.floor(xy.y / 54);
+    const g = groups.get(key);
+    if (g) { g.list.push(p); g.lat += p[0]; g.lon += lon; } else groups.set(key, { list: [p], lat: p[0], lon });
+  }
+  lib.pins.clearLayers();
+  const shown = new Set(lib.shown);
+  for (const { list, lat, lon } of groups.values()) {
+    const html = h("div.pin.lib-pin" + (list.some((p) => shown.has(p)) ? ".on" : ""), {}, num(list.length));
+    L.marker([lat / list.length, lon / list.length], { icon: L.divIcon({ html, className: "", iconSize: null, iconAnchor: [15, 15] }) })
+      .on("click", () => libShow(list))
+      .on("dblclick", () => lib.map.fitBounds(L.latLngBounds(list.map((p) => [p[0], p[1]])), { padding: [60, 60], maxZoom: 17 }))
+      .addTo(lib.pins);
+  }
+}
+
+function libShow(list) {
+  lib.shown = list = [...list].sort((a, b) => (a[4] ?? "").localeCompare(b[4] ?? ""));
+  libStrip.hidden = !list.length;
+  const dirs = [...new Set(list.map((p) => p[2]))];
+  const path = (p) => join(lib.data.folders[p[2]].path, p[3]);
+  const days = [...new Set(list.map((p) => p[4]?.slice(0, 10)).filter(Boolean))];
+  const day = (d) => new Date(d).toLocaleDateString(getLang(), { timeZone: "UTC", dateStyle: "medium" });
+  const row = h("div.strip-row", { tabIndex: 0, onwheel: (e) => { if (e.deltaY && !e.shiftKey) { row.scrollLeft += e.deltaY; e.preventDefault(); } } });
+  let shown = 0;
+  const more = () => {
+    for (const p of list.slice(shown, shown + 60)) row.append(h("button.shot", { type: "button", title: path(p) + (p[4] ? "\n" + when(p[4]) : ""), ondblclick: () => invoke("open_file", { path: path(p) }).catch(failed) },
+      h("img", { alt: p[3], loading: "lazy", draggable: false, src: thumb(path(p)) }), h("span", {}, p[3])));
+    shown += 60;
+  };
+  row.addEventListener("scroll", () => shown < list.length && row.scrollLeft + row.clientWidth > row.scrollWidth - 800 && more());
+  more();
+  libStrip.replaceChildren(h("div.row", {}, h("b", {}, t("photos", { n: list.length })), h("span.dim", {}, days.length ? day(days[0]) + (days.length > 1 ? " – " + day(days.at(-1)) : "") : ""),
+    h("div.chips.dirs", {}, dirs.slice(0, 12).map((d) => h("button.chip", { title: lib.data.folders[d].path, onclick: () => goTo(lib.data.folders[d].path, "all", list.filter((p) => p[2] === d).map((p) => p[3])) }, t("openNamed", { name: baseName(lib.data.folders[d].path) })))),
+    h("div.gap"), iconButton("cross", t("close"), () => libShow([]))), row);
+  libPins();
+}
+
+/** Leaves the library for one of its folders. */
+async function goTo(path, filter, names) {
+  if (!(await leave())) return;
+  closeLibrary();
+  await open(path, true, filter);
+  if (!names || state.folder !== path) return;
+  const wanted = new Set(names);
+  const items = state.items.filter((i) => wanted.has(i.name) || i.files.some((f) => wanted.has(baseName(f))));
+  if (items.length) {
+    select(items, items[0]);
+    cells.get(items[0])?.scrollIntoView({ block: "center" });
+  }
+}
+function closeLibrary() {
+  if (inLibrary()) cover();
+}
+addEventListener("keydown", (e) => e.key === "Escape" && inLibrary() && !document.querySelector("dialog") && (lib.shown.length ? libShow([]) : closeLibrary()));
+
 /* ---------- panel ---------- */
 
 const plain = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("_", " ").toLowerCase();
@@ -648,7 +935,7 @@ async function setZone(zone) {
 
 const zonePart = h("div.part"), detailPart = h("div.part"), tools = h("div");
 const placeTitle = h("div.title"), bulk = h("div");
-const placePart = h("div.part.place", {}, placeTitle, bulk, mapBox, tools);
+const placePart = h("div.part.place", {}, placeTitle, bulk, mapBox, spots, tools);
 
 function renderPanel() {
   const panel = $("panel");
@@ -660,12 +947,15 @@ function renderPanel() {
   // Do not pull the field from under the user's hands.
   if (!zonePart.contains(document.activeElement) || document.activeElement.type !== "text") {
     const z = state.zone;
+    const wrong = wrongZones();
     zonePart.replaceChildren(
       h("div.title", {}, h("h2", {}, t("zone")), h("label.check", {}, h("input", { type: "checkbox", checked: state.addZones, onchange: (e) => { state.addZones = e.target.checked; replan(); } }), h("span", {}, t("addZones")))),
       z ? zonePicker(z.id, setZone) : "",
       z ? h("small", {}, t("z_" + z.source, { name: z.folder && baseName(z.folder) }), " ", z.source === "own" && h("button.link", { onclick: () => setZone(null) }, t("z_reset"))) : "",
       z && state.addZones ? h("small.why", {}, explainZone(z.id)) : "",
-      state.hint ? h("div.box", {}, t("hint", { n: state.hint.files, zone: state.hint.zone.replaceAll("_", " ") }), h("button.link", { onclick: () => setZone(state.hint.zone) }, t("hintUse"))) : "");
+      state.hint ? h("div.box", {}, t("hint", { n: state.hint.files, zone: state.hint.zone.replaceAll("_", " ") }), h("button.link", { onclick: () => setZone(state.hint.zone) }, t("hintUse"))) : "",
+      wrong.length ? h("div.box", {}, t("wrongZones", { n: wrong.length }), h("button.link", { onclick: () => { select(wrong, wrong[0]); fixDialog(); } }, t("fixOpen"))) : "",
+      h("div.row", {}, h("button.btn.small.with-icon", { disabled: !state.facts.size, onclick: fixDialog }, icon("clock"), t("fixTitle")), state.fixes.size ? h("button.link", { onclick: forgetFixes }, t("fixForget")) : ""));
   }
 
   const n = state.selected.size;
@@ -693,6 +983,7 @@ function renderPanel() {
         files.some((f) => state.positions.has(f)) && h("button.btn.small", { onclick: forgetPoints }, t("undoPoint"))),
       input] : [h("small", {}, t("mapHelp"))]));
   }
+  renderSpots();
   renderDetails();
 }
 
@@ -712,14 +1003,19 @@ function renderDetails() {
   const row = (key, value, kind) => value && rows.push(h("dt", {}, t("d_" + key)), h("dd" + (kind ? "." + kind : ""), {}, value));
   if (f.length) {
     const taken = first("taken");
-    row("taken", taken ? new Date(taken + "Z").toLocaleString(getLang(), { timeZone: "UTC", dateStyle: "medium", timeStyle: "medium" }) + (f[0].videoClock && settings.video === "utc" ? " " + t("utc") : "") : t("missing"), taken ? "" : "warn");
-    const z = plans.find((p) => p.zone.state === "add")?.zone;
-    row("zone", z ? [t("adds", { offset: z.offset }), season(item, z.offset)].filter(Boolean).join(", ") : first("offset") ?? t("missing"), z ? "add" : first("offset") ? "" : "warn");
+    const fix = plans.find((p) => p.zone.state === "fix")?.zone;
+    row("taken", fix ? when(fix.time) : taken ? when(taken) + (f[0].videoClock && settings.video === "utc" ? " " + t("utc") : "") : t("missing"), fix ? "add" : taken ? "" : "warn");
+    if (fix) row("before", when(fix.was) + " " + (fix.from ?? ""));
+    const z = fix ?? plans.find((p) => p.zone.state === "add")?.zone;
+    const odd = !z && plans.find((p) => p.zone.expected)?.zone;
+    row("zone", z ? [t("adds", { offset: z.offset }), season(item, z.offset)].filter(Boolean).join(", ") : first("offset") ?? t("missing"), z ? "add" : first("offset") && !odd ? "" : "warn");
+    if (odd) rows.push(h("dt"), h("dd.dim", {}, t("wrongZone", odd)));
     const p = pointOf(item), from = item.files.map((x) => state.origin.get(x)).find(Boolean);
     row("point", p ? place(p) : t("noPoint"), item.files.some((x) => state.positions.get(x)) ? "add" : p ? "" : "warn");
     if (from) rows.push(h("dt"), h("dd.dim", {}, t("fromFile", { name: from.from, time: duration(from.seconds) })));
     if (first("altitude") != null && !item.files.some((x) => state.positions.has(x))) row("altitude", num(Math.round(first("altitude"))) + " m");
     for (const k of ["camera", "lens", "exposure", "duration"]) row(k, first(k));
+    row("author", first("author"));
     row("size", first("dimensions"));
   }
   detailPart.replaceChildren(h("div.title", {}, h("h2", {}, item.name)), h("dl.details", {}, rows));
@@ -729,7 +1025,7 @@ function renderDetails() {
 
 function counts(plans) {
   const all = plans.filter(writes);
-  return { n: all.length, zones: all.filter((p) => p.zone.state === "add").length, points: all.filter(changesPoint).length };
+  return { n: all.length, zones: all.filter((p) => p.zone.state === "add").length, fixes: all.filter((p) => p.zone.state === "fix").length, points: all.filter(changesPoint).length };
 }
 
 function renderFoot() {
@@ -737,7 +1033,7 @@ function renderFoot() {
   foot.hidden = !state.folder;
   const all = counts([...state.plan.values()]);
   const some = state.selected.size ? counts([...state.selected].flatMap(plansOf)) : { n: 0 };
-  const text = all.n ? t("willChange", { n: all.n }) + ": " + [all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) })].filter(Boolean).join(", ") : state.facts.size ? t("nothingToSave") : "";
+  const text = all.n ? t("willChange", { n: all.n }) + ": " + [all.fixes && t("getFix", { n: num(all.fixes) }), all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) })].filter(Boolean).join(", ") : state.facts.size ? t("nothingToSave") : "";
   foot.replaceChildren(h("p", { role: "status" }, state.note || text, state.note && state.noteAction && [" ", h("button.link", { onclick: state.noteAction[1] }, state.noteAction[0])]), h("div.actions", {},
     some.n > 0 && some.n < all.n && h("button.btn", { onclick: () => review(filesOf(state.selected)) }, t("reviewSelected", { n: num(some.n) })),
     h("button.btn.primary", { disabled: !all.n, onclick: () => review() }, t("review"))));
@@ -750,7 +1046,7 @@ function cover(...content) {
 }
 
 const reasons = (p) => [
-  !["add", "has", "off"].includes(p.zone.state) && t("zs_" + p.zone.state),
+  !["add", "has", "off", "fix"].includes(p.zone.state) && t("zs_" + p.zone.state),
   ["readOnly", "insideRaw", "unreadable"].includes(p.point.state) && t("ps_" + p.point.state),
 ].filter(Boolean);
 
@@ -777,7 +1073,7 @@ async function review(only = null) {
   let shown = 0;
   const more = () => {
     rows.append(...list.slice(shown, shown + 200).map((p) => h("div.item", { title: p.path }, h("span", {}, baseName(p.sidecar ?? p.path)),
-      h("span.add", {}, p.zone.state === "add" ? t("newZone", { offset: p.zone.offset }) : ""), describe(p))));
+      h("span.add", {}, p.zone.state === "add" ? t("newZone", { offset: p.zone.offset }) : p.zone.state === "fix" ? fixText(p.zone) : ""), describe(p))));
     shown += 200;
   };
   rows.addEventListener("scroll", () => shown < list.length && rows.scrollTop + rows.clientHeight > rows.scrollHeight - 600 && more());
@@ -807,6 +1103,8 @@ function progress(p) {
     $("percent").textContent = Math.floor(part * 100) + "\u00a0%";
     $("bar").firstChild.style.width = part * 100 + "%";
     $("count").textContent = t("filesOf", { done: num(p.done), total: num(p.total) });
+  } else if (p.phase === "library") {
+    if (lib.scanning) libStatus.textContent = t("reading", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "phone") {
     if ($("phone")) $("phone").textContent = t("searching", { done: num(p.done), total: num(p.total) });
   } else if ($("line")) {
@@ -836,12 +1134,12 @@ async function save() {
     cover();
     return failed(e);
   }
-  setPositions(() => r.saved.forEach((f) => { state.positions.delete(f); state.origin.delete(f); }));
+  setPositions(() => r.saved.forEach((f) => { state.positions.delete(f); state.origin.delete(f); state.fixes.delete(f); }));
   if (ended()) return;
   let [kind, title, text] = ["ok", t("res_ok"), t("res_ok_text")];
   if (r.cancelled) [kind, title, text] = ["issues", t("res_cancelled"), t("res_cancelled_text")];
   else if (r.issues.length) [kind, title, text] = ["issues", t(r.saved.length ? "res_issues" : "res_none"), t("res_issues_text")];
-  result(kind, title, text, [["files", r.saved.length], ["zones", r.zones], ["points", r.positions]], r.issues, r.backup && h("button.btn", { onclick: () => undo(r.backup) }, t("undoSave")));
+  result(kind, title, text, [["files", r.saved.length], r.fixed && ["fixed", r.fixed], ["zones", r.zones], ["points", r.positions]].filter(Boolean), r.issues, r.backup && h("button.btn", { onclick: () => undo(r.backup) }, t("undoSave")));
   open(state.folder, true);
 }
 

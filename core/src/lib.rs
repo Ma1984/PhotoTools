@@ -2,7 +2,7 @@
 //!
 //! The rules that matter most:
 //! - Raw files are never written; their data goes to the XMP sidecar next to them.
-//! - A time zone that a file already has is never changed.
+//! - A time zone that a file already has is never changed, unless the user corrects a wrong clock.
 //! - A file is never edited in place. ExifTool writes a copy next to it, the copy is checked, the original is
 //!   stored in the backups, and only then does the copy take its place. See `save`.
 
@@ -10,6 +10,7 @@ pub mod backup;
 pub mod exiftool;
 pub mod facts;
 pub mod folder;
+pub mod library;
 pub mod nearby;
 pub mod plan;
 pub mod save;

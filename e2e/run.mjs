@@ -37,6 +37,11 @@ fs.mkdirSync(mixed);
 put("thumb.jpg", mixed, "january.jpg", "-DateTimeOriginal=2026:01:15 12:00:00");
 put("thumb.jpg", mixed, "july.jpg", at(0));
 put("thumb.jpg", mixed, "placed.jpg", at(1), "-GPSLatitude=50.0875", "-GPSLatitudeRef=N", "-GPSLongitude=14.4214", "-GPSLongitudeRef=E");
+// A camera that stayed at home while the phone followed the place.
+const wrong = path.join(dir, "Photos", "Delhi export");
+fs.mkdirSync(wrong);
+for (const [i, name] of ["one.jpg", "two.jpg"].entries()) put("thumb.jpg", wrong, name, `-DateTimeOriginal=2026:07:15 08:3${i}:00`, "-OffsetTimeOriginal=+02:00", "-Make=OLYMPUS", "-Model=E-M1MarkII");
+put("thumb.jpg", wrong, "phone.jpg", "-DateTimeOriginal=2026:07:15 12:00:30", "-OffsetTimeOriginal=+05:30", "-Make=Apple", "-Model=iPhone 15", "-GPSLatitude=28.6129", "-GPSLatitudeRef=N", "-GPSLongitude=77.2295", "-GPSLongitudeRef=E");
 const snapshot = (d) => Object.fromEntries(fs.readdirSync(d).sort().map((f) => [f, fs.readFileSync(path.join(d, f)).toString("base64")]));
 const before = JSON.stringify(snapshot(trip));
 
@@ -279,6 +284,80 @@ try {
   await shot("kept");
   await click("Move too");
   await expect("unless asked for", async () => (await states()).map((s) => s[2]), [true, true, true]);
+  await click("Discard change");
+
+  // Correcting a clock: only the camera is offered, the phone is right.
+  await command("open_folder", { path: wrong, subfolders: false });
+  await js("location.reload()");
+  await expect("nothing would change by itself", () => chip("Will change"), "0");
+  const zoneTo = async (selector, city, id) => {
+    await js("const i = document.querySelector(arguments[0]); i.focus(); i.value = arguments[1]; i.dispatchEvent(new Event('input'))", selector, city);
+    await until(id);
+    await js("document.querySelector(arguments[0]).parentElement.querySelector('.options button').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))", selector);
+  };
+  await zoneTo("#panel .pick input", "kolk", "Asia/Kolkata");
+  await until("2 photos have another time zone than their place.");
+  await click("Correct the time");
+  await until("The camera showed");
+  await expect("the phone is left out", () => js("return [...document.querySelectorAll('dialog input[type=checkbox]')].map((c) => [c.parentElement.innerText.trim().split(' · ')[0], c.checked])"), [["OLYMPUS E-M1MarkII", true], ["Apple iPhone 15", false]]);
+  const result = () => js("return document.querySelector('.preview b')?.innerText.split('→').pop().trim()");
+  await expect("only the zone is wrong", result, "8:30:00 AM +05:30");
+  await js("document.querySelector('dialog input[value=home]').click()");
+  await expect("the clock stayed at home", result, "12:00:00 PM +05:30");
+  await shot("clock");
+  await js("const n = document.querySelectorAll('dialog input[type=number]'); n[1].value = 7; n[1].dispatchEvent(new Event('input'))");
+  await expect("the time is moved by hand", result, "8:37:00 AM +05:30");
+  await js("document.querySelector('dialog input[value=home]').click()");
+  await expect("and back", result, "12:00:00 PM +05:30");
+  await click("Use for 2 photos");
+  await expect("the correction waits for a save", () => chip("Will change"), "2");
+  await click("Review and save");
+  await until("Save 2 files");
+  await shot("clock-review");
+  await click("Save 2 files");
+  await until("times corrected", 60000);
+  const own = (t, f) => spawnSync(exiftool, ["-s3", "-n", t, path.join(wrong, f)], { encoding: "utf8" }).stdout.trim();
+  const times = ["one.jpg", "phone.jpg", "two.jpg"].map((f) => own("-DateTimeOriginal", f) + own("-OffsetTimeOriginal", f));
+  check(JSON.stringify(times) === JSON.stringify(["2026:07:15 12:00:00+05:30", "2026:07:15 12:00:30+05:30", "2026:07:15 12:01:00+05:30"]), "photos of the camera and the phone are in order " + times);
+  await click("Done");
+  await expect("nothing is left to correct", () => js("return document.body.innerText.includes('another time zone')"), false);
+
+  // A favorite place.
+  await mark("phone");
+  await press(".marked");
+  await click("+ Save as a favorite place");
+  await until("never written to photos");
+  await js("document.querySelector('dialog input').value = 'India Gate'");
+  await click("Save place");
+  await until("India Gate");
+  await mark("one");
+  await press(".marked");
+  await click("India Gate");
+  await until("28.6129, 77.2295");
+  await expect("a favorite place gives a position", () => chip("Will change"), "1");
+  await shot("favorite");
+  await click("Discard change");
+
+  // The map of all photos.
+  await command("set_settings", { change: { library: [path.join(dir, "Photos"), phone] } });
+  await js("location.reload()");
+  await until("Correct the time");
+  const all = JSON.stringify([trip, phone, mixed, wrong].map(snapshot));
+  await click("Map of all photos");
+  await until("22 photos", 60000);
+  await expect("photos with a position are on the map", () => js("return [...document.querySelectorAll('.lib-pin')].reduce((n, p) => n + +p.innerText, 0)"), 3);
+  await expect("folders with gaps are listed", () => js("return [...document.querySelectorAll('.gap-row')].map((r) => r.innerText.trim().split(/\\s*\\n\\s*/))"), [["Indie 2026", "15 of 15"], ["Delhi export", "2 of 3"], ["Prague", "2 of 3"]]);
+  await js("[...document.querySelectorAll('.lib-pin')].find((p) => p.innerText === '2').click()");
+  await expect("a click shows the photos of a place", () => js("return [...document.querySelectorAll('.shot')].map((s) => [s.innerText.trim(), s.querySelector('img').naturalWidth > 0])"), [["phone.jpg", true], ["IMG_1.jpg", true]]);
+  await shot("library");
+  check(JSON.stringify([trip, phone, mixed, wrong].map(snapshot)) === all, "the library only reads");
+  await js("[...document.querySelectorAll('.gap-row')].find((r) => r.innerText.startsWith('Prague')).click()");
+  await until("2 without a position");
+  await expect("a gap leads to its photos", () => count(".photo"), 2);
+  await js("[...document.querySelectorAll('.chip')].find((c) => c.innerText.startsWith('All')).click()");
+  await click("Select all");
+  await until("3 selected");
+  await toMap(".photo", 120, 160);
   await click("CZ");
   await until("zimní čas +01:00, letní +02:00");
   await click("Zahodit změnu");

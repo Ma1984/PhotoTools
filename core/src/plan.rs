@@ -4,7 +4,7 @@ use serde::Serialize;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use crate::facts::{Facts, Unknown};
+use crate::facts::{Facts, Fix, Stored, Unknown};
 use crate::folder::{sidecar, Kind};
 use crate::zone::{self, FolderZone, TwiceHour, VideoTime};
 use crate::Point;
@@ -22,7 +22,10 @@ pub struct Rules<'a> {
 pub enum ZoneChange {
     /// Gets `offset`; `time` is the local time that belongs to it.
     Add { offset: String, time: String },
-    Has { offset: String },
+    /// `expected` is what the zone set on the folder had then, if it is something else.
+    Has { offset: String, expected: Option<String> },
+    /// The time or the zone in the file is wrong. `was` and `from` are the old ones.
+    Fix { offset: String, time: String, was: String, from: Option<String> },
     NoDate,
     Twice,
     Never,
@@ -56,17 +59,36 @@ pub struct FilePlan {
     pub new_sidecar: bool,
     #[serde(skip)]
     pub facts: Facts,
+    /// The other dates in the file with their corrected time and offset.
+    #[serde(skip)]
+    pub dates: Vec<(Stored, (String, String))>,
+}
+
+/// What the user asked for.
+#[derive(Clone, Debug, Default)]
+pub struct Wishes {
+    /// New places, `None` removes the position. Files that are not in it keep theirs.
+    pub positions: HashMap<PathBuf, Option<Point>>,
+    pub add_zones: bool,
+    pub fixes: HashMap<PathBuf, Fix>,
+}
+
+fn iso(t: jiff::civil::DateTime) -> String {
+    t.strftime("%Y-%m-%dT%H:%M:%S").to_string()
 }
 
 impl FilePlan {
     pub fn adds_zone(&self) -> bool {
         matches!(self.zone, ZoneChange::Add { .. })
     }
+    pub fn fixes(&self) -> bool {
+        matches!(self.zone, ZoneChange::Fix { .. })
+    }
     pub fn moves(&self) -> bool {
         matches!(self.point, PointChange::Set { .. } | PointChange::Remove { .. })
     }
     pub fn writes(&self) -> bool {
-        self.adds_zone() || self.moves()
+        self.adds_zone() || self.fixes() || self.moves()
     }
     /// The file that is replaced or created.
     pub fn target(&self) -> &Path {
@@ -79,7 +101,7 @@ impl FilePlan {
         let video = self.facts.kind == Some(Kind::Video);
         let side = self.sidecar.is_some();
         if let ZoneChange::Add { offset, time } = &self.zone {
-            let stamp = format!("{}{offset}", time.replacen('-', ":", 2).replacen('T', " ", 1));
+            let stamp = format!("{}{}{offset}", time.replacen('-', ":", 2).replacen('T', " ", 1), if side { &self.facts.fraction } else { "" });
             if side {
                 a.push(format!("-XMP-exif:DateTimeOriginal={stamp}"));
                 a.push(format!("-XMP-photoshop:DateCreated={stamp}"));
@@ -88,6 +110,36 @@ impl FilePlan {
                 a.push(format!("-XMP-exif:DateTimeOriginal={stamp}"));
             } else {
                 a.extend(["OffsetTimeOriginal", "OffsetTime", "OffsetTimeDigitized"].map(|t| format!("-ExifIFD:{t}={offset}")));
+            }
+        }
+        if let ZoneChange::Fix { offset, time, from, .. } = &self.zone {
+            let exif = |t: &str| t.replacen('-', ":", 2).replacen('T', " ", 1);
+            let stamp = format!("{}{}{offset}", exif(time), if side { &self.facts.fraction } else { "" });
+            if side {
+                a.push(format!("-XMP-exif:DateTimeOriginal={stamp}"));
+                a.push(format!("-XMP-photoshop:DateCreated={stamp}"));
+            } else if video {
+                a.push(format!("-Keys:CreationDate={stamp}"));
+                a.push(format!("-XMP-exif:DateTimeOriginal={stamp}"));
+            } else {
+                a.push(format!("-ExifIFD:DateTimeOriginal={}", exif(time)));
+                // OffsetTime belongs to the time of the last edit. One that is there stays, as that time does.
+                let tags = if from.is_none() { &["OffsetTimeOriginal", "OffsetTimeDigitized", "OffsetTime"][..] } else { &["OffsetTimeOriginal", "OffsetTimeDigitized"] };
+                a.extend(tags.iter().map(|t| format!("-ExifIFD:{t}={offset}")));
+            }
+            for (d, (t, o)) in self.dates.iter().filter(|(d, _)| d.tag != "ExifIFD:DateTimeOriginal") {
+                let t = exif(t);
+                match d.tag {
+                    "XMP-exif:DateTimeOriginal" | "XMP-photoshop:DateCreated" if side || video => {}
+                    "ExifIFD:CreateDate" => a.push(format!("-{}={t}", d.tag)),
+                    "IPTC:DateCreated" => a.extend([format!("-IPTC:DateCreated={}", &t[..10]), format!("-IPTC:TimeCreated={}{o}", &t[11..])]),
+                    "IPTC:DigitalCreationDate" => a.extend([format!("-IPTC:DigitalCreationDate={}", &t[..10]), format!("-IPTC:DigitalCreationTime={}{o}", &t[11..])]),
+                    tag => a.push(format!("-{tag}={t}{}{o}", d.fraction)),
+                }
+            }
+            if self.facts.iptc_digest && self.dates.iter().any(|(d, _)| d.tag.starts_with("IPTC")) {
+                // Programs would otherwise think that someone else edited the IPTC block and prefer it to the rest.
+                a.push("-Photoshop:IPTCDigest=new".into());
             }
         }
         // Altitude and accuracy describe the old place.
@@ -149,8 +201,8 @@ pub struct Plan {
     pub hint: Option<Hint>,
 }
 
-/// `positions`: new places, `None` removes the position. Files that are not in it keep theirs.
-pub fn make(facts: &[Facts], positions: &HashMap<PathBuf, Option<Point>>, add_zones: bool, rules: &Rules) -> Plan {
+pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
+    let Wishes { positions, add_zones, fixes } = wishes;
     let mut folders: HashMap<PathBuf, FolderZone> = HashMap::new();
     let mut shared: HashMap<PathBuf, usize> = HashMap::new();
     for f in facts.iter().filter(|f| f.kind == Some(Kind::Raw)) {
@@ -166,21 +218,50 @@ pub fn make(facts: &[Facts], positions: &HashMap<PathBuf, Option<Point>>, add_zo
         // Two raw files with one sidecar between them: writing for one would also change the other.
         let read_only = f.kind == Some(Kind::VideoReadOnly) || side.as_ref().is_some_and(|s| shared[s] > 1);
 
+        let unknown = |u| match u {
+            Unknown::NoDate => ZoneChange::NoDate,
+            Unknown::Twice => ZoneChange::Twice,
+            Unknown::Never => ZoneChange::Never,
+        };
+        let has = |offset: &String| {
+            // The place of the photo speaks louder than the folder.
+            let set = tz.as_ref().filter(|_| folder.source != zone::Source::Default);
+            let there = f.point.and_then(zone::at).and_then(zone::find);
+            let expected = there.as_ref().or(set).and_then(|z| f.time_in(z, rules.twice, rules.video).ok().map(|(t, _)| zone::offset_of_local(z, t, TwiceHour::Summer)));
+            let expected = expected.and_then(|o| if let zone::Local::Offset(o) = o { zone::text(o) } else { None });
+            ZoneChange::Has { offset: offset.clone(), expected: expected.filter(|e| e != offset && f.kind != Some(Kind::Video)) }
+        };
+        let mut dates = vec![];
         let mut zone_change = if f.error.is_some() {
             ZoneChange::Unreadable
+        } else if let (Some(fix), false) = (fixes.get(&f.path), read_only) {
+            let place = positions.get(&f.path).copied().unwrap_or(f.point).and_then(zone::at);
+            let target = fix.zone.as_deref().or(place).and_then(zone::find).or_else(|| tz.clone());
+            match target.ok_or(Unknown::NoDate).and_then(|tz| Ok((f.fixed_time(fix, &tz, rules.twice, rules.video)?, tz))) {
+                Ok(((time, offset), tz)) => match (zone::text(offset), f.taken.clone()) {
+                    (Some(offset), Some(was)) if iso(time) != was || f.offset.as_ref() != Some(&offset) => {
+                        dates = f.dates.iter().filter_map(|d| {
+                            let (t, o) = f.fixed(d.time, fix, &tz, TwiceHour::Summer).ok()?;
+                            Some((d.clone(), (iso(t), zone::text(o)?)))
+                        }).collect();
+                        ZoneChange::Fix { offset, time: iso(time), was, from: f.offset.clone() }
+                    }
+                    (Some(offset), _) => ZoneChange::Has { offset, expected: None },
+                    _ => ZoneChange::Never,
+                },
+                Err(u) => unknown(u),
+            }
         } else if let Some(offset) = &f.offset {
-            ZoneChange::Has { offset: offset.clone() }
+            has(offset)
         } else if read_only {
             ZoneChange::ReadOnly
         } else {
             match tz.as_ref().ok_or(Unknown::NoDate).and_then(|tz| f.time_in(tz, rules.twice, rules.video)) {
                 Ok((time, offset)) => match zone::text(offset) {
-                    Some(offset) => ZoneChange::Add { offset, time: time.strftime("%Y-%m-%dT%H:%M:%S").to_string() },
+                    Some(offset) => ZoneChange::Add { offset, time: iso(time) },
                     None => ZoneChange::Never,
                 },
-                Err(Unknown::NoDate) => ZoneChange::NoDate,
-                Err(Unknown::Twice) => ZoneChange::Twice,
-                Err(Unknown::Never) => ZoneChange::Never,
+                Err(u) => unknown(u),
             }
         };
 
@@ -203,7 +284,7 @@ pub fn make(facts: &[Facts], positions: &HashMap<PathBuf, Option<Point>>, add_zo
             PointChange::Remove { .. } => None,
             _ => f.point,
         };
-        if let (Some(place), Some(tz)) = (here.and_then(zone::at), &tz) {
+        if let (Some(place), Some(tz)) = (here.and_then(zone::at).filter(|_| !matches!(zone_change, ZoneChange::Fix { .. })), &tz) {
             let there = zone::find(place);
             let own = f.offset.is_some();
             if let (Some(there), Some(at)) = (there, f.moment(tz, TwiceHour::Summer, rules.video)) {
@@ -222,6 +303,7 @@ pub fn make(facts: &[Facts], positions: &HashMap<PathBuf, Option<Point>>, add_zo
             path: f.path.clone(),
             zone: zone_change,
             point,
+            dates,
             new_sidecar: side.is_some() && f.sidecar.is_none(),
             sidecar: side,
             facts: f.clone(),
@@ -253,7 +335,7 @@ mod tests {
         let zones = BTreeMap::new();
         let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
         let positions = positions.iter().map(|(n, p)| (PathBuf::from("/p").join(n), *p)).collect();
-        make(facts, &positions, true, &rules)
+        make(facts, &Wishes { positions, add_zones: true, ..Default::default() }, &rules)
     }
 
     #[test]
@@ -276,7 +358,7 @@ mod tests {
         let add = |time: &str| ZoneChange::Add { offset: "+02:00".into(), time: time.into() };
         let want = [
             add(noon),
-            ZoneChange::Has { offset: "+01:00".into() },
+            ZoneChange::Has { offset: "+01:00".into(), expected: None },
             ZoneChange::NoDate,
             ZoneChange::Twice,
             ZoneChange::Never,
@@ -345,7 +427,67 @@ mod tests {
     fn zones_can_be_left_out() {
         let zones = BTreeMap::new();
         let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
-        let p = make(&[facts("a.jpg", "2026-07-15T12:00:00")], &HashMap::new(), false, &rules);
+        let p = make(&[facts("a.jpg", "2026-07-15T12:00:00")], &Wishes::default(), &rules);
         assert_eq!((p.files[0].zone.clone(), p.files[0].writes()), (ZoneChange::Off, false));
+    }
+
+    fn fixed(f: Facts, fix: Fix, zone: &str) -> FilePlan {
+        let zones = BTreeMap::from([("/p".to_string(), zone.to_string())]);
+        let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
+        let wishes = Wishes { fixes: [(f.path.clone(), fix)].into(), ..Default::default() };
+        make(&[f], &wishes, &rules).files.remove(0)
+    }
+
+    #[test]
+    fn wrong_clocks() {
+        let t = "2026-07-15T08:30:00";
+        let home = || Fix { clock: Some("Europe/Prague".into()), ..Default::default() };
+        let change = |p: FilePlan| match p.zone {
+            ZoneChange::Fix { offset, time, .. } => format!("{time}{offset}"),
+            other => format!("{other:?}"),
+        };
+        let own = |o: &str| Facts { offset: Some(o.into()), ..facts("a.jpg", t) };
+        // The camera stayed at home.
+        assert_eq!(change(fixed(own("+02:00"), home(), "Asia/Kolkata")), "2026-07-15T12:00:00+05:30");
+        assert_eq!(change(fixed(facts("a.jpg", t), home(), "Asia/Kolkata")), "2026-07-15T12:00:00+05:30");
+        // The clock was right and only the zone is wrong.
+        assert_eq!(change(fixed(own("+02:00"), Fix::default(), "Asia/Kolkata")), "2026-07-15T08:30:00+05:30");
+        // Seven minutes slow, over midnight.
+        let late = Facts { taken: Some("2026-07-15T23:55:00".into()), ..facts("a.jpg", t) };
+        assert_eq!(change(fixed(late, Fix { shift: 420, ..Default::default() }, "Asia/Kolkata")), "2026-07-16T00:02:00+05:30");
+        // One folder with photos of several trips: the chosen zone goes first, then the position.
+        assert_eq!(change(fixed(facts("a.jpg", t), Fix { zone: Some("Asia/Tokyo".into()), ..home() }, "Asia/Kolkata")), "2026-07-15T15:30:00+09:00");
+        assert_eq!(change(fixed(Facts { point: Some(PRAGUE), ..facts("a.jpg", t) }, Fix::default(), "Asia/Kolkata")), "2026-07-15T08:30:00+02:00");
+        // Nothing is wrong.
+        let right = fixed(own("+05:30"), Fix::default(), "Asia/Kolkata");
+        assert!(!right.writes() && right.args().is_empty());
+        // The hour that a clock at home shows twice is not guessed.
+        let night = Facts { taken: Some("2026-10-25T02:30:00".into()), ..facts("a.jpg", t) };
+        assert_eq!(fixed(night, home(), "Asia/Kolkata").zone, ZoneChange::Twice);
+        // A video runs in UTC wherever the camera is set to.
+        let video = Facts { video_clock: true, ..facts("a.mp4", t) };
+        assert_eq!(change(fixed(video, home(), "Asia/Kolkata")), "2026-07-15T14:00:00+05:30");
+        // What cannot be written stays.
+        assert_eq!(fixed(facts("a.mts", t), home(), "Asia/Kolkata").zone, ZoneChange::ReadOnly);
+    }
+
+    #[test]
+    fn notices_a_zone_that_does_not_fit() {
+        let t = "2026-07-15T12:00:00";
+        let expected = |f: Facts, zones: BTreeMap<String, String>| {
+            let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
+            match make(&[f], &Wishes::default(), &rules).files.remove(0).zone {
+                ZoneChange::Has { expected, .. } => expected,
+                other => panic!("{other:?}"),
+            }
+        };
+        let own = Facts { offset: Some("+02:00".into()), ..facts("a.jpg", t) };
+        let india = BTreeMap::from([("/p".to_string(), "Asia/Kolkata".to_string())]);
+        // The default zone is only a guess and proves nothing.
+        assert_eq!(expected(Facts { offset: Some("+09:00".into()), ..own.clone() }, BTreeMap::new()), None);
+        assert_eq!(expected(own.clone(), india.clone()), Some("+05:30".into()));
+        // The place of the photo decides before the folder.
+        assert_eq!(expected(Facts { point: Some(PRAGUE), ..own.clone() }, india), None);
+        assert_eq!(expected(Facts { point: Some(DELHI), ..own }, BTreeMap::new()), Some("+05:30".into()));
     }
 }

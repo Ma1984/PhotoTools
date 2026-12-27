@@ -2,7 +2,9 @@
 
 Adds what cameras leave out: the **time zone** and the **position** of photos and videos.
 
-Cameras store the time without saying where it applies, so photos from a journey sort wrongly next to those from a phone. PhotoTools fills in the zone and puts photos on a map. It never changes anything else.
+Cameras store the time without saying where it applies, so photos from a journey sort wrongly next to those from a phone. PhotoTools fills in the zone, corrects a clock that was wrong, and puts photos on a map. It never changes anything else.
+
+It is a companion to photo editors that lack these things, such as Lightroom with local folders, which has no map of the whole collection.
 
 A desktop app for Windows and Linux in English and Czech, with a light and a dark theme.
 
@@ -17,6 +19,24 @@ A desktop app for Windows and Linux in English and Czech, with a light and a dar
 
 If photos were taken where the clock shows something else than the zone of the folder, PhotoTools says so. The choice stays yours.
 
+## Correcting the time
+
+*Correct the time* is for photos that a phone or a photo service puts in the wrong order, including photos already exported from an editor. It works for the selected photos, or for the cameras of the folder that you tick, because every camera has its own clock. Say where the photos were taken and what the camera showed:
+
+- **the right local time**, only the zone in the file is wrong or missing: the time stays and the zone changes
+- **the time of another zone**, for example from home: 08:30 +02:00 becomes 12:00 +05:30
+- **a wrong time**: move it by hand by hours, minutes and seconds
+
+No phone photo and no position is needed. If there are positions, PhotoTools also points out photos whose zone does not fit their place.
+
+## Map of all photos
+
+Add the folders where you keep photos and see all of them on one map. Click a number to see the photos of that place and to open their folder. The list next to it shows which folders have photos without a position, a time zone, a date or an author.
+
+The folders are only read. What was found is remembered, so the next time only new and changed photos are read.
+
+**Favorite places** put the selected photos where you often take them with one click. Their names stay in the settings and are never written to photos.
+
 ## What is written
 
 | Files | Time zone | Position |
@@ -25,7 +45,8 @@ If photos were taken where the clock shows something else than the zone of the f
 | MP4, MOV, M4V, 3GP | QuickTime `CreationDate` and XMP `DateTimeOriginal` | XMP, QuickTime `GPSCoordinates` |
 | Raw files (ORF, CR3, NEF, ARW, …) | XMP `DateTimeOriginal`, `DateCreated` in the sidecar `NAME.xmp` | XMP in the sidecar |
 
-- A time zone that a file already has is **never changed**.
+- A time zone that a file already has is **never changed**, unless you correct the time of that photo.
+- Correcting the time changes the date of taking and of digitizing with their zones, wherever the file has them: EXIF, XMP and IPTC. The date of the last edit stays.
 - Raw files are **never written**. For Lightroom Classic, use *Metadata › Read Metadata from File* afterwards.
 - Photos without a date, and from the hour that occurs twice when summer time ends, are left out. For the latter you can choose summer or winter time in the settings.
 - MTS and AVI cannot be written.

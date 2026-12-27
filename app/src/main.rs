@@ -4,10 +4,11 @@ mod pictures;
 
 use photo_core::backup::{Backups, Set, Undone};
 use photo_core::exiftool::{locate, ExifTool};
-use photo_core::facts::{self, Facts};
+use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder::{self, Dir, Item};
+use photo_core::library::{Library, Overview, Scan};
 use photo_core::nearby::{self, Suggestion};
-use photo_core::plan::{self, Plan, Rules};
+use photo_core::plan::{self, Plan, Rules, Wishes};
 use photo_core::save::{self, Options, Summary};
 use photo_core::settings::{Settings, Store};
 use photo_core::zone::{self, FolderZone};
@@ -44,6 +45,10 @@ struct App {
     open: Mutex<Vec<PathBuf>>,
     /// The plan that the user sees in the review, and nothing else, is what `save` writes.
     reviewed: Mutex<Option<Plan>>,
+    library: Mutex<Library>,
+    /// Stops the scan of the library.
+    scanning: Mutex<Option<Arc<AtomicBool>>>,
+    library_file: PathBuf,
     /// Stops the reading or saving in progress.
     reading: Mutex<Arc<AtomicBool>>,
     saving: Mutex<Option<Arc<AtomicBool>>>,
@@ -67,6 +72,23 @@ impl App {
 
     fn exiftool(&self) -> ExifTool {
         ExifTool::new(locate(&self.settings.lock().unwrap().exiftool))
+    }
+
+    /// Asks the scan of the library to stop; false when there is none.
+    fn stop_scan(&self) -> bool {
+        let scanning = self.scanning.lock().unwrap();
+        scanning.iter().for_each(|c| c.store(true, Relaxed));
+        scanning.is_some()
+    }
+
+    /// Windows does not replace a file that somebody is just reading, so the library waits for the next time.
+    fn quiet(&self) {
+        for _ in 0..100 {
+            if !self.stop_scan() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
     }
 
     /// Reads files; those that did not change since the last time are not read again.
@@ -93,7 +115,8 @@ impl App {
         let (s, known, open) = (self.settings(), self.known.lock().unwrap(), self.open.lock().unwrap());
         let facts: Vec<Facts> = open.iter().filter_map(|f| known.get(f).cloned()).collect();
         let positions = request.positions.iter().map(|(f, p)| (f.clone(), p.and_then(|p| Point::new(p.lat, p.lon)))).collect();
-        plan::make(&facts, &positions, request.add_zones, &rules(&s))
+        let wishes = Wishes { positions, add_zones: request.add_zones, fixes: request.fixes.iter().cloned().collect() };
+        plan::make(&facts, &wishes, &rules(&s))
     }
 }
 
@@ -107,6 +130,9 @@ struct Request {
     /// New positions; `null` removes the one that the file has.
     positions: Vec<(PathBuf, Option<Point>)>,
     add_zones: bool,
+    /// Corrections of wrong clocks.
+    #[serde(default)]
+    fixes: Vec<(PathBuf, Fix)>,
 }
 
 #[derive(Serialize)]
@@ -241,6 +267,7 @@ fn save(window: AppHandle, app: State<App>) -> Result<Summary, Fail> {
         }
         *saving = Some(tool.cancel.clone());
     }
+    app.quiet();
     let opt = Options { keep_time: app.settings().keep_time };
     let result = save::run(&tool, &plan.files, &app.backups, &opt, &|done, total| {
         let _ = window.emit("progress", json!({ "phase": "save", "done": done, "total": total }));
@@ -298,6 +325,50 @@ fn suggest(window: AppHandle, app: State<App>, folder: PathBuf, minutes: u32) ->
     Ok(Suggested { found: nearby::suggest(&photos, moment, &phone, minutes), known: phone.iter().filter(|f| f.point.is_some()).count(), online_only: l.online_only })
 }
 
+fn roots(app: &App) -> Vec<PathBuf> {
+    // The same folder written with another separator at the end is one folder.
+    app.settings().library.iter().map(|r| Path::new(r).components().collect()).collect()
+}
+
+/// What is known about the library, without reading any photo.
+#[tauri::command(async)]
+fn library(app: State<App>) -> Overview {
+    app.library.lock().unwrap().overview(&roots(&app))
+}
+
+/// Looks for new and changed photos in the library.
+#[tauri::command(async)]
+fn scan_library(window: AppHandle, app: State<App>) -> Result<Scan, Fail> {
+    let tool = app.exiftool();
+    {
+        let mut scanning = app.scanning.lock().unwrap();
+        if scanning.is_some() {
+            return Err(internal("another operation is running"));
+        }
+        *scanning = Some(tool.cancel.clone());
+    }
+    // The map stays usable meanwhile, so the scan works on its own copy.
+    let mut library = Library::load(&app.library_file);
+    let last = Mutex::new(Instant::now());
+    let result = library.scan(&tool, &roots(&app), &|done, total| {
+        let mut last = last.lock().unwrap();
+        if last.elapsed().as_millis() > 100 {
+            *last = Instant::now();
+            let _ = window.emit("progress", json!({ "phase": "library", "done": done, "total": total }));
+        }
+    });
+    if library.has() || result.is_ok() {
+        *app.library.lock().unwrap() = library;
+    }
+    *app.scanning.lock().unwrap() = None;
+    result.map_err(fail)
+}
+
+#[tauri::command(async)]
+fn stop_scan(app: State<App>) {
+    app.stop_scan();
+}
+
 #[tauri::command(async)]
 fn backups(app: State<App>) -> Vec<Set> {
     app.backups.sets()
@@ -312,6 +383,7 @@ fn undo(window: AppHandle, app: State<App>, id: String) -> Result<Undone, Fail> 
         }
         *saving = Some(Default::default());
     }
+    app.quiet();
     let r = app.backups.undo(&id, &|done, total| {
         let _ = window.emit("progress", json!({ "phase": "undo", "done": done, "total": total }));
     });
@@ -345,7 +417,7 @@ fn pick_file(window: AppHandle) -> Option<PathBuf> {
 /// Opens a photo in the application that the user has for it.
 #[tauri::command(async)]
 fn open_file(app: State<App>, path: PathBuf) -> Result<(), Fail> {
-    if !app.open.lock().unwrap().contains(&path) {
+    if !app.open.lock().unwrap().contains(&path) && !app.library.lock().unwrap().contains(&path) {
         return Err(internal("not in the folder"));
     }
     folder::show(&path).map_err(internal)
@@ -400,6 +472,9 @@ fn main() {
                 reviewed: Default::default(),
                 reading: Default::default(),
                 saving: Default::default(),
+                library: Mutex::new(Library::load(&data.join("library.json"))),
+                library_file: data.join("library.json"),
+                scanning: Default::default(),
                 unsaved: Default::default(),
             });
             let config = app.config().app.windows[0].clone();
@@ -422,8 +497,8 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, backups, undo,
-            clear_backups, pick_folder, pick_file, open_file, set_unsaved, quit
+            start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
+            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, set_unsaved, quit
         ])
         .run(tauri::generate_context!())
         .expect("cannot start the application");

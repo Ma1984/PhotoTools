@@ -3,9 +3,10 @@
 
 use photo_core::backup::Backups;
 use photo_core::exiftool::{locate, ExifTool};
-use photo_core::facts::{self, Facts};
+use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder;
-use photo_core::plan::{self, Plan, Rules, ZoneChange};
+use photo_core::library::Library;
+use photo_core::plan::{self, Plan, Rules, Wishes, ZoneChange};
 use photo_core::save::{self, Options, Problem, Summary};
 use photo_core::zone::{TwiceHour, VideoTime};
 use photo_core::{Error, Point};
@@ -78,7 +79,7 @@ impl Desk {
             }
         }
         let zones = BTreeMap::new();
-        plan::make(&facts, &at, true, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc })
+        plan::make(&facts, &Wishes { positions: at, add_zones: true, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc })
     }
     fn save(&self, plan: &Plan) -> Summary {
         save::run(&self.tool, &plan.files, &self.backups, &Options { keep_time: true }, &|_, _| {}).unwrap()
@@ -96,6 +97,65 @@ impl Desk {
         let u = self.backups.undo(s.backup.as_ref().unwrap(), &|_, _| {}).unwrap();
         u.issues.into_iter().next().map_or(Problem::Failed { text: "none".into() }, |i| i.problem)
     }
+}
+
+/// Everything at once: corrected clocks, positions.
+fn plan_all(facts: &[Facts], fix: &Fix) -> Plan {
+    let wishes = Wishes {
+        positions: facts.iter().map(|f| (f.path.clone(), Some(PRAGUE))).collect(),
+        add_zones: true,
+        fixes: facts.iter().map(|f| (f.path.clone(), fix.clone())).collect(),
+    };
+    let zones = BTreeMap::new();
+    plan::make(facts, &wishes, &Rules { zones: &zones, default_zone: "Asia/Kolkata", twice: TwiceHour::Skip, video: VideoTime::Utc })
+}
+
+fn home() -> Fix {
+    Fix { clock: Some("Europe/Prague".into()), zone: Some("Asia/Kolkata".into()), shift: 0 }
+}
+
+#[test]
+fn a_wrong_clock_is_corrected_everywhere() {
+    let d = Desk::new(&ALL);
+    d.exif(
+        &[
+            "-ExifIFD:OffsetTimeOriginal=+02:00", "-ExifIFD:OffsetTime=+02:00", "-IFD0:ModifyDate=2026:08:01 10:00:00", "-ExifIFD:CreateDate=2026:07:15 12:00:01",
+            "-ExifIFD:SubSecTimeOriginal=25", "-XMP-photoshop:DateCreated=2026:07:15 12:00:00.25", "-XMP-xmp:CreateDate=2026:07:15 12:00:00.25+02:00",
+            "-XMP-xmp:ModifyDate=2026:08:01 10:00:00+02:00", "-IPTC:DateCreated=2026:07:15", "-IPTC:TimeCreated=12:00:00+02:00", "-Photoshop:IPTCDigest=new", "-XMP-dc:Title=Taj",
+        ],
+        "a.jpg",
+    );
+    let before = d.snapshot();
+    let s = d.save(&plan_all(&d.read(), &home()));
+    assert_eq!(s.issues, []);
+    // The undated photo only gets its place.
+    assert_eq!((s.saved.len(), s.fixed, s.positions), (5, 4, 5));
+    for (tag, name, want) in [
+        ("-ExifIFD:DateTimeOriginal", "a.jpg", "2026:07:15 15:30:00"),
+        ("-ExifIFD:CreateDate", "a.jpg", "2026:07:15 15:30:01"),
+        ("-ExifIFD:OffsetTimeOriginal", "a.jpg", "+05:30"),
+        ("-ExifIFD:OffsetTimeDigitized", "a.jpg", "+05:30"),
+        ("-XMP-photoshop:DateCreated", "a.jpg", "2026:07:15 15:30:00.25+05:30"),
+        ("-XMP-xmp:CreateDate", "a.jpg", "2026:07:15 15:30:00.25+05:30"),
+        ("-IPTC:TimeCreated", "a.jpg", "15:30:00+05:30"),
+        // When the photo was edited is another matter.
+        ("-IFD0:ModifyDate", "a.jpg", "2026:08:01 10:00:00"),
+        ("-ExifIFD:OffsetTime", "a.jpg", "+02:00"),
+        ("-XMP-xmp:ModifyDate", "a.jpg", "2026:08:01 10:00:00+02:00"),
+        ("-XMP-dc:Title", "a.jpg", "Taj"),
+        ("-XMP-exif:DateTimeOriginal", "b.xmp", "2026:07:15 15:30:00+05:30"),
+        ("-Keys:CreationDate", "c.mp4", "2026:07:15 15:30:00+05:30"),
+    ] {
+        assert_eq!(d.tag(tag, name), want, "{tag} {name}");
+    }
+    assert_eq!(d.tag("-Photoshop:IPTCDigest", "a.jpg"), d.tag("-CurrentIPTCDigest", "a.jpg"));
+    assert_eq!(d.snapshot()["b.ORF"], before["b.ORF"]);
+    // Read again, the time is what it should be, and a plan without corrections has nothing to do.
+    assert!(d.read().iter().filter(|f| f.taken.is_some()).all(|f| f.taken.as_deref() == Some("2026-07-15T15:30:00") && f.offset.as_deref() == Some("+05:30")));
+    let again = plan::make(&d.read(), &Wishes { add_zones: true, ..Default::default() }, &Rules { zones: &BTreeMap::new(), default_zone: "Asia/Kolkata", twice: TwiceHour::Skip, video: VideoTime::Utc });
+    assert!(again.files.iter().all(|f| !f.writes()), "{:?}", again.files);
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
 }
 
 const ALL: [(&str, &str); 5] = [("tiny.jpg", "a.jpg"), ("tiny.orf", "b.ORF"), ("tiny.mp4", "c.mp4"), ("tiny.mov", "d.MOV"), ("thumb.jpg", "undated.jpg")];
@@ -378,7 +438,7 @@ fn killed_child() {
     let files: Vec<PathBuf> = folder::list(&root.join("photos"), false).unwrap().items.into_iter().flat_map(|i| i.files).collect();
     let facts = facts::read(&tool, &files, &|_| {}).unwrap();
     let zones = BTreeMap::new();
-    let plan = plan::make(&facts, &HashMap::new(), true, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+    let plan = plan::make(&facts, &Wishes { add_zones: true, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
     std::fs::write(root.join("started"), "").unwrap();
     save::run(&tool, &plan.files, &Backups::new(root.join("backups")), &Options { keep_time: true }, &|_, _| {}).unwrap();
 }
@@ -481,7 +541,7 @@ fn samples_of_many_cameras() {
     for f in again.iter().filter(|f| s.saved.contains(&f.path)) {
         assert!(f.point.unwrap().same(&SANTIAGO), "{:?}", f);
         let was = plan.files.iter().find(|p| p.path == f.path).unwrap();
-        if let ZoneChange::Has { offset } = &was.zone {
+        if let ZoneChange::Has { offset, .. } = &was.zone {
             assert_eq!(f.offset.as_ref(), Some(offset));
         }
     }
@@ -494,4 +554,56 @@ fn samples_of_many_cameras() {
     assert!(s.saved.len() * 10 >= n * 8, "too many were refused");
     d.undo(&s);
     assert_eq!(d.snapshot(), before);
+}
+
+#[test]
+fn the_library_only_reads() {
+    let d = Desk::new(&ALL);
+    let sub = d.path("Řím");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::copy(data("tiny.jpg"), sub.join("r.jpg")).unwrap();
+    std::fs::copy(data("tiny.orf"), sub.join("r.orf")).unwrap();
+    d.save(&d.plan(&[("a.jpg", Some(PRAGUE))]));
+    let files = |dir: &Path| -> BTreeMap<PathBuf, Vec<u8>> {
+        std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.is_file()).map(|p| (p.clone(), std::fs::read(p).unwrap())).collect()
+    };
+    let before = (files(&d.photos), files(&sub));
+    let index = d.backup_dir.join("library.json");
+    // One root inside the other: nothing counts twice.
+    let roots = [d.photos.clone(), sub.clone()];
+    let mut l = Library::load(&index);
+    let s = l.scan(&d.tool, &roots, &|_, _| {}).unwrap();
+    assert_eq!((s.photos, s.read, s.missing.len(), s.cancelled), (6, 7, 0, false));
+    let o = l.overview(&roots);
+    let sum: Vec<_> = o.folders.iter().map(|f| (f.photos, f.position, f.zone, f.date, f.author)).collect();
+    assert_eq!(sum, [(5, 4, 0, 1, 3), (1, 1, 0, 0, 1)], "{:?}", o.folders);
+    assert_eq!(o.points.iter().map(|p| p.3.as_str()).collect::<Vec<_>>(), ["a.jpg"]);
+
+    // The next time only what changed is read.
+    let mut l = Library::load(&index);
+    assert_eq!(l.scan(&d.tool, &roots, &|_, _| {}).unwrap().read, 0);
+    d.exif(&["-Artist=Somebody"], "undated.jpg");
+    std::fs::remove_file(d.path("a.jpg")).unwrap();
+    let s = l.scan(&d.tool, &roots, &|_, _| {}).unwrap();
+    assert_eq!((s.photos, s.read), (5, 1));
+    assert!(l.overview(&roots).points.is_empty());
+
+    // A disk that is not connected does not empty the library, and a cancelled scan keeps what is known.
+    let moved = d.photos.with_file_name("away");
+    std::fs::rename(&d.photos, &moved).unwrap();
+    let s = l.scan(&d.tool, &roots, &|_, _| {}).unwrap();
+    assert_eq!((s.missing.len(), s.photos, s.read), (2, 5, 0));
+    std::fs::rename(&moved, &d.photos).unwrap();
+    let tool = exiftool();
+    tool.cancel.store(true, Relaxed);
+    assert!(l.scan(&tool, &roots, &|_, _| {}).unwrap().cancelled);
+    assert_eq!(l.overview(&roots).folders.len(), 2);
+
+    let after = (files(&d.photos), files(&sub));
+    assert_eq!(after.1, before.1);
+    for (p, data) in &after.0 {
+        assert!(p.ends_with("undated.jpg") || before.0[p] == *data, "{}", p.display());
+    }
+    std::fs::write(&index, "{ broken").unwrap();
+    assert!(!Library::load(&index).has());
 }
