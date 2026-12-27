@@ -310,7 +310,7 @@ function cell(item) {
 
 const dayText = (d) => new Date(d).toLocaleDateString(getLang(), { timeZone: "UTC", weekday: "short", day: "numeric", month: "long", year: "numeric" });
 const dayOf = (item) => localTime(item)?.slice(0, 10) ?? "";
-const layout = (items) => items.map((i) => state.items.indexOf(i) + dayOf(i)).join();
+const layout = (items) => items.map((i) => i.files[0] + dayOf(i)).join("\n");
 /** Photos by time stand under their days. */
 function withDays(items) {
   if (!settings.byTime || !state.facts.size) return items.map((i) => cells.get(i));
@@ -612,7 +612,7 @@ function loupe(list, at, moved) {
     show();
     moved?.(at);
   }
-  const d = h("dialog.loupe", { tabIndex: -1, autofocus: true, onclose: () => d.remove(), onkeydown: (e) => {
+  const d = h("dialog.loupe", { tabIndex: -1, onclose: () => d.remove(), onkeydown: (e) => {
     const way = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
     if (way) go(way);
     else if (e.key === " ") d.close();
@@ -624,6 +624,7 @@ function loupe(list, at, moved) {
   document.body.append(d);
   show();
   d.showModal();
+  d.focus();
 }
 
 /* ---------- positions ---------- */

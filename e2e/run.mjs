@@ -255,6 +255,7 @@ try {
   await key(" ");
   const large = () => js("const i = document.querySelector('.loupe-pic img'); return [document.querySelector('.loupe-text b').innerText, i?.src.includes('view') && i.naturalWidth > 0]");
   await expect("space shows a photo large", large, ["DSC_103.jpg", true]);
+  check(await js("return document.activeElement.matches('dialog')"), "no button is marked in it");
   await key("ArrowRight");
   await expect("arrows go on", large, ["DSC_104.jpg", true]);
   await shot("large");
