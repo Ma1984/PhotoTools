@@ -387,3 +387,4 @@ details.advanced > summary { padding: 14px 0; }
 details.advanced[open] > summary { padding-bottom: 0; }
 details.shift > summary { font-size: 13px; margin-top: 8px; }
 details.shift .row { margin-top: 6px; }
+.chip.kw .kw-parent { color: var(--dim); font-weight: 400; }

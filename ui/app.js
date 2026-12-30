@@ -290,6 +290,8 @@ async function read(mine, fit) {
     const facts = await invoke("read_folder");
     if (mine !== generation) return;
     state.facts = new Map(facts.map((f) => [f.path, f]));
+    // Keywords of these photos joined the library.
+    if (facts.some((f) => f.keywords?.length)) settings = await invoke("set_settings", { change: {} });
   } catch (e) {
     if (mine !== generation || e?.code === "cancelled") return;
     if (e?.code === "exifToolMissing") state.missing = true;
@@ -1525,6 +1527,7 @@ function renderPanel() {
 const KSEP = "|";
 const keyText = (k) => k.split(KSEP).join(" › ");
 const leafOf = (k) => k.split(KSEP).pop();
+const parentsOf = (k) => k.split(KSEP).slice(0, -1).join(KSEP);
 const lower = (s) => s.toLocaleLowerCase();
 const sameKeys = (a, b) => [...a].sort().join("\n") === [...b].sort().join("\n");
 /** The keywords a file will have. */
@@ -1560,9 +1563,9 @@ function tagSelected(add, remove) {
 function keywordChoices() {
   const all = new Map();
   const add = (k) => all.has(lower(k)) || all.set(lower(k), k);
-  settings.keywords.forEach(add);
-  for (const f of state.facts.values()) (f.keywords ?? []).forEach(add);
   for (const list of state.keywords.values()) list.forEach(add);
+  for (const f of state.facts.values()) (f.keywords ?? []).forEach(add);
+  settings.keywords.forEach(add);
   return [...all.values()];
 }
 
@@ -1572,7 +1575,7 @@ function keywordPicker() {
   kwInput = h("input", { type: "text", spellcheck: false,
     oninput: () => search(kwInput.value),
     // The section is low in the panel, and the list opens above the field.
-    onfocus: () => kwInput.scrollIntoView({ block: "center" }),
+    onfocus: () => { kwInput.scrollIntoView({ block: "center" }); search(kwInput.value); },
     onblur: () => { list.hidden = true; },
     onkeydown: (e) => {
       if (e.key === "Escape") kwInput.value ? search(kwInput.value = "") : kwInput.blur(), e.stopPropagation();
@@ -1588,7 +1591,13 @@ function keywordPicker() {
   }
   function search(text) {
     const typed = cleanKeyword(text);
-    if (!typed) { found = []; list.hidden = true; return; }
+    if (!typed) {
+      // Before typing: the keywords of this folder first, then the library.
+      const mine = new Set([...state.selected].flatMap((i) => [...keywordsOf(i).keys()]));
+      found = keywordChoices().filter((k) => !mine.has(lower(k))).slice(0, 40).map((path) => ({ path }));
+      on = 0;
+      return draw();
+    }
     const q = plain(typed.replaceAll(KSEP, " "));
     const mine = new Set([...state.selected].flatMap((i) => [...keywordsOf(i).keys()]));
     const score = (k) => (plain(leafOf(k)).startsWith(q) ? 0 : plain(leafOf(k)).includes(q) ? 1 : 2) * 1000 + k.length;
@@ -1625,11 +1634,11 @@ function renderKeywords() {
       counts.set(key, c);
     }
   }
-  const sorted = [...counts.values()].sort((a, b) => plain(leafOf(a.k)).localeCompare(plain(leafOf(b.k))));
+  const sorted = [...counts.values()].sort((a, b) => plain(a.k).localeCompare(plain(b.k)));
   kwChips.replaceChildren(...(items.length && !sorted.length ? [h("small", {}, t("kwNone"))] : sorted.map(({ k, n, fresh }) => {
     const some = n < items.length;
     return h("span.chip.kw" + (some ? ".some" : "") + (fresh ? ".add" : ""), { title: keyText(k) + (some ? "\n" + t("kwSome", { n, total: items.length }) : "") },
-      h("button", { type: "button", onclick: some ? () => tagSelected(k) : null, tabIndex: some ? 0 : -1 }, leafOf(k), some && h("small", {}, ` ${n}/${items.length}`)),
+      h("button", { type: "button", onclick: some ? () => tagSelected(k) : null, tabIndex: some ? 0 : -1 }, parentsOf(k) && h("span.kw-parent", {}, keyText(parentsOf(k)) + " › "), leafOf(k), some && h("small", {}, ` ${n}/${items.length}`)),
       h("button.x", { type: "button", title: t("kwRemove"), "aria-label": t("kwRemove") + ": " + leafOf(k), onclick: () => tagSelected(null, k) }, icon("cross")));
   })));
 }
@@ -1729,8 +1738,8 @@ async function review(only = false) {
     if (!changesKeywords(p)) return "";
     const has = (list, k) => list.some((x) => lower(x) === lower(k));
     const added = p.keywords.to.filter((k) => !has(p.keywords.from, k)), gone = p.keywords.from.filter((k) => !has(p.keywords.to, k));
-    return h("span", { title: p.keywords.to.map(keyText).join("\n") }, added.length ? h("span.add", {}, "+ " + added.map(leafOf).join(", ")) : "", added.length && gone.length ? " " : "",
-      gone.length ? h("span.gone", {}, "− " + gone.map(leafOf).join(", ")) : "");
+    return h("span", { title: p.keywords.to.map(keyText).join("\n") }, added.length ? h("span.add", {}, "+ " + added.map(keyText).join(", ")) : "", added.length && gone.length ? " " : "",
+      gone.length ? h("span.gone", {}, "− " + gone.map(keyText).join(", ")) : "");
   };
   const rows = h("div.list", { tabIndex: 0 });
   let shown = 0;
@@ -1769,6 +1778,8 @@ function progress(p) {
     $("count").textContent = t("filesOf", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "library") {
     if (lib.scanning) libStatus.textContent = t("reading", { done: num(p.done), total: num(p.total) });
+  } else if (p.phase === "keywords") {
+    if ($("kw-learn")) $("kw-learn").textContent = t("reading", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "phone") {
     if ($("phone")) $("phone").textContent = t("searching", { done: num(p.done), total: num(p.total) });
   } else if ($("line")) {
@@ -1886,6 +1897,11 @@ async function openSettings() {
     return h("div", {}, h("div", {}, n(settings) ? t("s_kw_count", { n: n(settings) }) : t("s_kw_empty")),
       h("div.row", { style: "margin-top:8px" },
         h("button.btn.small", { onclick: async () => { try { const r = await invoke("import_keywords"); if (r) { settings = r[0]; draw(); note(t("s_kw_imported", { n: r[1] })); } } catch (e) { failed(e); } } }, t("s_kw_import")),
+        h("button.btn.small", { id: "kw-learn", onclick: async (e) => {
+          const b = e.currentTarget;
+          b.disabled = true;
+          try { const r = await invoke("learn_from_folder", { start: state.folder }); if (r) { settings = r[0]; draw(); note(t("s_kw_imported", { n: r[1] })); } } catch (err) { failed(err); } finally { b.disabled = false; b.textContent = t("s_kw_folder"); }
+        } }, t("s_kw_folder")),
         h("button.btn.small", { disabled: !n(settings), onclick: async () => { try { const p = await invoke("export_keywords"); if (p) note(t("s_kw_saved", { path: p })); } catch (e) { failed(e); } } }, t("s_kw_export"))),
       n(settings) ? h("details.kw-lib", {}, h("summary", {}, t("s_kw_show")), tree) : "");
   }

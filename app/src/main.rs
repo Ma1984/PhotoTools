@@ -108,9 +108,23 @@ impl App {
             }
         })
         .map_err(fail)?;
+        self.learn(&found);
         let mut known = self.known.lock().unwrap();
         known.extend(found.into_iter().map(|f| (f.path.clone(), f)));
         Ok(files.iter().filter_map(|f| known.get(f).cloned()).collect())
+    }
+
+    /// Keywords that photos have join the library; returns how many were new.
+    fn learn(&self, found: &[Facts]) -> usize {
+        let before = self.settings().keywords;
+        let mut all = before.clone();
+        keywords::merge(&mut all, found.iter().flat_map(|f| f.keywords.iter().cloned()));
+        if all.len() == before.len() {
+            return 0;
+        }
+        let n = all.len() - before.len();
+        let _ = self.change(|s| keywords::merge(&mut s.keywords, all));
+        n
     }
 
     fn plan(&self, request: &Request) -> Plan {
@@ -484,6 +498,30 @@ fn import_keywords(window: AppHandle, app: State<App>) -> Result<Option<(Setting
     Ok(Some((s, added)))
 }
 
+/// Adds the keywords of the photos in a folder and its subfolders. Nothing is written to the photos.
+#[tauri::command(async)]
+fn learn_from_folder(window: AppHandle, app: State<App>, start: Option<String>) -> Result<Option<(Settings, usize)>, Fail> {
+    let mut d = window.dialog().file();
+    if let Some(s) = start.filter(|s| Path::new(s).is_dir()) {
+        d = d.set_directory(s);
+    }
+    let Some(path) = d.blocking_pick_folder().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let l = folder::list(&path, true).map_err(|e| json!({ "code": "io", "path": path, "text": e.to_string() }))?;
+    let files: Vec<PathBuf> = l.items.into_iter().flat_map(|i| i.files).collect();
+    let tool = app.exiftool();
+    let last = Mutex::new(Instant::now());
+    let found = facts::read(&tool, &files, &|done| {
+        let mut last = last.lock().unwrap();
+        if last.elapsed().as_millis() > 100 {
+            *last = Instant::now();
+            let _ = window.emit("progress", json!({ "phase": "keywords", "done": done, "total": files.len() }));
+        }
+    })
+    .map_err(fail)?;
+    let n = app.learn(&found);
+    Ok(Some((app.settings(), n)))
+}
+
 /// Saves the library in the format that Lightroom Classic imports.
 #[tauri::command(async)]
 fn export_keywords(window: AppHandle, app: State<App>) -> Result<Option<PathBuf>, Fail> {
@@ -602,7 +640,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
             stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit,
-            learn_keywords, forget_keyword, import_keywords, export_keywords
+            learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder
         ])
         .run(tauri::generate_context!())
         .expect("cannot start the application");
