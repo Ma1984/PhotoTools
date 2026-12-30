@@ -22,8 +22,12 @@ pub struct Rules<'a> {
 pub enum ZoneChange {
     /// Gets `offset`; `time` is the local time that belongs to it.
     Add { offset: String, time: String },
-    /// `expected` is what the zone set on the folder had then, if it is something else.
+    /// `expected` is what the place of the photo, or the zone set on this very folder, had then, if it is something else.
+    /// A zone that a folder only takes over from a parent or from the settings never questions a zone in the file.
     Has { offset: String, expected: Option<String> },
+    /// Not added: photos of this folder with a position say that `zone` applies here,
+    /// and nobody set a zone on the folder itself.
+    Check { zone: String },
     /// The time or the zone in the file is wrong. `was` and `from` are the old ones.
     Fix { offset: String, time: String, was: String, from: Option<String> },
     NoDate,
@@ -190,6 +194,8 @@ impl FilePlan {
 /// Photos that were taken where the clock shows something else than the zone of their folder.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Hint {
+    /// The folder of the photos, where the zone belongs.
+    pub folder: PathBuf,
     /// The zone at the place.
     pub zone: String,
     pub files: usize,
@@ -198,7 +204,8 @@ pub struct Hint {
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct Plan {
     pub files: Vec<FilePlan>,
-    pub hint: Option<Hint>,
+    /// At most one for each folder, in the order of the folders.
+    pub hints: Vec<Hint>,
 }
 
 pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
@@ -208,7 +215,7 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
     for f in facts.iter().filter(|f| f.kind == Some(Kind::Raw)) {
         *shared.entry(sidecar(&f.path)).or_default() += 1;
     }
-    let mut elsewhere: HashMap<&'static str, usize> = HashMap::new();
+    let mut elsewhere: HashMap<PathBuf, HashMap<&'static str, usize>> = HashMap::new();
     let mut files = Vec::with_capacity(facts.len());
     for f in facts {
         let dir = f.path.parent().unwrap_or(Path::new(""));
@@ -224,8 +231,9 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             Unknown::Never => ZoneChange::Never,
         };
         let has = |offset: &String| {
-            // The place of the photo speaks louder than the folder.
-            let set = tz.as_ref().filter(|_| folder.source != zone::Source::Default);
+            // The place of the photo speaks louder than the folder. A zone that the folder only takes over
+            // may belong to other photos, as when a journey has a subfolder for each country.
+            let set = tz.as_ref().filter(|_| folder.source == zone::Source::Own);
             let there = f.point.and_then(zone::at).and_then(zone::find);
             let expected = there.as_ref().or(set).and_then(|z| f.time_in(z, rules.twice, rules.video).ok().map(|(t, _)| zone::offset_of_local(z, t, TwiceHour::Summer)));
             let expected = expected.and_then(|o| if let zone::Local::Offset(o) = o { zone::text(o) } else { None });
@@ -291,7 +299,7 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
                 // A zone stored in the file proves the clock of the place even when the folder says otherwise.
                 let differs = zone::offset_of_instant(&there, at) != zone::offset_of_instant(tz, at);
                 if differs && (own || matches!(zone_change, ZoneChange::Add { .. })) {
-                    *elsewhere.entry(place).or_default() += 1;
+                    *elsewhere.entry(dir.to_path_buf()).or_default().entry(place).or_default() += 1;
                 }
             }
         }
@@ -309,9 +317,28 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             facts: f.clone(),
         });
     }
-    let adds = files.iter().any(FilePlan::adds_zone);
-    let hint = elsewhere.into_iter().max_by_key(|(z, n)| (*n, std::cmp::Reverse(*z))).filter(|_| adds);
-    Plan { files, hint: hint.map(|(zone, files)| Hint { zone: zone.into(), files }) }
+    // The zone most photos with a position point to, for each folder.
+    let mut hints: Vec<Hint> = elsewhere
+        .into_iter()
+        .filter_map(|(folder, places)| {
+            let (zone, files) = places.into_iter().max_by_key(|(z, n)| (*n, std::cmp::Reverse(*z)))?;
+            Some(Hint { folder, zone: zone.into(), files })
+        })
+        .collect();
+    hints.sort_by(|a, b| a.folder.cmp(&b.folder));
+    // Where nobody chose the zone of the folder, photos that prove another clock stop it from being added.
+    for f in &mut files {
+        let dir = f.path.parent().unwrap_or(Path::new(""));
+        if !matches!(f.zone, ZoneChange::Add { .. }) || folders[dir].source == zone::Source::Own {
+            continue;
+        }
+        if let Some(h) = hints.iter().find(|h| h.folder == dir) {
+            f.zone = ZoneChange::Check { zone: h.zone.clone() };
+        }
+    }
+    // A hint is only worth showing where it can still change something.
+    hints.retain(|h| files.iter().any(|f| f.path.parent() == Some(&h.folder) && matches!(f.zone, ZoneChange::Add { .. } | ZoneChange::Check { .. })));
+    Plan { files, hints }
 }
 
 /// Limits a plan to some of the files.
@@ -415,12 +442,64 @@ mod tests {
     fn warns_when_the_place_has_another_clock() {
         let t = "2026-07-15T12:00:00";
         let phone = Facts { point: Some(DELHI), offset: Some("+05:30".into()), ..facts("phone.jpg", t) };
-        assert_eq!(plan(&[facts("a.jpg", t), phone.clone()], &[]).hint, Some(Hint { zone: "Asia/Kolkata".into(), files: 1 }));
+        let p = plan(&[facts("a.jpg", t), phone.clone()], &[]);
+        assert_eq!(p.hints, [Hint { folder: "/p".into(), zone: "Asia/Kolkata".into(), files: 1 }]);
+        // Nobody chose the zone of the folder, so the default one is not added against the evidence.
+        assert_eq!(p.files[0].zone, ZoneChange::Check { zone: "Asia/Kolkata".into() });
+        assert!(!p.files[0].writes());
         // Nothing to add, nothing to warn about.
-        assert_eq!(plan(&[phone], &[]).hint, None);
+        assert_eq!(plan(&[phone], &[]).hints, []);
         // Berlin is another zone with the same clock.
-        assert_eq!(plan(&[facts("a.jpg", t)], &[("a.jpg", Point::new(52.5, 13.4))]).hint, None);
-        assert_eq!(plan(&[facts("a.jpg", t)], &[("a.jpg", Some(DELHI))]).hint.unwrap().files, 1);
+        assert_eq!(plan(&[facts("a.jpg", t)], &[("a.jpg", Point::new(52.5, 13.4))]).hints, []);
+        assert_eq!(plan(&[facts("a.jpg", t)], &[("a.jpg", Some(DELHI))]).hints[0].files, 1);
+    }
+
+    fn trip(zones: &[(&str, &str)], facts: &[Facts]) -> Plan {
+        let zones: BTreeMap<String, String> = zones.iter().map(|(f, z)| (f.to_string(), z.to_string())).collect();
+        let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
+        make(facts, &Wishes { add_zones: true, ..Default::default() }, &rules)
+    }
+    fn at(path: &str, offset: Option<&str>, point: Option<Point>) -> Facts {
+        let path = PathBuf::from(path);
+        Facts { kind: crate::folder::kind(&path), path, taken: Some("2026-07-15T12:00:00".into()), offset: offset.map(Into::into), point, ..Default::default() }
+    }
+
+    #[test]
+    fn subfolders_of_a_journey_keep_their_own_zones() {
+        // Phone photos tell where each subfolder was taken, the camera photos have no zone.
+        let photos = [
+            at("/Trip/India/cam.jpg", None, None),
+            at("/Trip/India/phone1.jpg", Some("+05:30"), Some(DELHI)),
+            at("/Trip/India/phone2.jpg", Some("+05:30"), Some(DELHI)),
+            at("/Trip/Prague/cam.jpg", None, None),
+            at("/Trip/Prague/phone.jpg", Some("+02:00"), Some(PRAGUE)),
+        ];
+        let zones = |p: &Plan| p.files.iter().map(|f| f.zone.clone()).collect::<Vec<_>>();
+        // Nothing chosen yet: India is not given the clock of Prague, and the hint names the subfolder.
+        let p = trip(&[], &photos);
+        assert_eq!(p.hints, [Hint { folder: "/Trip/India".into(), zone: "Asia/Kolkata".into(), files: 2 }]);
+        assert_eq!(zones(&p)[0], ZoneChange::Check { zone: "Asia/Kolkata".into() });
+        assert_eq!(zones(&p)[3], ZoneChange::Add { offset: "+02:00".into(), time: "2026-07-15T12:00:00".into() });
+        // The hint is used for the subfolder: both get the right zone and nothing else is suggested.
+        let p = trip(&[("/Trip/India", "Asia/Kolkata")], &photos);
+        assert_eq!(p.hints, []);
+        assert_eq!(zones(&p)[0], ZoneChange::Add { offset: "+05:30".into(), time: "2026-07-15T12:00:00".into() });
+        assert_eq!(zones(&p)[3], ZoneChange::Add { offset: "+02:00".into(), time: "2026-07-15T12:00:00".into() });
+        // A zone on the whole journey does not overrule what the photos of a subfolder say.
+        let p = trip(&[("/Trip", "Asia/Kolkata")], &photos);
+        assert_eq!(p.hints, [Hint { folder: "/Trip/Prague".into(), zone: "Europe/Prague".into(), files: 1 }]);
+        assert_eq!(zones(&p)[3], ZoneChange::Check { zone: "Europe/Prague".into() });
+    }
+
+    #[test]
+    fn a_zone_in_the_file_is_not_questioned_by_a_parent_folder() {
+        // The India photos were corrected to +05:30 earlier; the journey has the zone of Prague.
+        let photos = [at("/Trip/India/cam.jpg", Some("+05:30"), None), at("/Trip/Prague/cam.jpg", None, None)];
+        let p = trip(&[("/Trip", "Europe/Prague")], &photos);
+        assert_eq!(p.files[0].zone, ZoneChange::Has { offset: "+05:30".into(), expected: None });
+        // Unless the zone was set on that very folder.
+        let p = trip(&[("/Trip/India", "Europe/Prague")], &photos);
+        assert_eq!(p.files[0].zone, ZoneChange::Has { offset: "+05:30".into(), expected: Some("+02:00".into()) });
     }
 
     #[test]
@@ -486,6 +565,9 @@ mod tests {
         // The default zone is only a guess and proves nothing.
         assert_eq!(expected(Facts { offset: Some("+09:00".into()), ..own.clone() }, BTreeMap::new()), None);
         assert_eq!(expected(own.clone(), india.clone()), Some("+05:30".into()));
+        // A zone that the folder takes over from its parent proves nothing either.
+        let parent = BTreeMap::from([("/".to_string(), "Asia/Kolkata".to_string())]);
+        assert_eq!(expected(own.clone(), parent), None);
         // The place of the photo decides before the folder.
         assert_eq!(expected(Facts { point: Some(PRAGUE), ..own.clone() }, india), None);
         assert_eq!(expected(Facts { point: Some(DELHI), ..own }, BTreeMap::new()), Some("+05:30".into()));
