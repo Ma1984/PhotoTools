@@ -28,8 +28,13 @@ pub struct Settings {
     pub subfolders: bool,
     pub phone_folder: String,
     pub phone_minutes: u32,
-    /// Folders whose photos are on the map of the library.
+    /// Folders of the map of all photos before 0.8. Favorite folders are on that map now; these are added to them once.
+    #[serde(skip_serializing)]
     pub library: Vec<String>,
+    /// Folders opened lately, the last one first.
+    pub recent: Vec<String>,
+    /// The user was asked once where home is, which is the default zone.
+    pub home_asked: bool,
     pub spots: Vec<Spot>,
     /// Photos stand in the order in which they were taken, not by name.
     pub by_time: bool,
@@ -68,6 +73,8 @@ impl Default for Settings {
             phone_folder: String::new(),
             phone_minutes: 30,
             library: vec![],
+            recent: vec![],
+            home_asked: false,
             spots: vec![],
             by_time: false,
             phone_library: false,
@@ -94,6 +101,11 @@ impl Store {
                 });
                 if zone::find(&s.default_zone).is_none() {
                     s.default_zone = Settings::default().default_zone;
+                }
+                for f in std::mem::take(&mut s.library) {
+                    if !s.favorites.contains(&f) {
+                        s.favorites.push(f);
+                    }
                 }
                 s
             }
@@ -171,6 +183,17 @@ mod tests {
         std::fs::write(&store.path, r#"{ "dark": true, "future": 1 }"#).unwrap();
         assert!(store.load().dark && store.load().keep_time);
         assert_eq!((store.load().panel_width, store.load().thumb_size), (372, 158));
+    }
+
+    #[test]
+    fn folders_of_the_map_become_favorites() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store { path: dir.path().join("config.json"), old: None };
+        std::fs::write(&store.path, r#"{ "favorites": ["/a"], "library": ["/a", "/b"] }"#).unwrap();
+        let s = store.load();
+        assert_eq!((s.favorites, s.library), (vec!["/a".to_string(), "/b".to_string()], vec![]));
+        store.save(&store.load()).unwrap();
+        assert!(!std::fs::read_to_string(&store.path).unwrap().contains("library"));
     }
 
     #[test]
