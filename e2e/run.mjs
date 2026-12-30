@@ -417,6 +417,36 @@ try {
   await expect("a favorite place gives a position", () => chip("Will change"), "1");
   await shot("favorite");
   await click("Discard change");
+  // A place without a photo there, from the map, named after the next town.
+  await js("document.querySelectorAll('.marked').forEach((e) => e.classList.remove('marked'))");
+  await key("Escape");
+  await expect("nothing is selected", () => count(".photo.on, .photo[aria-selected=true]"), 0);
+  const mapAt = (type) => js(`const e = document.querySelector('.place .leaflet-container'), r = e.getBoundingClientRect();
+    e.dispatchEvent(new MouseEvent(arguments[0], { bubbles: true, cancelable: true, button: 2, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }))`, type);
+  await mapAt("contextmenu");
+  await click("Save this place as a favorite");
+  await expect("the next town is offered as a name", () => js("return document.querySelector('dialog input').value.length > 0"), true);
+  await js("const i = document.querySelector('dialog input'); i.value = 'india gate'; i.dispatchEvent(new Event('input'))");
+  await until("is already a favorite place");
+  await js("const i = document.querySelector('dialog input'); i.value = 'Somewhere'; i.dispatchEvent(new Event('input'))");
+  await click("Save place");
+  await expect("favorite places stand by name", () => js("return [...document.querySelectorAll('.spot > button:first-child')].map((b) => b.innerText)"), ["India Gate", "Somewhere"]);
+  // Renamed from its own menu, and used with a key.
+  await js("document.querySelectorAll('.spot')[1].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 }))");
+  await click("Rename");
+  await js("document.querySelector('dialog input').value = 'At home'");
+  await click("Save place");
+  await expect("a favorite place can be renamed", () => js("return [...document.querySelectorAll('.spot > button:first-child')].map((b) => b.innerText)"), ["At home", "India Gate"]);
+  await mark("two");
+  await press(".marked");
+  await key("2", { code: "Digit2", altKey: true });
+  await until("28.6129, 77.2295");
+  await expect("Alt and a number place photos at a favorite place", () => js("return document.querySelector('.spot.on')?.innerText.trim()"), "India Gate");
+  await shot("favorites");
+  await click("Discard change");
+  await js("document.querySelector('.spot .x').click()");
+  await click("Remove place");
+  await expect("a favorite place can be removed", () => count(".spot"), 1);
 
   // Subfolders of a journey keep their own zones.
   await command("open_folder", { path: path.join(dir, "Photos"), subfolders: true });

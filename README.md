@@ -26,6 +26,7 @@ If photos were taken where the clock shows something else than the zone of the f
 | Space or double click | Large picture, arrows go on |
 | Ctrl+C, Ctrl+V | Copy a position to other photos |
 | Delete | Remove the position |
+| Alt+1 … Alt+9 | Place at a favorite place |
 | Ctrl+Z, Ctrl+Y | Take back a step that is not saved yet, repeat it |
 | Ctrl+S | Review and save |
 | Right click | All of this and more |
@@ -46,7 +47,7 @@ Add the folders where you keep photos and see all of them on one map. Click a nu
 
 The folders are only read. What was found is remembered, so the next time only new and changed photos are read.
 
-**Favorite places** put the selected photos where you often take them with one click. Their names stay in the settings and are never written to photos.
+**Favorite places** put the selected photos where you often take them with one click, or with Alt+1 to Alt+9. Save one from the position of a photo, from a found city, or by right-clicking the map with nothing selected; the name of the nearest town is offered. Right-click a place to rename or move it. Their names stay in the settings and are never written to photos.
 
 ## What is written
 
