@@ -95,6 +95,29 @@ pub fn find(query: &str, most: usize) -> Vec<City> {
     out.into_iter().flatten().collect()
 }
 
+/// The town closest to a place, if one is nearer than `km`. Only to offer a name for a favorite place.
+pub fn nearest(point: Point, km: f64) -> Option<City> {
+    let cos = point.lat.to_radians().cos();
+    let mut best: Option<(f64, &str)> = None;
+    for text in data().text.lines() {
+        let mut p = text.splitn(6, '\t');
+        let (Some(_), Some(_), Some(lat), Some(lon)) = (p.next(), p.next(), p.next(), p.next()) else { continue };
+        let (Ok(lat), Ok(lon)) = (lat.parse::<f64>(), lon.parse::<f64>()) else { continue };
+        // Across the date line, the shorter way round counts.
+        let dlon = ((lon - point.lon + 540.0) % 360.0) - 180.0;
+        let d = (lat - point.lat).powi(2) + (dlon * cos).powi(2);
+        if best.is_none_or(|(b, _)| d < b) {
+            best = Some((d, text));
+        }
+    }
+    let (d, text) = best?;
+    if d.sqrt() * 111.2 > km {
+        return None;
+    }
+    let p: Vec<&str> = text.split('\t').collect();
+    Some(City { name: p[4].into(), also: None, country: p[0].into(), state: p[1].into(), point: Point { lat: p[2].parse().ok()?, lon: p[3].parse().ok()? } })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -117,5 +140,17 @@ mod tests {
         assert!(rome.len() == 10 && rome[0].country == "IT" && rome.iter().any(|c| c.state == "GA"), "{rome:?}");
         let p = rome[0].point;
         assert!((p.lat - 41.89).abs() < 0.05 && (p.lon - 12.5).abs() < 0.05);
+    }
+
+    #[test]
+    fn finds_the_closest_town() {
+        let name = |lat, lon| nearest(Point { lat, lon }, 20.0).map(|c| (c.name, c.country));
+        let want = |a: &str, b: &str| Some((a.to_string(), b.to_string()));
+        assert_eq!(name(48.8106, 14.3152), want("Český Krumlov", "CZ"));
+        assert_eq!(name(28.6129, 77.2295).map(|c| c.1), Some("IN".to_string()));
+        // Across the date line from Fiji.
+        assert_eq!(nearest(Point { lat: -16.43, lon: -179.9 }, 100.0).map(|c| c.country), Some("FJ".to_string()));
+        assert_eq!(name(0.0, -30.0), None);
+        assert_eq!(name(-89.0, 0.0), None);
     }
 }

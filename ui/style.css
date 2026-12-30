@@ -281,6 +281,12 @@ body:has(#cover:not([hidden])) :is(#main, #panel, #foot) { visibility: hidden; }
 .shot span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 3px; }
 
 /* Favorite places and wrong clocks */
+.spots { display: grid; gap: 6px; }
+.spots-title { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); }
+.spots-title svg { width: 13px; height: 13px; }
+.spots-title .link { margin-left: auto; }
+.spots .warn { color: var(--warn); }
+.spot.on { border-color: var(--accent); background: var(--accent-soft); }
 .spot { display: inline-flex; align-items: center; padding: 0; }
 .spot button { border: 0; background: none; padding: 3px 2px 3px 12px; }
 .spot .x { padding: 0 8px 0 4px; color: var(--dim); display: grid; }
@@ -338,3 +344,4 @@ dialog .set:first-of-type { border-top: 0; }
 dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+dialog small.warn { display: block; color: var(--warn); }
