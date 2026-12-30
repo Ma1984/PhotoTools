@@ -11,6 +11,7 @@ pub mod cities;
 pub mod exiftool;
 pub mod facts;
 pub mod folder;
+pub mod keywords;
 pub mod library;
 pub mod nearby;
 pub mod plan;

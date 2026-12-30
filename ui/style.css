@@ -365,3 +365,24 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-to
 .sub-head .link { flex: none; }
 .sub small .warn { color: var(--warn); }
 dialog small.warn { display: block; color: var(--warn); }
+
+/* keywords */
+.kw-chips { gap: 5px; }
+.chip.kw { display: inline-flex; align-items: center; padding: 0; max-width: 100%; }
+.chip.kw button { border: 0; background: none; color: inherit; padding: 3px 2px 3px 11px; overflow: hidden; text-overflow: ellipsis; cursor: default; }
+.chip.kw.some { border-style: dashed; color: var(--dim); }
+.chip.kw.some button:first-child { cursor: pointer; }
+.chip.kw.add { border-color: var(--new); color: var(--new); font-weight: 550; }
+.chip.kw .x { padding: 0 7px 0 3px; color: var(--dim); display: grid; cursor: pointer; }
+.chip.kw .x:hover { color: var(--delete); }
+.chip.kw .x svg { width: 12px; height: 12px; }
+.keywords .pick .options small { color: var(--dim); margin-left: 12px; }
+.kw-lib summary { cursor: pointer; margin-top: 8px; }
+.kw-tree { max-height: 220px; overflow: auto; margin-top: 6px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 0; }
+.kw-row { display: flex; align-items: center; justify-content: space-between; padding-right: 6px; min-height: 24px; }
+.kw-row > span { padding-left: 10px; }
+.kw-row .x { border: 0; background: none; color: var(--dim); display: grid; padding: 2px 4px; visibility: hidden; }
+.kw-row:hover .x { visibility: visible; }
+.kw-row .x:hover { color: var(--delete); }
+.kw-row .x svg { width: 12px; height: 12px; }
+.keywords .pick .options { top: auto; bottom: calc(100% + 4px); }

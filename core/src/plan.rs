@@ -51,6 +51,16 @@ pub enum PointChange {
     Unreadable,
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum KeywordChange {
+    Keep,
+    /// The keywords of the photo become `to`.
+    Set { to: Vec<String>, from: Vec<String> },
+    ReadOnly,
+    Unreadable,
+}
+
 /// What happens to one file.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -58,6 +68,7 @@ pub struct FilePlan {
     pub path: PathBuf,
     pub zone: ZoneChange,
     pub point: PointChange,
+    pub keywords: KeywordChange,
     /// The changes go to this file next to a raw file.
     pub sidecar: Option<PathBuf>,
     pub new_sidecar: bool,
@@ -75,6 +86,8 @@ pub struct Wishes {
     pub positions: HashMap<PathBuf, Option<Point>>,
     pub add_zones: bool,
     pub fixes: HashMap<PathBuf, Fix>,
+    /// All keywords that a photo is to have, as paths.
+    pub keywords: HashMap<PathBuf, Vec<String>>,
 }
 
 fn iso(t: jiff::civil::DateTime) -> String {
@@ -91,8 +104,15 @@ impl FilePlan {
     pub fn moves(&self) -> bool {
         matches!(self.point, PointChange::Set { .. } | PointChange::Remove { .. })
     }
+    pub fn tags(&self) -> bool {
+        matches!(self.keywords, KeywordChange::Set { .. })
+    }
     pub fn writes(&self) -> bool {
-        self.adds_zone() || self.fixes() || self.moves()
+        self.adds_zone() || self.fixes() || self.moves() || self.tags()
+    }
+    /// The IPTC keywords are written too: the file has them, and they can hold the new ones.
+    pub fn iptc_keywords(&self) -> bool {
+        self.tags() && self.sidecar.is_none() && self.facts.iptc_keywords
     }
     /// The file that is replaced or created.
     pub fn target(&self) -> &Path {
@@ -141,10 +161,21 @@ impl FilePlan {
                     tag => a.push(format!("-{tag}={t}{}{o}", d.fraction)),
                 }
             }
-            if self.facts.iptc_digest && self.dates.iter().any(|(d, _)| d.tag.starts_with("IPTC")) {
-                // Programs would otherwise think that someone else edited the IPTC block and prefer it to the rest.
-                a.push("-Photoshop:IPTCDigest=new".into());
+        }
+        if let KeywordChange::Set { to, .. } = &self.keywords {
+            let flat = crate::keywords::flat(to);
+            let one = |tag: &str, list: &[String]| if list.is_empty() { vec![format!("-{tag}=")] } else { list.iter().map(|k| format!("-{tag}={k}")).collect() };
+            a.extend(one("XMP-dc:Subject", &flat));
+            a.extend(one("XMP-lr:HierarchicalSubject", to));
+            if self.iptc_keywords() {
+                // Without a mark that the block is UTF-8, other letters would be lost; the keywords in XMP then speak alone.
+                let fits = self.facts.iptc_utf8 || flat.iter().all(|k| k.is_ascii());
+                a.extend(one("IPTC:Keywords", if fits { &flat } else { &[] }));
             }
+        }
+        if self.facts.iptc_digest && (self.fixes() && self.dates.iter().any(|(d, _)| d.tag.starts_with("IPTC")) || self.iptc_keywords()) {
+            // Programs would otherwise think that someone else edited the IPTC block and prefer it to the rest.
+            a.push("-Photoshop:IPTCDigest=new".into());
         }
         // Altitude and accuracy describe the old place.
         let xmp_rest = ["GPSAltitude", "GPSAltitudeRef", "GPSHPositioningError"];
@@ -209,7 +240,7 @@ pub struct Plan {
 }
 
 pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
-    let Wishes { positions, add_zones, fixes } = wishes;
+    let Wishes { positions, add_zones, fixes, keywords } = wishes;
     let mut folders: HashMap<PathBuf, FolderZone> = HashMap::new();
     let mut shared: HashMap<PathBuf, usize> = HashMap::new();
     for f in facts.iter().filter(|f| f.kind == Some(Kind::Raw)) {
@@ -286,6 +317,31 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             },
         };
 
+        let keywords = match keywords.get(&f.path) {
+            None => KeywordChange::Keep,
+            Some(_) if f.error.is_some() => KeywordChange::Unreadable,
+            Some(_) if read_only => KeywordChange::ReadOnly,
+            Some(to) => {
+                let to: Vec<String> = to.iter().filter_map(|k| crate::keywords::normalize(k)).fold(vec![], |mut v, k| {
+                    if !v.iter().any(|x: &String| x.to_lowercase() == k.to_lowercase()) {
+                        v.push(k);
+                    }
+                    v
+                });
+                let sorted = |v: &[String]| {
+                    let mut v = v.to_vec();
+                    v.sort();
+                    v
+                };
+                // The order does not matter, letter case does.
+                if sorted(&to) == sorted(&f.keywords) {
+                    KeywordChange::Keep
+                } else {
+                    KeywordChange::Set { to, from: f.keywords.clone() }
+                }
+            }
+        };
+
         // Compare the clock at the place with the clock of the folder, at the moment of the photo.
         let here = match &point {
             PointChange::Set { to, .. } => Some(*to),
@@ -311,6 +367,7 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             path: f.path.clone(),
             zone: zone_change,
             point,
+            keywords,
             dates,
             new_sidecar: side.is_some() && f.sidecar.is_none(),
             sidecar: side,
@@ -572,4 +629,45 @@ mod tests {
         assert_eq!(expected(Facts { point: Some(PRAGUE), ..own.clone() }, india), None);
         assert_eq!(expected(Facts { point: Some(DELHI), ..own }, BTreeMap::new()), Some("+05:30".into()));
     }
+
+    #[test]
+    fn keywords() {
+        let zones = BTreeMap::new();
+        let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
+        let k = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let has = |name: &str, kw: &[&str]| Facts { keywords: k(kw), ..facts(name, "") };
+        let all = [
+            has("a.jpg", &["Praha", "Zvířata|Kos"]),
+            has("b.jpg", &["Praha"]),
+            Facts { iptc_keywords: true, iptc_digest: true, ..has("c.jpg", &["Praha"]) },
+            Facts { iptc_keywords: true, iptc_utf8: true, ..has("d.jpg", &[]) },
+            has("e.orf", &[]),
+            has("f.mts", &[]),
+            Facts { error: Some("bad".into()), ..has("g.jpg", &[]) },
+        ];
+        let wish = |name: &str, kw: &[&str]| (PathBuf::from("/p").join(name), k(kw));
+        let keywords = [
+            wish("a.jpg", &["Zvířata | Kos", "Praha", "praha"]),
+            wish("b.jpg", &[]),
+            wish("c.jpg", &["Místa|Žďár"]),
+            wish("d.jpg", &["Místa|Žďár"]),
+            wish("e.orf", &["Kos"]),
+            wish("f.mts", &["Kos"]),
+            wish("g.jpg", &["Kos"]),
+        ];
+        let p = make(&all, &Wishes { keywords: keywords.into_iter().collect(), ..Default::default() }, &rules);
+        let get = |n: &str| p.files.iter().find(|f| f.path.ends_with(n)).unwrap();
+        assert_eq!(get("a.jpg").keywords, KeywordChange::Keep, "the same keywords in another order");
+        assert!(!get("a.jpg").writes());
+        assert_eq!(get("b.jpg").args(), ["-XMP-dc:Subject=", "-XMP-lr:HierarchicalSubject="]);
+        // Text in IPTC without the UTF-8 mark would lose letters, so it goes, and XMP keeps the keywords.
+        assert_eq!(get("c.jpg").args(), ["-XMP-dc:Subject=Místa", "-XMP-dc:Subject=Žďár", "-XMP-lr:HierarchicalSubject=Místa|Žďár", "-IPTC:Keywords=", "-Photoshop:IPTCDigest=new"]);
+        assert_eq!(get("d.jpg").args()[3..], ["-IPTC:Keywords=Místa", "-IPTC:Keywords=Žďár"]);
+        let e = get("e.orf");
+        assert!(e.tags() && !e.iptc_keywords() && e.new_sidecar);
+        assert_eq!(e.args(), ["-XMP-dc:Subject=Kos", "-XMP-lr:HierarchicalSubject=Kos"]);
+        assert_eq!(get("f.mts").keywords, KeywordChange::ReadOnly);
+        assert_eq!(get("g.jpg").keywords, KeywordChange::Unreadable);
+    }
+
 }

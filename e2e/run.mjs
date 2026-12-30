@@ -43,6 +43,11 @@ const wrong = path.join(dir, "Photos", "Delhi export");
 fs.mkdirSync(wrong);
 for (const [i, name] of ["one.jpg", "two.jpg"].entries()) put("thumb.jpg", wrong, name, `-DateTimeOriginal=2026:07:15 08:3${i}:00`, "-OffsetTimeOriginal=+02:00", "-Make=OLYMPUS", "-Model=E-M1MarkII");
 put("thumb.jpg", wrong, "IMG_2.jpg", "-DateTimeOriginal=2026:07:15 12:00:30", "-OffsetTimeOriginal=+05:30", "-Make=Apple", "-Model=iPhone 15", "-GPSLatitude=28.6129", "-GPSLatitudeRef=N", "-GPSLongitude=77.2295", "-GPSLongitudeRef=E");
+// Keywords as Lightroom Classic writes them.
+const birds = path.join(dir, "Birds");
+fs.mkdirSync(birds);
+put("thumb.jpg", birds, "kos.jpg", at(0), "-OffsetTimeOriginal=+02:00", "-XMP-dc:Subject=Zvířata", "-XMP-dc:Subject=Ptáci", "-XMP-dc:Subject=Kos", "-XMP-dc:Subject=Praha", "-XMP-lr:HierarchicalSubject=Zvířata|Ptáci|Kos", "-XMP-lr:HierarchicalSubject=Praha");
+put("thumb.jpg", birds, "sykora.jpg", at(1), "-OffsetTimeOriginal=+02:00");
 const snapshot = (d) => Object.fromEntries(fs.readdirSync(d).sort().map((f) => [f, fs.readFileSync(path.join(d, f)).toString("base64")]));
 const before = JSON.stringify(snapshot(trip));
 
@@ -323,6 +328,44 @@ try {
   check(JSON.stringify(snapshot(trip)) === before, "undo returns every byte");
   await click("Done");
   await expect("the folder is read again", () => chip("Will change"), "13");
+
+  // Keywords: those of the selection, partly shared ones, new ones in a tree, taking back.
+  await command("open_folder", { path: birds, subfolders: false });
+  await js("location.reload()");
+  await until("Select photos to see");
+  await click("Select all");
+  await until("2 selected");
+  const keywords = () => js("return [...document.querySelectorAll('.chip.kw')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim())");
+  await expect("the keywords of the selection", keywords, ["Kos 1/2", "Praha 1/2"]);
+  await look(".keywords input", "Zvířata > Ptáci > Sýkora");
+  await until("New: Zvířata › Ptáci › Sýkora");
+  await shot("keywords-new");
+  await key("Enter");
+  await expect("a new keyword in the tree", keywords, ["Kos 1/2", "Praha 1/2", "Sýkora"]);
+  await look(".keywords input", "sýk");
+  await expect("a keyword the photos have is not offered again", () => js("return [...document.querySelectorAll('.keywords .options button')].map((b) => b.innerText.trim())"), ["New: sýk"]);
+  await look(".keywords input", "");
+  await js("[...document.querySelectorAll('.chip.kw')].find((c) => c.innerText.startsWith('Praha')).querySelector('button').click()");
+  await expect("a keyword of some photos goes to all", keywords, ["Kos 1/2", "Praha", "Sýkora"]);
+  await js("[...document.querySelectorAll('.chip.kw')].find((c) => c.innerText.startsWith('Kos')).querySelector('.x').click()");
+  await expect("a keyword is removed", keywords, ["Praha", "Sýkora"]);
+  await js("document.activeElement?.blur()");
+  await key("z", { ctrlKey: true });
+  await expect("removing can be taken back", keywords, ["Kos 1/2", "Praha", "Sýkora"]);
+  await key("y", { ctrlKey: true });
+  await expect("and done again", keywords, ["Praha", "Sýkora"]);
+  await shot("keywords");
+  await click("Review and save");
+  await until("Save 2 files");
+  await expect("the review lists new and removed keywords", async () => /\+ Sýkora[\s\S]*− Kos/.test(await text()), true);
+  await shot("keywords-review");
+  await click("Save 2 files");
+  await until("Saved and checked", 60000);
+  const list = (t, f) => spawnSync(exiftool, ["-s3", "-sep", "; ", t, path.join(birds, f)], { encoding: "utf8" }).stdout.trim().split("; ").sort().join(", ");
+  check(list("-XMP-lr:HierarchicalSubject", "kos.jpg") === "Praha, Zvířata|Ptáci|Sýkora", "Lightroom Classic gets the tree: " + list("-XMP-lr:HierarchicalSubject", "kos.jpg"));
+  check(list("-XMP-dc:Subject", "sykora.jpg") === "Praha, Ptáci, Sýkora, Zvířata", "other programs get every name: " + list("-XMP-dc:Subject", "sykora.jpg"));
+  check((await command("start")).ok.settings.keywords.includes("Zvířata|Ptáci|Sýkora"), "a new keyword goes to the library");
+  await click("Done");
 
   // A folder with winter and summer photos, where nothing tells the position.
   await command("open_folder", { path: mixed, subfolders: false });

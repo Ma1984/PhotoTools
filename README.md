@@ -4,7 +4,7 @@ Adds what cameras leave out: the **time zone** and the **position** of photos an
 
 Cameras store the time without saying where it applies, so photos from a journey sort wrongly next to those from a phone. PhotoTools fills in the zone, corrects a clock that was wrong, and puts photos on a map. It never changes anything else.
 
-It is a companion to photo editors that lack these things, such as Lightroom with local folders, which has no map of the whole collection.
+It is a companion to photo editors that lack these things, such as Lightroom with local folders, which has no map of the whole collection and only a flat list of keywords. PhotoTools also adds **keywords** in a tree, as Lightroom Classic does.
 
 A desktop app for Windows and Linux in English and Czech, with a light and a dark theme.
 
@@ -28,6 +28,7 @@ If photos were taken where the clock shows something else than the zone of the f
 | Delete | Remove the position |
 | Alt+1 … Alt+9 | Place at a favorite place |
 | Ctrl+Z, Ctrl+Y | Take back a step that is not saved yet, repeat it |
+| Ctrl+K | Add a keyword to the selected photos |
 | Ctrl+S | Review and save |
 | Right click | All of this and more |
 
@@ -48,6 +49,12 @@ Add the folders where you keep photos and see all of them on one map. Click a nu
 The folders are only read. What was found is remembered, so the next time only new and changed photos are read.
 
 **Favorite places** put the selected photos where you often take them with one click, or with Alt+1 to Alt+9. Save one from the position of a photo, from a found city, or by right-clicking the map with nothing selected; the name of the nearest town is offered. Right-click a place to rename or move it. Their names stay in the settings and are never written to photos.
+
+## Keywords
+
+Select photos and the panel shows their keywords; one that only some of them have shows how many, and a click gives it to all. Type to add one: the library and the keywords of the folder are offered, and `Animals > Birds > Blackbird` makes a new keyword with its parents. The library can be imported from Lightroom Classic (*Metadata › Export Keywords*) and exported back, in the settings.
+
+Photos get each keyword as a path in `lr:hierarchicalSubject`, which Lightroom Classic reads, and every name on the path in `dc:subject`, which Lightroom with local folders and other programs read. IPTC `Keywords` are rewritten only where a file already has them.
 
 ## What is written
 

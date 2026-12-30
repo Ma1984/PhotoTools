@@ -54,6 +54,8 @@ pub struct Summary {
     pub positions: usize,
     /// Corrected times and zones.
     pub fixed: usize,
+    /// Photos with new keywords.
+    pub keywords: usize,
     pub issues: Vec<Issue>,
     pub cancelled: bool,
     /// The backup to undo this save.
@@ -266,6 +268,7 @@ fn save_batch(tool: &ExifTool, dir: &Path, batch: &[&FilePlan], writer: &mut Wri
                 out.zones += f.adds_zone() as usize;
                 out.positions += f.moves() as usize;
                 out.fixed += f.fixes() as usize;
+                out.keywords += f.tags() as usize;
                 out.saved.push(f.path.clone());
             }
             Err(problem) => out.issues.push(Issue { path: f.path.clone(), problem }),
@@ -346,7 +349,16 @@ fn intended(f: &FilePlan, key: &str) -> bool {
             "IPTCDigest" => f.facts.iptc_digest && f.dates.iter().any(|(d, _)| d.tag.starts_with("IPTC")),
             _ => f.dates.iter().any(|(d, _)| d.tag == key),
         };
-    zone || fix || f.moves() && tag.starts_with("GPS")
+    let keywords = f.tags()
+        && match tag {
+            "Subject" => group == "XMP-dc",
+            "HierarchicalSubject" => group == "XMP-lr",
+            // ExifTool drops the version of a record that has nothing left in it.
+            "Keywords" | "ApplicationRecordVersion" => group == "IPTC" && f.iptc_keywords(),
+            "IPTCDigest" => f.facts.iptc_digest && f.iptc_keywords(),
+            _ => false,
+        };
+    zone || fix || keywords || f.moves() && tag.starts_with("GPS")
 }
 
 /// All values of each tag. Tags can repeat, and their order is not the point.
@@ -355,7 +367,12 @@ fn values(m: &Map<String, Value>) -> BTreeMap<String, Vec<String>> {
     for (k, v) in m {
         // `ExifIFD:Copy1:ISO` is another `ExifIFD:ISO`.
         let key: Vec<&str> = k.split(':').filter(|p| !p.strip_prefix("Copy").is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()))).collect();
-        out.entry(key.join(":")).or_default().push(v.as_str().map_or_else(|| v.to_string(), Into::into));
+        // A list, such as keywords, is its items.
+        let items = match v {
+            Value::Array(a) => a.iter().collect(),
+            v => vec![v],
+        };
+        out.entry(key.join(":")).or_default().extend(items.into_iter().map(|v| v.as_str().map_or_else(|| v.to_string(), Into::into)));
     }
     out.values_mut().for_each(|v| v.sort());
     out
@@ -421,6 +438,23 @@ fn check(f: &FilePlan, old: Option<&Map<String, Value>>, new: &Map<String, Value
             }
         }
         _ => {}
+    }
+    // Exactly the keywords that were asked for, nothing left of the old ones.
+    if let crate::plan::KeywordChange::Set { to, .. } = &f.keywords {
+        let flat = crate::keywords::flat(to);
+        let iptc = f.args().into_iter().any(|a| a.starts_with("-IPTC:Keywords=") && a != "-IPTC:Keywords=");
+        let mut lists = vec![("XMP-dc:Subject", flat.clone()), ("XMP-lr:HierarchicalSubject", to.clone())];
+        if f.iptc_keywords() {
+            lists.push(("IPTC:Keywords", if iptc { flat } else { vec![] }));
+        }
+        for (key, mut want) in lists {
+            let mut there = new.get(key).cloned().unwrap_or_default();
+            there.sort();
+            want.sort();
+            if there != want {
+                return Err(format!("{key}: {} ≠ {}", short(Some(&there)), want.join(", ")));
+            }
+        }
     }
     Ok(())
 }

@@ -39,6 +39,8 @@ pub struct Settings {
     pub panel_width: u32,
     /// Width of a thumbnail in pixels.
     pub thumb_size: u32,
+    /// The keyword library: paths of keywords, see `keywords`.
+    pub keywords: Vec<String>,
 }
 
 /// A favorite place. The name is only for the user and is never written to photos.
@@ -73,6 +75,7 @@ impl Default for Settings {
             phone_library: false,
             panel_width: 372,
             thumb_size: 158,
+            keywords: vec![],
         }
     }
 }
