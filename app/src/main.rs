@@ -180,13 +180,23 @@ fn exiftool_version(app: State<App>) -> Option<String> {
 /// Changes some of the settings.
 #[tauri::command(async)]
 fn set_settings(app: State<App>, change: serde_json::Map<String, Value>) -> Result<Settings, Fail> {
-    let mut all = serde_json::to_value(app.settings()).map_err(internal)?;
-    all.as_object_mut().unwrap().extend(change.clone());
+    // Merged under the lock: two changes at the same time must not undo each other.
+    let mut wrong = None;
+    let s = app.change(|s| match merged(s, change) {
+        Ok(new) => *s = new,
+        Err(e) => wrong = Some(e),
+    })?;
+    wrong.map_or(Ok(s), Err)
+}
+
+fn merged(s: &Settings, change: serde_json::Map<String, Value>) -> Result<Settings, Fail> {
+    let mut all = serde_json::to_value(s).map_err(internal)?;
+    all.as_object_mut().unwrap().extend(change);
     let new: Settings = serde_json::from_value(all).map_err(internal)?;
     if zone::find(&new.default_zone).is_none() {
         return Err(json!({ "code": "unknownZone" }));
     }
-    app.change(|s| *s = new)
+    Ok(new)
 }
 
 /// Sets the zone of a folder; without one the folder takes it from its parent again.
