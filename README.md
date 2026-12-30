@@ -28,7 +28,8 @@ If photos were taken where the clock shows something else than the zone of the f
 | Delete | Remove the position |
 | Alt+1 … Alt+9 | Place at a favorite place |
 | Ctrl+Z, Ctrl+Y | Take back a step that is not saved yet, repeat it |
-| Ctrl+K | Add a keyword to the selected photos |
+| Ctrl+K | Add keywords to the selected photos |
+| Ctrl+Shift+C, Ctrl+Shift+V | Copy the keywords of a photo to other photos |
 | Ctrl+S | Review and save |
 | Right click | All of this and more |
 

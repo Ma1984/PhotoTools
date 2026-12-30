@@ -290,6 +290,8 @@ async function read(mine, fit) {
     const facts = await invoke("read_folder");
     if (mine !== generation) return;
     state.facts = new Map(facts.map((f) => [f.path, f]));
+    // Keywords of these photos joined the library.
+    if (facts.some((f) => f.keywords?.length)) settings = await invoke("set_settings", { change: {} });
   } catch (e) {
     if (mine !== generation || e?.code === "cancelled") return;
     if (e?.code === "exifToolMissing") state.missing = true;
@@ -573,6 +575,8 @@ addEventListener("keydown", (e) => {
   else if (ctrl && key === "s") review();
   else if (ctrl && (key === "y" || (key === "z" && e.shiftKey))) travel(future, past);
   else if (ctrl && key === "z") travel(past, future);
+  else if (ctrl && e.shiftKey && key === "c") copyKeywords();
+  else if (ctrl && e.shiftKey && key === "v") pasteKeywords();
   else if (ctrl && key === "c") copyPoint();
   else if (ctrl && key === "v") pastePoint();
   else if (ctrl && key === "k" && state.selected.size) kwInput.focus();
@@ -640,6 +644,9 @@ function photoMenu(e, item) {
     [t("pastePoint"), pastePoint, "Ctrl+V", !state.copied],
     [t("removePointLong"), removePoints, "Del", ![...state.selected].some(pointOf)],
     [t("spotAdd") + "…", () => addSpot(selectedPoint()), "", !selectedPoint() || !!spotAt(selectedPoint())],
+    ["-"],
+    [t("kwCopy"), copyKeywords, "Ctrl+Shift+C", !taggable().some((i) => keywordsOf(i).size)],
+    [state.copiedKeywords?.length ? t("kwPaste", { list: state.copiedKeywords.map(leafOf).join(", ") }) : t("kwPasteNone"), pasteKeywords, "Ctrl+Shift+V", !state.copiedKeywords?.length],
     ["-"],
     [t("fixTitle"), fixDialog],
     files.some((f) => state.positions.has(f) || state.fixes.has(f) || state.keywords.has(f)) && [t("forgetAll"), forgetSelected],
@@ -1476,8 +1483,8 @@ function subZones() {
 
 const zonePart = h("div.part"), detailPart = h("div.part"), tools = h("div");
 let kwInput;
-const kwChips = h("div.chips.kw-chips"), kwHelp = h("small"), kwTitle = h("h2");
-const kwPart = h("div.part.keywords", {}, h("div.title", {}, kwTitle), kwChips, keywordPicker(), kwHelp);
+const kwChips = h("div.chips.kw-chips"), kwHelp = h("small"), kwTitle = h("h2"), kwRecent = h("div.chips.kw-recents", { hidden: true });
+const kwPart = h("div.part.keywords", {}, h("div.title", {}, kwTitle), kwChips, keywordPicker(), kwRecent, kwHelp);
 const placeTitle = h("div.title");
 const placePart = h("div.part.place", {}, placeTitle, mapBox, spots, tools);
 
@@ -1525,6 +1532,7 @@ function renderPanel() {
 const KSEP = "|";
 const keyText = (k) => k.split(KSEP).join(" › ");
 const leafOf = (k) => k.split(KSEP).pop();
+const parentsOf = (k) => k.split(KSEP).slice(0, -1).join(KSEP);
 const lower = (s) => s.toLocaleLowerCase();
 const sameKeys = (a, b) => [...a].sort().join("\n") === [...b].sort().join("\n");
 /** The keywords a file will have. */
@@ -1542,14 +1550,15 @@ function cleanKeyword(text) {
 }
 const taggable = () => [...state.selected].filter((i) => i.files.some((f) => state.facts.has(f) && !state.facts.get(f).error));
 
-/** Adds a keyword to the selected photos, or takes one away. */
+/** Adds keywords to the selected photos, one or a list, or takes one away. */
 function tagSelected(add, remove) {
   const files = filesOf(taggable()).filter((f) => state.facts.has(f) && !state.facts.get(f).error);
-  if (!files.length) return;
+  const adding = [add ?? []].flat();
+  if (!files.length || (!adding.length && !remove)) return;
   setPositions(() => files.forEach((f) => {
     let list = keywordsOfFile(f);
     if (remove) list = list.filter((k) => lower(k) !== lower(remove));
-    if (add && !list.some((k) => lower(k) === lower(add))) list = [...list, add];
+    for (const a of adding) if (!list.some((k) => lower(k) === lower(a))) list = [...list, a];
     if (sameKeys(list, state.facts.get(f).keywords ?? [])) state.keywords.delete(f);
     else state.keywords.set(f, list);
   }));
@@ -1560,9 +1569,9 @@ function tagSelected(add, remove) {
 function keywordChoices() {
   const all = new Map();
   const add = (k) => all.has(lower(k)) || all.set(lower(k), k);
-  settings.keywords.forEach(add);
-  for (const f of state.facts.values()) (f.keywords ?? []).forEach(add);
   for (const list of state.keywords.values()) list.forEach(add);
+  for (const f of state.facts.values()) (f.keywords ?? []).forEach(add);
+  settings.keywords.forEach(add);
   return [...all.values()];
 }
 
@@ -1572,7 +1581,7 @@ function keywordPicker() {
   kwInput = h("input", { type: "text", spellcheck: false,
     oninput: () => search(kwInput.value),
     // The section is low in the panel, and the list opens above the field.
-    onfocus: () => kwInput.scrollIntoView({ block: "center" }),
+    onfocus: () => { kwInput.scrollIntoView({ block: "center" }); search(kwInput.value); },
     onblur: () => { list.hidden = true; },
     onkeydown: (e) => {
       if (e.key === "Escape") kwInput.value ? search(kwInput.value = "") : kwInput.blur(), e.stopPropagation();
@@ -1583,12 +1592,24 @@ function keywordPicker() {
   async function choose(k) {
     kwInput.value = "";
     list.hidden = true;
-    tagSelected(k.path);
-    settings = await invoke("learn_keywords", { paths: [k.path] }).catch(() => settings);
+    applyKeywords(k.paths ?? [k.path]);
   }
   function search(text) {
+    if (text.includes(",")) {
+      // Several at once: each name is the known keyword it stands for, or a new one.
+      const paths = [...new Map(text.split(",").map(resolveKeyword).filter(Boolean).map((k) => [lower(k), k])).values()];
+      found = paths.length ? [{ paths }] : [];
+      on = 0;
+      return draw();
+    }
     const typed = cleanKeyword(text);
-    if (!typed) { found = []; list.hidden = true; return; }
+    if (!typed) {
+      // Before typing: the keywords of this folder first, then the library.
+      const mine = new Set([...state.selected].flatMap((i) => [...keywordsOf(i).keys()]));
+      found = keywordChoices().filter((k) => !mine.has(lower(k))).slice(0, 40).map((path) => ({ path }));
+      on = 0;
+      return draw();
+    }
     const q = plain(typed.replaceAll(KSEP, " "));
     const mine = new Set([...state.selected].flatMap((i) => [...keywordsOf(i).keys()]));
     const score = (k) => (plain(leafOf(k)).startsWith(q) ? 0 : plain(leafOf(k)).includes(q) ? 1 : 2) * 1000 + k.length;
@@ -1600,11 +1621,38 @@ function keywordPicker() {
   function draw() {
     list.hidden = !found.length;
     list.replaceChildren(...found.map((k, i) => h("button" + (i === on ? ".on" : ""), { type: "button", tabIndex: -1, onpointerdown: (e) => { e.preventDefault(); choose(k); } },
-      h("span", {}, k.fresh ? t("kwNew", { name: keyText(k.path) }) : leafOf(k.path)), h("small", {}, k.fresh ? "" : keyText(k.path.split(KSEP).slice(0, -1).join(KSEP))))));
+      k.paths ? h("span", {}, t("kwAddAll", { list: k.paths.map(keyText).join(", ") }))
+        : [h("span", {}, k.fresh ? t("kwNew", { name: keyText(k.path) }) : leafOf(k.path)), h("small", {}, k.fresh ? "" : keyText(parentsOf(k.path)))])));
     list.children[on]?.scrollIntoView({ block: "nearest" });
   }
   return h("div.pick", {}, kwInput, list);
 }
+
+/** A typed name: the known keyword with that path or, if only one has it, with that last name; else a new one. */
+function resolveKeyword(text) {
+  const typed = cleanKeyword(text);
+  if (!typed) return null;
+  const known = keywordChoices();
+  return known.find((k) => lower(k) === lower(typed)) ?? (() => { const same = known.filter((k) => lower(leafOf(k)) === lower(typed)); return same.length === 1 ? same[0] : typed; })();
+}
+
+/** Gives keywords to the selected photos and remembers them as used lately. */
+async function applyKeywords(paths) {
+  if (!paths.length) return;
+  tagSelected(paths);
+  const recent = [...paths, ...(settings.recentKeywords ?? []).filter((r) => !paths.some((p) => lower(p) === lower(r)))].slice(0, 10);
+  settings = await invoke("learn_keywords", { paths }).catch(() => settings);
+  settings = await invoke("set_settings", { change: { recentKeywords: recent } }).catch(() => settings);
+  renderKeywords();
+}
+
+function copyKeywords() {
+  const item = state.selected.has(state.anchor) ? state.anchor : [...state.selected][0];
+  if (!item) return;
+  state.copiedKeywords = [...keywordsOf(item).values()];
+  note(t("kwCopied", { n: state.copiedKeywords.length }));
+}
+const pasteKeywords = () => state.copiedKeywords?.length && state.selected.size && applyKeywords(state.copiedKeywords);
 
 function renderKeywords() {
   const items = taggable();
@@ -1614,6 +1662,11 @@ function renderKeywords() {
   kwInput.disabled = !items.length;
   kwHelp.textContent = items.length ? "" : t("kwHelp");
   kwHelp.hidden = !!items.length;
+  // Used lately and not yet on all the selected photos: one click each.
+  const all = (k) => items.every((i) => keywordsOf(i).has(lower(k)));
+  const recent = items.length ? (settings.recentKeywords ?? []).filter((k) => !all(k)).slice(0, 8) : [];
+  kwRecent.hidden = !recent.length;
+  kwRecent.replaceChildren(h("small", {}, t("kwRecent")), ...recent.map((k) => h("button.chip.kw-recent", { type: "button", title: keyText(k), onclick: () => applyKeywords([k]) }, "+ " + leafOf(k))));
   // How many of the selected photos have each keyword, and whether it is new.
   const counts = new Map();
   for (const i of items) {
@@ -1625,11 +1678,11 @@ function renderKeywords() {
       counts.set(key, c);
     }
   }
-  const sorted = [...counts.values()].sort((a, b) => plain(leafOf(a.k)).localeCompare(plain(leafOf(b.k))));
+  const sorted = [...counts.values()].sort((a, b) => plain(a.k).localeCompare(plain(b.k)));
   kwChips.replaceChildren(...(items.length && !sorted.length ? [h("small", {}, t("kwNone"))] : sorted.map(({ k, n, fresh }) => {
     const some = n < items.length;
     return h("span.chip.kw" + (some ? ".some" : "") + (fresh ? ".add" : ""), { title: keyText(k) + (some ? "\n" + t("kwSome", { n, total: items.length }) : "") },
-      h("button", { type: "button", onclick: some ? () => tagSelected(k) : null, tabIndex: some ? 0 : -1 }, leafOf(k), some && h("small", {}, ` ${n}/${items.length}`)),
+      h("button", { type: "button", onclick: some ? () => tagSelected(k) : null, tabIndex: some ? 0 : -1 }, parentsOf(k) && h("span.kw-parent", {}, keyText(parentsOf(k)) + " › "), leafOf(k), some && h("small", {}, ` ${n}/${items.length}`)),
       h("button.x", { type: "button", title: t("kwRemove"), "aria-label": t("kwRemove") + ": " + leafOf(k), onclick: () => tagSelected(null, k) }, icon("cross")));
   })));
 }
@@ -1729,8 +1782,8 @@ async function review(only = false) {
     if (!changesKeywords(p)) return "";
     const has = (list, k) => list.some((x) => lower(x) === lower(k));
     const added = p.keywords.to.filter((k) => !has(p.keywords.from, k)), gone = p.keywords.from.filter((k) => !has(p.keywords.to, k));
-    return h("span", { title: p.keywords.to.map(keyText).join("\n") }, added.length ? h("span.add", {}, "+ " + added.map(leafOf).join(", ")) : "", added.length && gone.length ? " " : "",
-      gone.length ? h("span.gone", {}, "− " + gone.map(leafOf).join(", ")) : "");
+    return h("span", { title: p.keywords.to.map(keyText).join("\n") }, added.length ? h("span.add", {}, "+ " + added.map(keyText).join(", ")) : "", added.length && gone.length ? " " : "",
+      gone.length ? h("span.gone", {}, "− " + gone.map(keyText).join(", ")) : "");
   };
   const rows = h("div.list", { tabIndex: 0 });
   let shown = 0;
@@ -1769,6 +1822,8 @@ function progress(p) {
     $("count").textContent = t("filesOf", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "library") {
     if (lib.scanning) libStatus.textContent = t("reading", { done: num(p.done), total: num(p.total) });
+  } else if (p.phase === "keywords") {
+    if ($("kw-learn")) $("kw-learn").textContent = t("reading", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "phone") {
     if ($("phone")) $("phone").textContent = t("searching", { done: num(p.done), total: num(p.total) });
   } else if ($("line")) {
@@ -1886,6 +1941,11 @@ async function openSettings() {
     return h("div", {}, h("div", {}, n(settings) ? t("s_kw_count", { n: n(settings) }) : t("s_kw_empty")),
       h("div.row", { style: "margin-top:8px" },
         h("button.btn.small", { onclick: async () => { try { const r = await invoke("import_keywords"); if (r) { settings = r[0]; draw(); note(t("s_kw_imported", { n: r[1] })); } } catch (e) { failed(e); } } }, t("s_kw_import")),
+        h("button.btn.small", { id: "kw-learn", onclick: async (e) => {
+          const b = e.currentTarget;
+          b.disabled = true;
+          try { const r = await invoke("learn_from_folder", { start: state.folder }); if (r) { settings = r[0]; draw(); note(t("s_kw_imported", { n: r[1] })); } } catch (err) { failed(err); } finally { b.disabled = false; b.textContent = t("s_kw_folder"); }
+        } }, t("s_kw_folder")),
         h("button.btn.small", { disabled: !n(settings), onclick: async () => { try { const p = await invoke("export_keywords"); if (p) note(t("s_kw_saved", { path: p })); } catch (e) { failed(e); } } }, t("s_kw_export"))),
       n(settings) ? h("details.kw-lib", {}, h("summary", {}, t("s_kw_show")), tree) : "");
   }
@@ -1900,7 +1960,7 @@ async function openSettings() {
 /* ---------- help and the first start ---------- */
 
 const KEYS = [["Ctrl+S", "k_save"], ["Ctrl+Z · Ctrl+Y", "k_undo"], ["Ctrl+A · Esc", "k_select"], ["Ctrl / Shift + click", "k_more"], ["←  →  ↑  ↓", "k_move"],
-  ["Space", "k_large"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["F5", "k_reload"], ["F1", "k_keys"]];
+  ["Space", "k_large"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Ctrl+Shift+C · V", "k_kwCopy"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["F5", "k_reload"], ["F1", "k_keys"]];
 function showKeys() {
   if (document.querySelector("dialog")) return;
   dialog(".keys", h("h2", {}, t("keys")), h("dl.details", {}, KEYS.flatMap(([k, what]) => [h("dt", {}, h("kbd", {}, k.replace("Space", t("space")))), h("dd", {}, t(what))])),

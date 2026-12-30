@@ -21,7 +21,10 @@ const put = (from, folder, name, ...tags) => {
   const to = path.join(folder, name);
   fs.copyFileSync(path.join(data, from), to);
   if (tags.length) {
-    const r = spawnSync(exiftool, ["-q", "-overwrite_original", ...tags, to], { encoding: "utf8" });
+    // Through a file of arguments: Windows would hand letters outside its code page over as "?".
+    const args = path.join(dir, "args.txt");
+    fs.writeFileSync(args, ["-q", "-overwrite_original", ...tags].join("\n") + "\n");
+    const r = spawnSync(exiftool, ["-@", args, to], { encoding: "utf8" });
     if (r.status) throw Error(`exiftool: ${r.error ?? r.stderr}`);
   }
 };
@@ -364,34 +367,55 @@ try {
   await click("Select all");
   await until("2 selected");
   const keywords = () => js("return [...document.querySelectorAll('.chip.kw')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim())");
-  await expect("the keywords of the selection", keywords, ["Kos 1/2", "Praha 1/2"]);
+  await expect("the keywords of the selection, with their parents", keywords, ["Praha 1/2", "Zvířata › Ptáci › Kos 1/2"]);
+  check((await command("start")).ok.settings.keywords.includes("Zvířata|Ptáci|Kos"), "keywords of an opened folder join the library");
+  await js("const i = document.querySelector('.keywords input'); i.blur(); i.focus()");
+  await expect("before typing, known keywords are offered", () => js("return [...document.querySelectorAll('.keywords .options button')].map((b) => b.innerText.replace(/\\s+/g, ' ').trim()).slice(0, 2)"), ["Zvířata", "Ptáci Zvířata"]);
   await look(".keywords input", "Zvířata > Ptáci > Sýkora");
   await until("New: Zvířata › Ptáci › Sýkora");
   await shot("keywords-new");
   await key("Enter");
-  await expect("a new keyword in the tree", keywords, ["Kos 1/2", "Praha 1/2", "Sýkora"]);
+  await expect("a new keyword in the tree", keywords, ["Praha 1/2", "Zvířata › Ptáci › Kos 1/2", "Zvířata › Ptáci › Sýkora"]);
   await look(".keywords input", "sýk");
   await expect("a keyword the photos have is not offered again", () => js("return [...document.querySelectorAll('.keywords .options button')].map((b) => b.innerText.trim())"), ["New: sýk"]);
   await look(".keywords input", "");
   await js("[...document.querySelectorAll('.chip.kw')].find((c) => c.innerText.startsWith('Praha')).querySelector('button').click()");
-  await expect("a keyword of some photos goes to all", keywords, ["Kos 1/2", "Praha", "Sýkora"]);
-  await js("[...document.querySelectorAll('.chip.kw')].find((c) => c.innerText.startsWith('Kos')).querySelector('.x').click()");
-  await expect("a keyword is removed", keywords, ["Praha", "Sýkora"]);
+  await expect("a keyword of some photos goes to all", keywords, ["Praha", "Zvířata › Ptáci › Kos 1/2", "Zvířata › Ptáci › Sýkora"]);
+  await js("[...document.querySelectorAll('.chip.kw')].find((c) => c.innerText.includes('Kos')).querySelector('.x').click()");
+  await expect("a keyword is removed", keywords, ["Praha", "Zvířata › Ptáci › Sýkora"]);
   await js("document.activeElement?.blur()");
   await key("z", { ctrlKey: true });
-  await expect("removing can be taken back", keywords, ["Kos 1/2", "Praha", "Sýkora"]);
+  await expect("removing can be taken back", keywords, ["Praha", "Zvířata › Ptáci › Kos 1/2", "Zvířata › Ptáci › Sýkora"]);
   await key("y", { ctrlKey: true });
-  await expect("and done again", keywords, ["Praha", "Sýkora"]);
+  await expect("and done again", keywords, ["Praha", "Zvířata › Ptáci › Sýkora"]);
+  // Several at once, then again from the ones used lately.
+  await look(".keywords input", "praha, Rodina A > Jan");
+  await until("Add: Praha, Rodina A › Jan");
+  await key("Enter");
+  await expect("several keywords at once", keywords, ["Praha", "Rodina A › Jan", "Zvířata › Ptáci › Sýkora"]);
+  await js("document.activeElement?.blur(); [...document.querySelectorAll('.chip.kw')].find((c) => c.innerText.includes('Jan')).querySelector('.x').click()");
+  await expect("a keyword used lately is offered", () => js("return [...document.querySelectorAll('.kw-recent')].map((b) => b.innerText)"), ["+ Jan"]);
+  await js("document.querySelector('.kw-recent').click()");
+  await expect("and given with one click", keywords, ["Praha", "Rodina A › Jan", "Zvířata › Ptáci › Sýkora"]);
+  await click("Clear selection");
+  await mark("kos");
+  await press(".marked");
+  await expect("one photo selected", () => count('.photo[aria-selected="true"]'), 1);
+  await key("c", { ctrlKey: true, shiftKey: true });
+  await until("3 keywords copied");
+  await click("Select all");
+  await key("v", { ctrlKey: true, shiftKey: true });
+  await expect("pasted keywords are on all", keywords, ["Praha", "Rodina A › Jan", "Zvířata › Ptáci › Sýkora"]);
   await shot("keywords");
   await click("Review and save");
   await until("Save 2 photos");
-  await expect("the review lists new and removed keywords", async () => /\+ Sýkora[\s\S]*− Kos/.test(await text()), true);
+  await expect("the review lists new and removed keywords", async () => /\+ Zvířata › Ptáci › Sýkora, Rodina A › Jan[\s\S]*− Zvířata › Ptáci › Kos/.test(await text()), true);
   await shot("keywords-review");
   await click("Save 2 photos");
   await until("Saved and checked 2 photos.", 60000);
   const list = (t, f) => spawnSync(exiftool, ["-s3", "-sep", "; ", t, path.join(birds, f)], { encoding: "utf8" }).stdout.trim().split("; ").sort().join(", ");
-  check(list("-XMP-lr:HierarchicalSubject", "kos.jpg") === "Praha, Zvířata|Ptáci|Sýkora", "Lightroom Classic gets the tree: " + list("-XMP-lr:HierarchicalSubject", "kos.jpg"));
-  check(list("-XMP-dc:Subject", "sykora.jpg") === "Praha, Ptáci, Sýkora, Zvířata", "other programs get every name: " + list("-XMP-dc:Subject", "sykora.jpg"));
+  check(list("-XMP-lr:HierarchicalSubject", "kos.jpg") === "Praha, Rodina A|Jan, Zvířata|Ptáci|Sýkora", "Lightroom Classic gets the tree: " + list("-XMP-lr:HierarchicalSubject", "kos.jpg"));
+  check(list("-XMP-dc:Subject", "sykora.jpg") === "Jan, Praha, Ptáci, Rodina A, Sýkora, Zvířata", "other programs get every name: " + list("-XMP-dc:Subject", "sykora.jpg"));
   check((await command("start")).ok.settings.keywords.includes("Zvířata|Ptáci|Sýkora"), "a new keyword goes to the library");
 
   // A folder with winter and summer photos, where nothing tells the position.

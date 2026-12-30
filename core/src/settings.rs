@@ -46,6 +46,8 @@ pub struct Settings {
     pub thumb_size: u32,
     /// The keyword library: paths of keywords, see `keywords`.
     pub keywords: Vec<String>,
+    /// Keywords given to photos lately, the last first.
+    pub recent_keywords: Vec<String>,
 }
 
 /// A favorite place. The name is only for the user and is never written to photos.
@@ -83,6 +85,7 @@ impl Default for Settings {
             panel_width: 372,
             thumb_size: 158,
             keywords: vec![],
+            recent_keywords: vec![],
         }
     }
 }
