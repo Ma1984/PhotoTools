@@ -21,7 +21,10 @@ const put = (from, folder, name, ...tags) => {
   const to = path.join(folder, name);
   fs.copyFileSync(path.join(data, from), to);
   if (tags.length) {
-    const r = spawnSync(exiftool, ["-q", "-overwrite_original", ...tags, to], { encoding: "utf8" });
+    // Through a file of arguments: Windows would hand letters outside its code page over as "?".
+    const args = path.join(dir, "args.txt");
+    fs.writeFileSync(args, ["-q", "-overwrite_original", ...tags].join("\n") + "\n");
+    const r = spawnSync(exiftool, ["-@", args, to], { encoding: "utf8" });
     if (r.status) throw Error(`exiftool: ${r.error ?? r.stderr}`);
   }
 };
