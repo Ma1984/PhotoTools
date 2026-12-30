@@ -202,6 +202,23 @@ try {
   await shot("folder");
   check(!/cannot be read|\[object|undefined/.test(await text()), "every file can be read");
 
+  // Bigger thumbnails and a wider panel, remembered for the next start.
+  const width = (selector) => js("return Math.round(document.querySelector(arguments[0]).getBoundingClientRect().width)", selector);
+  const [panel0, photo0] = [await width("#panel"), await width(".photo")];
+  await js("const i = document.querySelector('.size input'); i.value = 300; i.dispatchEvent(new Event('input'))");
+  await js(`const s = document.querySelector('#split'), r = s.getBoundingClientRect(), y = r.y + 200;
+    const at = (type, x) => s.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, clientX: x, clientY: y }));
+    at("pointerdown", r.x + 4); at("pointermove", r.x - 60); at("pointerup", r.x - 60);`);
+  await expect("the panel gets wider by dragging its edge", async () => (await width("#panel")) - panel0, 64);
+  check((await width(".photo")) > photo0 + 80, "thumbnails get bigger");
+  await expect("the sizes are remembered", async () => { const s = (await command("set_settings", { change: {} })).ok; return [s.panelWidth, s.thumbSize]; }, [panel0 + 64, 300]);
+  await shot("bigger");
+  await js("document.querySelector('#split').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))");
+  await key("-");
+  await expect("double click gives the usual width back, minus makes thumbnails smaller", async () => [await width("#panel"), await js("return document.querySelector('.size input').value")], [panel0, "276"]);
+  await command("set_settings", { change: { thumbSize: 158 } });
+  await js("const i = document.querySelector('.size input'); i.value = 158; i.dispatchEvent(new Event('input'))");
+
   await js("const i = document.querySelector('.pick input'); i.focus(); i.value = 'kolk'; i.dispatchEvent(new Event('input'))");
   await until("Asia/Kolkata");
   await shot("zones");

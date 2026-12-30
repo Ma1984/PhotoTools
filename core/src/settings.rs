@@ -35,6 +35,10 @@ pub struct Settings {
     pub by_time: bool,
     /// Positions come from all photos of the library instead of one folder.
     pub phone_library: bool,
+    /// Width of the panel on the right in pixels; the window keeps room for the photos.
+    pub panel_width: u32,
+    /// Width of a thumbnail in pixels.
+    pub thumb_size: u32,
 }
 
 /// A favorite place. The name is only for the user and is never written to photos.
@@ -67,6 +71,8 @@ impl Default for Settings {
             spots: vec![],
             by_time: false,
             phone_library: false,
+            panel_width: 372,
+            thumb_size: 158,
         }
     }
 }
@@ -164,6 +170,7 @@ mod tests {
         // Settings written by another version: unknown keys are ignored, missing ones get their default.
         std::fs::write(&store.path, r#"{ "dark": true, "future": 1 }"#).unwrap();
         assert!(store.load().dark && store.load().keep_time);
+        assert_eq!((store.load().panel_width, store.load().thumb_size), (372, 158));
     }
 
     #[test]
