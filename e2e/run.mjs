@@ -421,8 +421,9 @@ try {
   await js("document.querySelectorAll('.marked').forEach((e) => e.classList.remove('marked'))");
   await key("Escape");
   await expect("nothing is selected", () => count(".photo.on, .photo[aria-selected=true]"), 0);
+  // Near the left edge: the map is still centred on India Gate, and its middle would be that place again.
   const mapAt = (type) => js(`const e = document.querySelector('.place .leaflet-container'), r = e.getBoundingClientRect();
-    e.dispatchEvent(new MouseEvent(arguments[0], { bubbles: true, cancelable: true, button: 2, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }))`, type);
+    e.dispatchEvent(new MouseEvent(arguments[0], { bubbles: true, cancelable: true, button: 2, clientX: r.x + 30, clientY: r.y + r.height / 2 }))`, type);
   await mapAt("contextmenu");
   await click("Save this place as a favorite");
   await expect("the next town is offered as a name", () => js("return document.querySelector('dialog input').value.length > 0"), true);
