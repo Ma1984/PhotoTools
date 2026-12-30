@@ -178,14 +178,28 @@ const mark = (name) => js("document.querySelectorAll('.marked').forEach((e) => e
 try {
   page = await (win ? devtools() : webdriver());
   await until("PhotoTools");
-  await click("EN");
-  await click("Light");
-  await until("Every photo with its time zone");
-  await shot("welcome");
-  const settings = () => js("document.querySelector('.brand .icon').click()");
+  // The first start asks for home once.
+  for (const end = Date.now() + 30000; !(await count("dialog.home")) && Date.now() < end; ) await sleep(100);
+  check((await count("dialog.home")) === 1, "the first start asks where home is");
+  await js("document.querySelector('dialog.home .btn.primary').click()");
+  await expect("and remembers it was asked", async () => (await command("set_settings", { change: { defaultZone: "Europe/Prague" } })).ok?.homeAsked, true);
+  const settings = () => js("[...document.querySelectorAll('.brand .icon')].pop().click()");
+  // Language and look are in the settings, the rest of them behind "Advanced".
   await settings();
+  await click("English");
+  await click("Light");
+  await until("Advanced");
+  check(!(await text()).includes("Hour that occurs twice"), "rare settings wait behind Advanced");
+  await js("document.querySelector('details.advanced').open = true");
   await until("version ");
   await click("Close");
+  await until("Every photo with its time zone");
+  await shot("welcome");
+  await key("F1");
+  await until("Keyboard shortcuts");
+  check((await count("dialog.keys dt")) >= 10, "F1 lists the keyboard shortcuts");
+  await shot("keys");
+  await js("document.querySelector('dialog.keys').close()");
   await until("Every photo with its time zone");
 
   if (process.env.EXIFTOOL) await command("set_settings", { change: { exiftool } });
@@ -230,13 +244,21 @@ try {
   await js("document.querySelector('.pick .options button').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))");
   await until("Set for this folder");
   await expect("the zone of the folder is used", () => js("return document.querySelectorAll('.photo .add').length > 10 && [...document.querySelectorAll('.photo span.add')].every((e) => e.innerText === 'new +05:30')"), true);
+  const folderZone = () => js("return document.querySelector('#panel .pick input').value");
+  await key("z", { ctrlKey: true });
+  await expect("the zone of a folder is a step that can be taken back", folderZone, "Europe/Prague");
+  await key("y", { ctrlKey: true });
+  await expect("and repeated", folderZone, "Asia/Kolkata");
 
   await mark("DSC_107");
   await press(".marked");
   await until("E-M1MarkII");
   await js(`const c = document.querySelector('.map .leaflet-container'), r = c.getBoundingClientRect();
     c.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: r.x + 100, clientY: r.y + 100, button: 2 }))`);
-  await expect("a right click places the photo", () => count(".pin.new"), 1);
+  await until("Save this place as a favorite");
+  check((await count(".pin.new")) === 0, "a right click alone does not move the photo");
+  await click("Place 1 photo here");
+  await expect("the menu of a right click places the photo", () => count(".pin.new"), 1);
   await js(`const s = document.querySelector('.marked'), a = s.getBoundingClientRect(), b = document.querySelector('.map').getBoundingClientRect();
     const f = (t, x, y, on) => on.dispatchEvent(new PointerEvent(t, { bubbles: true, button: 0, clientX: x, clientY: y }));
     window.__pin = document.querySelector('.details .add + dt + .add')?.innerText;
@@ -301,18 +323,22 @@ try {
 
   await mark("DSC_103");
   await press(".marked");
-  await click("Only selected (1)");
-  await until("Check before saving");
-  check((await count(".item")) === 1, "a selection limits the save");
-  await click("Back");
   await click("Review and save");
-  await until("Save 14 files");
+  await until("Check before saving");
+  await click("Only selected (1)");
+  await expect("a selection limits the save", () => count(".item"), 1);
+  await until("Save 1 photo");
+  await js("[...document.querySelectorAll('.review .seg button')][0].click()");
+  // A raw file and its JPEG are one photo; the sidecar is one more file.
+  await until("Save 13 photos");
+  await expect("every file is listed", () => count(".item"), 14);
   await shot("review");
   await settings();
   check((await count("dialog")) === 0, "the settings cannot be changed under a review");
   check((await text()).includes("DSC_100.xmp"), "the raw file gets a sidecar");
-  await click("Save 14 files");
-  await until("Saved and checked", 60000);
+  await click("Save 13 photos");
+  await until("Saved and checked 13 photos.", 60000);
+  check((await count("#cover:not([hidden])")) === 0, "a save without problems needs no other screen");
   await shot("result");
   const after = snapshot(trip);
   check(after["DSC_100.ORF"] === JSON.parse(before)["DSC_100.ORF"], "the raw file is untouched");
@@ -321,7 +347,7 @@ try {
   check(tag("-OffsetTimeOriginal", "DSC_103.jpg") === "+05:30" && tag("-GPSLatitude", "DSC_103.jpg").startsWith("28.61"), "another program sees the zone and the position");
   check(tag("-CreationDate", "film.mp4") === "2026:07:15 15:30:00+05:30", "the video has local time with its zone");
 
-  await click("Undo this save");
+  await click("Undo");
   await until("Undo the save?");
   await click("Undo");
   await until("Taken back");
@@ -356,16 +382,15 @@ try {
   await expect("and done again", keywords, ["Praha", "Sýkora"]);
   await shot("keywords");
   await click("Review and save");
-  await until("Save 2 files");
+  await until("Save 2 photos");
   await expect("the review lists new and removed keywords", async () => /\+ Sýkora[\s\S]*− Kos/.test(await text()), true);
   await shot("keywords-review");
-  await click("Save 2 files");
-  await until("Saved and checked", 60000);
+  await click("Save 2 photos");
+  await until("Saved and checked 2 photos.", 60000);
   const list = (t, f) => spawnSync(exiftool, ["-s3", "-sep", "; ", t, path.join(birds, f)], { encoding: "utf8" }).stdout.trim().split("; ").sort().join(", ");
   check(list("-XMP-lr:HierarchicalSubject", "kos.jpg") === "Praha, Zvířata|Ptáci|Sýkora", "Lightroom Classic gets the tree: " + list("-XMP-lr:HierarchicalSubject", "kos.jpg"));
   check(list("-XMP-dc:Subject", "sykora.jpg") === "Praha, Ptáci, Sýkora, Zvířata", "other programs get every name: " + list("-XMP-dc:Subject", "sykora.jpg"));
   check((await command("start")).ok.settings.keywords.includes("Zvířata|Ptáci|Sýkora"), "a new keyword goes to the library");
-  await click("Done");
 
   // A folder with winter and summer photos, where nothing tells the position.
   await command("open_folder", { path: mixed, subfolders: false });
@@ -378,13 +403,18 @@ try {
     const x = b.x + arguments[1], y = b.y + arguments[2];
     f('pointerdown', a.x + 9, a.y + 9, s); f('pointermove', a.x + 60, a.y + 60, window); f('pointermove', x, y, window);
     window.__ghost = document.querySelector('.ghost')?.innerText; f('pointerup', x, y, window)`, selector, dx, dy);
-  await until("2 without a position");
+  await expect("two photos have no position", () => chip("No position"), "2");
+  const filter = (label) => js("[...document.querySelectorAll('.chip')].find((c) => c.innerText.startsWith(arguments[0])).click()", label);
+  await filter("No position");
+  await click("Select all");
+  await until("2 selected");
   await shot("bulk");
-  await toMap(".bulk", 150, 150);
+  await toMap(".photo", 150, 150);
+  await filter("All");
   await expect("all photos without a position are dragged at once", async () => [await js("return window.__ghost"), (await states()).map((s) => s[2])], ["2 photos", [true, true, false]]);
-  await expect("then none is left", () => count(".bulk"), 0);
+  await expect("then none is left", () => chip("No position"), "0");
   await click("Discard change");
-  await expect("and it can be taken back", () => count(".bulk"), 1);
+  await expect("and it can be taken back", () => chip("No position"), "2");
   await click("Select all");
   await until("3 selected");
   await toMap(".photo", 120, 160);
@@ -415,6 +445,7 @@ try {
   await until("2 photos have another time zone than their place.");
   await click("Correct the time");
   await until("The camera showed");
+  await expect("the right time of one photo is offered first", () => js("return [...document.querySelectorAll('dialog input[type=radio]')].map((r) => r.value + (r.checked ? '*' : ''))"), ["hand*", "home", "zone"]);
   await expect("the phone is left out", () => js("return [...document.querySelectorAll('dialog input[type=checkbox]')].map((c) => [c.parentElement.innerText.trim().split(' · ')[0], c.checked])"), [["Apple iPhone 15", false], ["OLYMPUS E-M1MarkII", true]]);
   const result = () => js("return document.querySelector('.preview b')?.innerText.split('→').pop().trim()");
   await expect("only the zone is wrong", result, "8:30:00 AM +05:30");
@@ -429,20 +460,20 @@ try {
   await js("const e = document.querySelector('dialog input[type=datetime-local]'); e.value = '2026-07-15T09:15:20'; e.dispatchEvent(new Event('input'))");
   await expect("or the right time of one photo is given", result, "9:15:20 AM +05:30");
   await expect("which sets the difference for all", () => js("return [...document.querySelectorAll('dialog input[type=number]')].map((e) => e.value)"), ["0", "45", "20"]);
+  await js("document.querySelector('dialog details.shift').open = true");
   await click("Earlier");
   await expect("the direction can be changed", () => js("return [document.querySelector('dialog .under .seg [aria-pressed=true]').innerText, document.querySelector('.preview b').innerText.split('→').pop().trim()]"), ["Earlier", "7:44:40 AM +05:30"]);
   await js("document.querySelector('dialog input[value=home]').click()");
   await click("Use for 2 photos");
   await expect("the correction waits for a save", () => chip("Will change"), "2");
   await click("Review and save");
-  await until("Save 2 files");
+  await until("Save 2 photos");
   await shot("clock-review");
-  await click("Save 2 files");
-  await until("times corrected", 60000);
+  await click("Save 2 photos");
+  await until("Saved and checked 2 photos.", 60000);
   const own = (t, f) => spawnSync(exiftool, ["-s3", "-n", t, path.join(wrong, f)], { encoding: "utf8" }).stdout.trim();
   const times = ["one.jpg", "IMG_2.jpg", "two.jpg"].map((f) => own("-DateTimeOriginal", f) + own("-OffsetTimeOriginal", f));
   check(JSON.stringify(times) === JSON.stringify(["2026:07:15 12:00:00+05:30", "2026:07:15 12:00:30+05:30", "2026:07:15 12:01:00+05:30"]), "photos of the camera and the phone are in order " + times);
-  await click("Done");
   await expect("nothing is left to correct", () => js("return document.body.innerText.includes('another time zone')"), false);
 
   // A favorite place.
@@ -495,7 +526,8 @@ try {
   // Subfolders of a journey keep their own zones.
   await command("open_folder", { path: path.join(dir, "Photos"), subfolders: true });
   await js("location.reload()");
-  await until("Subfolders");
+  await until("set here");
+  check(await count("#panel .zone-field, #panel > .part:first-child > .pick") === 0, "with subfolders there is only their list");
   const subs = () => js("return [...document.querySelectorAll('.sub')].map((s) => [s.querySelector('.sub-name').innerText, s.querySelector('.sub-head .link').innerText])");
   await expect("every subfolder shows its zone", subs, [["Delhi export", "Asia/Kolkata"], ["Indie 2026", "Asia/Kolkata"], ["Prague", "Europe/Prague"]]);
   await expect("a zone taken over does not question zones in the files", () => js("return document.body.innerText.includes('another time zone')"), false);
@@ -503,9 +535,11 @@ try {
   await command("open_folder", { path: wrong, subfolders: false });
 
   // The map of all photos.
-  await command("set_settings", { change: { library: [path.join(dir, "Photos"), phone] } });
+  // Favorite folders are the folders of the map.
+  await command("set_settings", { change: { favorites: [trip, path.join(dir, "Photos"), phone] } });
   await js("location.reload()");
   await until("Correct the time");
+  await expect("folders opened lately are at hand", () => js("return [...document.querySelectorAll('.tree h3')].map((e) => e.innerText)"), ["Favorites", "Opened lately", "Places"]);
   const all = JSON.stringify([trip, phone, mixed, wrong].map(snapshot));
   await click("Map of all photos");
   await until("23 photos", 60000);
@@ -529,16 +563,19 @@ try {
   check(near.known === 4, `the library tells positions of others (${near.known})`);
   check(JSON.stringify([trip, phone, mixed, wrong].map(snapshot)) === all, "the library only reads");
   await js("[...document.querySelectorAll('.gap-row')].find((r) => r.innerText.startsWith('Prague')).click()");
-  await until("2 without a position");
   await expect("a gap leads to its photos", () => count(".photo"), 2);
   await js("[...document.querySelectorAll('.chip')].find((c) => c.innerText.startsWith('All')).click()");
   await click("Select all");
   await until("3 selected");
   await toMap(".photo", 120, 160);
-  await click("CZ");
+  await settings();
+  await click("Čeština");
+  await until("Pokročilé");
+  await until("Vrátit poslední uložení");
+  await click("Zavřít");
   await until("zimní čas +01:00, letní +02:00");
   await click("Zahodit změnu");
-  await until("2 fotky bez polohy");
+  await expect("Czech counts", () => chip("Bez polohy"), "2");
   await press(".photo");
   await until("nově +01:00, zimní čas");
   await shot("bulk-czech");
@@ -546,12 +583,15 @@ try {
   await js("location.reload()");
   await until("Změní se");
   await expect("back in the first folder", () => chip("Změní se"), "13");
+  await settings();
   await click("Tmavý");
+  await click("Zavřít");
   await until("Časové pásmo");
   await mark("DSC_105");
   await press(".marked");
   await shot("czech-dark");
   await settings();
+  await js("document.querySelector('details.advanced').open = true");
   await until("Hodina, která nastane dvakrát");
   await until("verze ");
   await shot("settings");

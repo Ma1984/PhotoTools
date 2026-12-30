@@ -607,8 +607,8 @@ fn the_library_only_reads() {
     let s = l.scan(&d.tool, &roots, &|_, _| {}).unwrap();
     assert_eq!((s.photos, s.read, s.missing.len(), s.cancelled), (6, 7, 0, false));
     let o = l.overview(&roots);
-    let sum: Vec<_> = o.folders.iter().map(|f| (f.photos, f.position, f.zone, f.date, f.author)).collect();
-    assert_eq!(sum, [(5, 4, 0, 1, 3), (1, 1, 0, 0, 1)], "{:?}", o.folders);
+    let sum: Vec<_> = o.folders.iter().map(|f| (f.photos, f.position, f.zone, f.date)).collect();
+    assert_eq!(sum, [(5, 4, 0, 1), (1, 1, 0, 0)], "{:?}", o.folders);
     assert_eq!(o.points.iter().map(|p| p.3.as_str()).collect::<Vec<_>>(), ["a.jpg"]);
 
     // Photos of the library tell positions of others that were taken at the same time.

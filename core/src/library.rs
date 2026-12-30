@@ -26,8 +26,6 @@ pub struct Entry {
     taken: Option<String>,
     zone: bool,
     point: Option<Point>,
-    author: bool,
-    video: bool,
     /// `taken` is in UTC.
     utc: bool,
     bad: bool,
@@ -54,7 +52,6 @@ pub struct FolderSum {
     pub position: usize,
     pub zone: usize,
     pub date: usize,
-    pub author: usize,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -91,8 +88,6 @@ fn entry(f: Facts, state: (u64, u64, u64, u64)) -> Entry {
         taken: f.taken,
         zone: f.offset.is_some(),
         point: f.point,
-        author: f.author.is_some(),
-        video: matches!(f.kind, Some(Kind::Video | Kind::VideoReadOnly)),
         utc: f.video_clock && f.offset.is_none(),
         bad: f.error.is_some(),
         path: f.path,
@@ -184,8 +179,6 @@ impl Library {
             s.position += miss(|e| e.point.is_some());
             s.zone += miss(|e| e.zone || e.taken.is_none());
             s.date += miss(|e| e.taken.is_some());
-            // Cameras do not write an author into videos.
-            s.author += miss(|e| e.author || e.video);
         }
         let folders: Vec<FolderSum> = sums.into_values().collect();
         let index: HashMap<&Path, usize> = folders.iter().enumerate().map(|(n, f)| (f.path.as_path(), n)).collect();

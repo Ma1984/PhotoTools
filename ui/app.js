@@ -28,7 +28,8 @@ const icons = {
   reload: "M20 12a8 8 0 1 1-2.4-5.7M20 3v4.5h-4.5",
   gear: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M10 14.5v5",
   twist: "M8 4l8 8-8 8",
-  grip: "M9 6v.01M15 6v.01M9 12v.01M15 12v.01M9 18v.01M15 18v.01",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.01",
+  phone: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
   pin: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7.5v4",
   grow: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
   map: "M9 4L3 6.5v13L9 17l6 3 6-2.5v-13L15 7zM9 4v13M15 7v13",
@@ -174,10 +175,9 @@ const filters = {
   point: (i) => pointOf(i) === null,
   changed: (i) => plansOf(i).some(writes),
   date: (i) => i.files.some((f) => state.facts.has(f) && !state.facts.get(f).taken),
-  author: (i) => i.kind !== "video" && i.kind !== "videoReadOnly" && i.files.some((f) => state.facts.has(f) && !state.facts.get(f).author),
 };
 /** These come from the overview of the library and are offered only then. */
-const rare = ["date", "author"];
+const rare = ["date"];
 const visible = () => inOrder(state.items.filter(filters[state.filter]));
 
 /** The time on the wall when the photo was taken, as it will be after a save. */
@@ -226,20 +226,20 @@ function dirRow(path, name, depth, id) {
     kids);
 }
 const city = (zone) => zone.split("/").pop().replaceAll("_", " ");
+/** Folders opened lately that are not among the favorites anyway. */
+const recent = () => (settings.recent ?? []).filter((f) => !settings.favorites.some((x) => sameDir(x, f))).slice(0, 5);
 
 function renderSide() {
   const at = side.querySelector(".tree")?.scrollTop ?? 0;
   side.replaceChildren(
-    h("div.brand", {}, "PhotoTools", iconButton("gear", t("settings"), openSettings)),
+    h("div.brand", {}, "PhotoTools", h("div.row", {}, iconButton("help", t("keys") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
     h("button.btn.quiet.lib-open", { onclick: openLibrary }, icon("map"), t("library")),
     h("div.tree", {},
       settings.favorites.length > 0 && [h("h3", {}, t("favorites")), settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f"))],
+      recent().length > 0 && [h("h3", {}, t("recent")), recent().map((f) => dirRow(f, baseName(f), 0, "r"))],
       h("h3", {}, t("places")),
       places.map((p) => dirRow(p.path, p.code === "disk" ? p.path : t("pl_" + p.code), 0, "p"))),
-    h("button.btn.quiet", { onclick: async () => { const d = await invoke("pick_folder", { start: state.folder }); if (d) open(d); } }, "+ " + t("open")),
-    h("div.side-foot", {},
-      segment([["en", "EN"], ["cs", "CZ"]], getLang(), (l) => { setLang(l); change({ language: l }); render(); }, "Language"),
-      segment([[false, t("themeLight")], [true, t("themeDark")]], settings.dark, async (d) => { await change({ dark: d }); theme(); renderSide(); }, "Theme")));
+    h("button.btn.quiet", { onclick: async () => { const d = await invoke("pick_folder", { start: state.folder }); if (d) open(d); } }, "+ " + t("open")));
   side.querySelector(".tree").scrollTop = at;
 }
 const side = $("side");
@@ -275,6 +275,10 @@ async function open(path, keep, filter) {
   if (filter || !same) state.filter = filter ?? "all";
   state.selected = new Set(same ? o.items.filter((i) => names.has(i.files[0])) : []);
   settings.folder = o.path;
+  if (settings.recent?.[0] !== o.path) {
+    settings.recent = [o.path, ...(settings.recent ?? []).filter((f) => f !== o.path)].slice(0, 8);
+    renderSide();
+  }
   render();
   await read(mine, !same);
 }
@@ -298,7 +302,7 @@ async function read(mine, fit) {
   await replan();
   // Only now it is known which photos a filter shows.
   if (state.missing || state.filter !== "all") { renderMain(); update(); }
-  if (fit) fitMap(state.items);
+  if (fit && !fitMap(state.items)) toZone();
 }
 
 let planning = 0;
@@ -320,13 +324,18 @@ async function replan() {
 
 /* Edits that were not saved yet can be taken back one by one. */
 const past = [], future = [];
-const snapshot = () => [new Map(state.positions), new Map(state.fixes), new Map(state.origin), new Map(state.keywords)];
+// The zones of folders belong to the steps too, although they are kept in the settings at once.
+const snapshot = () => [new Map(state.positions), new Map(state.fixes), new Map(state.origin), new Map(state.keywords), { ...settings.zones }];
 const tellUnsaved = () => invoke("set_unsaved", { unsaved: state.positions.size + state.fixes.size + state.keywords.size > 0 });
 
-function setPositions(edit) {
+/** Remembers how things are, so that the next edit can be taken back. */
+function step() {
   past.push(snapshot());
   if (past.length > 50) past.shift();
   future.length = 0;
+}
+function setPositions(edit) {
+  step();
   edit();
   tellUnsaved();
 }
@@ -339,10 +348,12 @@ function settle(edit) {
 function travel(from, to) {
   if (!from.length) return;
   to.push(snapshot());
-  [state.positions, state.fixes, state.origin, state.keywords] = from.pop();
+  let folderZones;
+  [state.positions, state.fixes, state.origin, state.keywords, folderZones] = from.pop();
   state.note = "";
   tellUnsaved();
-  replan();
+  if (JSON.stringify(folderZones) === JSON.stringify(settings.zones)) return replan();
+  change({ zones: folderZones }).then(() => { renderSide(); replan(); }, failed);
 }
 
 /* ---------- photos ---------- */
@@ -569,9 +580,10 @@ addEventListener("keydown", (e) => {
   else if (e.key === " " && state.selected.size && (e.target === document.body || e.target.closest(".grid"))) preview(state.selected.has(state.anchor) ? state.anchor : [...state.selected][0]);
   else if (e.key === "Delete" && [...state.selected].some(pointOf)) removePoints();
   else if (e.key === "F5") reload();
+  else if (e.key === "F1") showKeys();
   else if (!ctrl && (e.key === "+" || e.key === "=") && state.folder) thumbBy(1);
   else if (!ctrl && e.key === "-" && state.folder) thumbBy(-1);
-  else if (e.key === "Escape") aiming ? aim(false) : select([]);
+  else if (e.key === "Escape") select([]);
   else return;
   e.preventDefault();
 });
@@ -703,7 +715,6 @@ function loupe(list, at, moved) {
 const filesOf = (items) => [...items].flatMap((i) => i.files);
 
 function assign(at) {
-  aim(false);
   if (!state.selected.size) return note(t("selectFirst"));
   const p = { lat: +at.lat.toFixed(7), lon: +(((at.lng + 180) % 360 + 360) % 360 - 180).toFixed(7) };
   // Among several photos, those that already have a position in the file are not moved without asking.
@@ -738,7 +749,7 @@ function note(text, action = null) {
   renderFoot();
 }
 
-let theMap, tiles, pins, aiming = false;
+let theMap, tiles, pins;
 const mapBox = h("div.map");
 
 const Tiles = L.TileLayer.extend({ getTileUrl: (c) => convertFileSrc(`tile/${settings.map}/${c.z}/${c.x}/${c.y}`, "pt") });
@@ -771,7 +782,6 @@ function startMap() {
   setTiles();
   new ResizeObserver(() => theMap.invalidateSize({ pan: false })).observe(mapBox);
   theMap.on("contextmenu", mapMenu);
-  theMap.on("click", (e) => aiming && assign(e.latlng));
   theMap.on("zoomend", renderPins);
   let timer;
   theMap.on("moveend", () => {
@@ -780,15 +790,14 @@ function startMap() {
   });
 }
 
-/** With photos selected, a right click places them; without, it offers to keep the place. */
+/** A right click always asks: a slip of the mouse must not move photos. */
 function mapMenu(e) {
-  if (state.selected.size) return assign(e.latlng);
-  const p = { lat: +e.latlng.lat.toFixed(7), lon: +(((e.latlng.lng + 180) % 360 + 360) % 360 - 180).toFixed(7) }, here = spotAt(p);
+  const p = { lat: +e.latlng.lat.toFixed(7), lon: +(((e.latlng.lng + 180) % 360 + 360) % 360 - 180).toFixed(7) }, here = spotAt(p), n = state.selected.size;
   menu(e.originalEvent, [
+    n ? [t("placeHere", { n }), () => assign(e.latlng)] : [t("selectFirst"), () => {}, "", true],
+    ["-"],
     [t("spotAddHere"), () => addSpot(p), "", !!here],
     here && [t("spotRename") + ": " + here.name, () => addSpot(here, here)],
-    ["-"],
-    [t("selectFirst"), () => {}, "", true],
   ]);
 }
 
@@ -872,16 +881,19 @@ function renderTarget() {
     iconButton("cross", t("close"), () => setTarget(null)));
 }
 
-function aim(on) {
-  aiming = on;
-  mapBox.classList.toggle("aim", on);
-  const b = $("aim");
-  if (b) b.textContent = t(on ? "placeNow" : "placeClick");
-}
-
+/** Shows these photos on the map; false when none of them has a position. */
 function fitMap(items) {
   const points = [...items].map(pointOf).filter(Boolean);
   if (points.length) theMap.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), { padding: [36, 36], maxZoom: 15 });
+  return points.length > 0;
+}
+/** Photos without a position: the map shows the city that gives the folder its zone, where they were probably taken. */
+async function toZone() {
+  const zone = (state.folders.length > 1 ? state.folders.find((f) => f.zone.source === "own")?.zone : null) ?? state.zone;
+  if (!zone?.id.includes("/")) return;
+  const name = city(zone.id), found = await invoke("find_cities", { query: name }).catch(() => []);
+  const c = found.find((x) => plain(x.name) === plain(name) || plain(x.also ?? "").includes(plain(name))) ?? null;
+  if (c) theMap.setView([c.lat, c.lon], 7);
 }
 
 /** Photos closer than a pin on the screen share one pin. */
@@ -913,7 +925,7 @@ function renderPins() {
 }
 
 async function phoneDialog() {
-  let folder = settings.phoneFolder, minutes = settings.phoneMinutes, all = settings.phoneLibrary && settings.library.length > 0;
+  let folder = settings.phoneFolder, minutes = settings.phoneMinutes, all = settings.phoneLibrary && settings.favorites.length > 0;
   const source = h("div");
   const path = h("span.dim");
   const line = h("p.dim", { id: "phone", role: "status" });
@@ -921,7 +933,7 @@ async function phoneDialog() {
   const go = h("button.btn.primary", {}, t("find"));
   const show = () => {
     path.textContent = folder || "";
-    source.replaceChildren(...(settings.library.length ? [segment([[false, t("phoneOne")], [true, t("phoneAll")]], all, (v) => { all = v; show(); }, t("phoneFolder"))] : []));
+    source.replaceChildren(...(settings.favorites.length ? [segment([[false, t("phoneOne")], [true, t("phoneAll")]], all, (v) => { all = v; show(); }, t("phoneFolder"))] : []));
     path.parentElement && (path.parentElement.hidden = all);
     times.replaceChildren(segment([5, 15, 30, 60, 120].map((n) => [n, t("minutes", { n })]), minutes, (n) => { minutes = n; show(); }, t("phoneMinutes")));
     go.disabled = !folder && !all;
@@ -992,7 +1004,8 @@ async function fixDialog() {
   const on = new Set([...cameras.keys()].filter((c) => state.selected.size || off.length === cameras.size || !off.includes(c)));
   const chosen = () => [...cameras].flatMap(([c, items]) => (on.has(c) ? items : []));
 
-  let mode = "zone", taken = null, clock = settings.defaultZone, sign = 1;
+  // The right time of one photo is the easiest thing to know, so it comes first; unchanged, it only adds the zone.
+  let mode = "hand", taken = null, clock = settings.defaultZone, sign = 1;
   const field = (max, label) => h("input", { type: "number", min: 0, max, value: 0, "aria-label": label, oninput: () => { mode = "hand"; draw(); } });
   const [hours, minutes, seconds] = [field(99999, t("hours")), field(59, t("minutesLong")), field(59, t("seconds"))];
   const fix = () => {
@@ -1002,7 +1015,7 @@ async function fixDialog() {
   // The right time of one photo is easier to know than the difference.
   const example = () => { const items = chosen(), can = (i) => localBase(i); return (state.anchor && items.includes(state.anchor) && can(state.anchor) ? state.anchor : items.find(can)) ?? null; };
   const localBase = (i) => i.files.map((f) => state.facts.get(f)).find((f) => f?.taken && !f.videoClock)?.taken ?? null;
-  const exact = h("input", { type: "datetime-local", step: 1, "aria-label": t("fixExact"), oninput: () => {
+  const exact = h("input", { type: "datetime-local", step: 1, "aria-label": t("fixHand"), oninput: () => {
     const base = example() && localBase(example()), at = Date.parse(exact.value + "Z");
     if (!base || !Number.isFinite(at)) return;
     const diff = Math.round((at - Date.parse(base + "Z")) / 1000), s = Math.abs(diff);
@@ -1029,16 +1042,20 @@ async function fixDialog() {
     }));
   }
   const radio = (value, label, ...rest) => h("div", {}, h("label.check", {}, h("input", { type: "radio", name: "clock", value, checked: mode === value, onchange: () => { mode = value; draw(); } }), h("span", {}, label)), rest);
-  const home = h("div.under"), signs = h("div"), shown = h("div.exact"), hand = h("div.under.stack", {}, h("div.row", {}, signs, hours, "h", minutes, "min", seconds, "s"), shown);
+  const home = h("div.under"), signs = h("div"), shown = h("div.exact");
+  const byHand = h("details.shift", {}, h("summary", {}, t("fixShift")), h("div.row", {}, signs, hours, "h", minutes, "min", seconds, "s"));
+  const hand = h("div.under.stack", {}, shown, byHand);
   function draw() {
-    if (!modes.childElementCount) modes.append(radio("zone", t("fixZone")), radio("home", t("fixHome"), home), radio("hand", t("fixHand"), hand));
+    if (!modes.childElementCount) modes.append(radio("hand", t("fixHand"), hand), radio("home", t("fixHome"), home), radio("zone", t("fixZone")));
     for (const r of modes.querySelectorAll("input[type=radio]")) r.checked = r.value === mode;
     home.replaceChildren(zonePicker(clock, (z) => { clock = z; mode = "home"; draw(); }));
     signs.replaceChildren(segment([[1, t("later")], [-1, t("earlier")]], sign, (v) => { sign = v; mode = "hand"; draw(); }, t("fixHand")));
     const item = example();
     shown.hidden = !item;
+    // Without a photo to tell the time of, the difference is the only way.
+    if (!item) byHand.open = true;
     if (item && document.activeElement !== exact) {
-      shown.replaceChildren(h("img", { alt: "", src: thumb(item.files[0]) }), h("div", {}, h("div", {}, t("fixExact"), h("small.dim", {}, " " + item.name)), exact));
+      shown.replaceChildren(h("img", { alt: "", src: thumb(item.files[0]) }), h("div", {}, h("small.dim", {}, item.name), exact));
       const f = fix();
       exact.value = new Date(Date.parse(localBase(item) + "Z") + (mode === "hand" ? f.shift : 0) * 1000).toISOString().slice(0, 19);
     }
@@ -1063,7 +1080,7 @@ async function fixDialog() {
         const dirs = taken ? [...new Set(items.map((i) => dirOf(i.files[0])))].filter((dir) =>
           !state.folders.some((x) => sameDir(x.path, dir) && x.zone.source === "own" && x.zone.id === taken)
           && state.items.every((i) => !sameDir(dirOf(i.files[0]), dir) || items.includes(i) || i.files.every((x) => { const z = state.facts.get(x); return z?.offset || !z?.taken; }))) : [];
-        if (dirs.length) setZone(taken, ...dirs);
+        if (dirs.length) applyZone(taken, dirs);
         else replan();
       };
       return h("div.actions", {}, h("button.btn", { onclick: () => d.close() }, t("cancel")), go);
@@ -1169,7 +1186,7 @@ async function openLibrary() {
   lib.tiles = makeTiles().addTo(lib.map);
   renderLibrary();
   await loadLibrary(true);
-  if (settings.library.length) scanLibrary();
+  if (settings.favorites.length) scanLibrary();
 }
 
 async function loadLibrary(fit) {
@@ -1208,15 +1225,18 @@ async function scanLibrary() {
 }
 
 async function setRoots(roots) {
-  await change({ library: roots });
+  await change({ favorites: roots });
+  renderSide();
+  if (state.folder) renderMain(), update();
   libShow([]);
   await loadLibrary(true);
   scanLibrary();
 }
 
 function renderLibrary() {
-  const roots = settings.library;
-  const add = async () => { const d = await invoke("pick_folder", { start: roots[0] ?? state.folder }); if (d && !settings.library.includes(d)) setRoots([...settings.library, d]); };
+  // The favorite folders are the folders of this map.
+  const roots = settings.favorites;
+  const add = async () => { const d = await invoke("pick_folder", { start: roots[0] ?? state.folder }); if (d && !settings.favorites.includes(d)) setRoots([...settings.favorites, d]); };
   libTop.replaceChildren(h("h1", {}, t("library")), libStatus, h("div.gap"),
     ...(roots.length ? [h("button.btn.small", { onclick: add }, "+ " + t("addFolder")), iconButton("reload", t("reload"), scanLibrary)] : []),
     h("button.btn.small", { onclick: closeLibrary }, t("close")));
@@ -1225,13 +1245,13 @@ function renderLibrary() {
   libFinder.texts();
   renderYears();
   libList.hidden = !roots.length;
-  const kinds = ["position", "zone", "date", "author"];
+  const kinds = ["position", "zone", "date"];
   const total = (k) => lib.data.folders.reduce((n, f) => n + f[k], 0);
   const list = lib.data.folders.filter((f) => f[lib.what]).sort((a, b) => b[lib.what] - a[lib.what] || a.path.localeCompare(b.path));
   const under = (path) => { const r = roots.find((x) => path.startsWith(x)); return r && path.length > r.length ? path.slice(r.length).replace(/^[\\/]/, "") : baseName(path); };
   const at = libList.querySelector(".gaps")?.scrollTop ?? 0;
   libList.replaceChildren(
-    h("div.part", {}, h("h2", {}, t("libFolders")), roots.map((r) => h("div.root", { title: r }, h("span", {}, r), iconButton("cross", t("libRemove"), () => setRoots(settings.library.filter((x) => x !== r)))))),
+    h("div.part", {}, h("h2", {}, t("libFolders")), roots.map((r) => h("div.root", { title: r }, h("span", {}, r), iconButton("cross", t("libRemove"), () => setRoots(settings.favorites.filter((x) => x !== r)))))),
     h("div.part.grow-part", {}, h("h2", {}, t("libMissing")),
       h("div.chips", {}, kinds.map((k) => h("button.chip", { "aria-pressed": String(lib.what === k), onclick: () => { lib.what = k; renderLibrary(); } }, t("miss_" + k) + " ", h("b", {}, num(total(k)))))),
       h("div.gaps", {}, list.length ? list.slice(0, 1000).map((f) => h("button.gap-row", { type: "button", title: f.path, onclick: () => goTo(f.path, { position: "point", zone: "zone" }[lib.what] ?? lib.what) },
@@ -1405,12 +1425,30 @@ function season(item, offset) {
 
 /** Sets the zone of folders, the opened one by default; `null` lets a folder take it over again. */
 async function setZone(zone, ...folders) {
+  step();
+  await applyZone(zone, folders);
+}
+/** Like `setZone`, as a part of a step that was already remembered. */
+async function applyZone(zone, folders) {
   for (const folder of folders.length ? folders : [state.folder]) settings = await invoke("set_zone", { folder, zone });
   renderSide();
   await replan();
 }
 
 const hintText = (x) => t("hint", { n: x.files, zone: x.zone.replaceAll("_", " ") });
+/** Everything about zones that needs a look, in one box; each line has one way to deal with it. */
+function notices() {
+  const many = state.folders.length > 1, lines = [];
+  const named = (folder, text) => (many ? [h("b", {}, baseName(folder) + ": "), text] : text);
+  if (state.addZones) for (const x of state.hints) lines.push([named(x.folder, hintText(x)), t("hintUse"), () => setZone(x.zone, x.folder)]);
+  const wrong = wrongZones();
+  if (wrong.length) lines.push([t("wrongZones", { n: wrong.length }), t("fixOpen"), () => { select(wrong, wrong[0]); fixDialog(); }]);
+  // A photo waits for a check because of a hint above, which then says what to do.
+  const checks = state.items.filter((i) => plansOf(i).some((p) => p.zone.state === "check"));
+  if (checks.length && !state.hints.length) lines.push([t("checkN", { n: checks.length }), t("showThem"), () => select(checks, checks[0])]);
+  if (!lines.length) return "";
+  return h("div.box.notes", { role: "status" }, lines.map(([text, label, run]) => h("div", {}, text, h("button.link", { onclick: run }, label))));
+}
 let pickingFor = null; // the subfolder whose zone is being chosen
 const focused = (el) => (setTimeout(() => el.querySelector("input")?.focus()), el);
 
@@ -1424,16 +1462,15 @@ function subZones() {
     if (c && s in c) c[s]++;
   }
   const name = (path) => (sameDir(path, state.folder) ? t("subThis") : path.slice(state.folder.replace(/[\\/]+$/, "").length + 1));
-  return h("div.subs", {}, h("b", {}, t("subZones")), h("div.sub-list", {}, state.folders.map((f) => {
-    const c = counts.get(f.path), hint = state.hints.find((x) => sameDir(x.folder, f.path));
+  return h("div.subs", {}, h("div.sub-list", {}, state.folders.map((f) => {
+    const c = counts.get(f.path);
     const what = [c.add && t("n_add", { n: c.add }), c.check && h("span.warn", {}, t("n_check", { n: c.check })), c.has && t("n_has", { n: c.has })].filter(Boolean);
     return h("div.sub", { title: f.path },
       h("div.sub-head", {}, h("span.sub-name", {}, name(f.path)),
         h("button.link", { onclick: () => { pickingFor = pickingFor === f.path ? null : f.path; renderPanel(); } }, f.zone.id.replaceAll("_", " "))),
-      h("small", {}, t("src_" + f.zone.source), f.zone.source === "own" && !sameDir(f.path, state.folder) ? [" · ", h("button.link", { onclick: () => setZone(null, f.path) }, t("z_reset"))] : "",
+      h("small", {}, t("src_" + f.zone.source), f.zone.source === "own" ? [" · ", h("button.link", { onclick: () => setZone(null, f.path) }, t("z_reset"))] : "",
         what.length ? [" · ", what.flatMap((w, i) => (i ? [" · ", w] : [w]))] : ""),
-      pickingFor === f.path && focused(zonePicker(f.zone.id, (z) => { pickingFor = null; setZone(z, f.path); })),
-      hint && state.addZones && h("div.box", {}, hintText(hint), h("button.link", { onclick: () => setZone(hint.zone, hint.folder) }, t("hintUse"))));
+      pickingFor === f.path && focused(zonePicker(f.zone.id, (z) => { pickingFor = null; setZone(z, f.path); })));
   })));
 }
 
@@ -1441,8 +1478,8 @@ const zonePart = h("div.part"), detailPart = h("div.part"), tools = h("div");
 let kwInput;
 const kwChips = h("div.chips.kw-chips"), kwHelp = h("small"), kwTitle = h("h2");
 const kwPart = h("div.part.keywords", {}, h("div.title", {}, kwTitle), kwChips, keywordPicker(), kwHelp);
-const placeTitle = h("div.title"), bulk = h("div");
-const placePart = h("div.part.place", {}, placeTitle, bulk, mapBox, spots, tools);
+const placeTitle = h("div.title");
+const placePart = h("div.part.place", {}, placeTitle, mapBox, spots, tools);
 
 function renderPanel() {
   const panel = $("panel");
@@ -1453,31 +1490,26 @@ function renderPanel() {
 
   // Do not pull the field from under the user's hands.
   if (!zonePart.contains(document.activeElement) || document.activeElement.type !== "text") {
-    const z = state.zone;
-    const wrong = wrongZones();
+    // With subfolders each of them has its zone in a list; one field above them would not change those with their own.
+    const z = state.folders.length > 1 ? null : state.zone;
     zonePart.replaceChildren(
       h("div.title", {}, h("h2", {}, t("zone")), h("label.check", {}, h("input", { type: "checkbox", checked: state.addZones, onchange: (e) => { state.addZones = e.target.checked; replan(); } }), h("span", {}, t("addZones")))),
       z ? zonePicker(z.id, setZone) : "",
       z ? h("small", {}, t("z_" + z.source, { name: z.folder && baseName(z.folder) }), " ", z.source === "own" && h("button.link", { onclick: () => setZone(null) }, t("z_reset")), state.addZones && [h("br"), explainZone(z.id)]) : "",
-      state.folders.length < 2 && state.hints[0] ? h("div.box", {}, hintText(state.hints[0]), h("button.link", { onclick: () => setZone(state.hints[0].zone, state.hints[0].folder) }, t("hintUse"))) : "",
       subZones(),
-      wrong.length ? h("div.box", {}, t("wrongZones", { n: wrong.length }), h("button.link", { onclick: () => { select(wrong, wrong[0]); fixDialog(); } }, t("fixOpen"))) : "",
+      notices(),
       h("div.row", {}, h("button.btn.small.with-icon", { disabled: !state.facts.size, onclick: fixDialog }, icon("clock"), t("fixTitle")), state.fixes.size ? h("button.link", { onclick: forgetFixes }, t("fixForget")) : ""));
   }
 
   const n = state.selected.size;
-  placeTitle.replaceChildren(h("h2", {}, t("position")), h("button.link", { onclick: phoneDialog, disabled: !state.facts.size }, t("fromPhone")));
+  placeTitle.replaceChildren(h("h2", {}, t("position")), h("button.btn.small.with-icon", { title: t("phoneText"), onclick: phoneDialog, disabled: !state.facts.size }, icon("phone"), t("fromPhone")));
   mapBox.dataset.drop = t("dropHere");
-  const lost = state.items.filter(filters.point);
-  bulk.replaceChildren(...(lost.length ? [h("button.bulk", { type: "button", title: t("bulkTitle"), onpointerdown: (e) => e.button === 0 && drag(e, () => lost, () => {}), onclick: () => select(lost, lost[0]) },
-    icon("grip"), h("span", {}, h("b", {}, t("bulk", { n: lost.length })), " – " + t("bulkHow")))] : []));
   if (!tools.contains(document.activeElement) || document.activeElement.type !== "text") {
     const files = filesOf(state.selected);
     tools.className = "part";
     tools.style.cssText = "padding:0;border:0";
     tools.replaceChildren(...(n ? [
       h("div.row", {},
-        h("button.btn.small", { id: "aim", onclick: () => aim(!aiming) }, t(aiming ? "placeNow" : "placeClick")),
         h("button.btn.small", { disabled: ![...state.selected].some(pointOf), onclick: removePoints }, t("removePoint")),
         files.some((f) => state.positions.has(f)) && h("button.btn.small", { onclick: forgetPoints }, t("undoPoint")))] : [h("small", {}, t("mapHelp"))]));
   }
@@ -1638,20 +1670,20 @@ function renderDetails() {
 
 /* ---------- saving ---------- */
 
-function counts(plans) {
-  const all = plans.filter(writes);
-  return { n: all.length, zones: all.filter((p) => p.zone.state === "add").length, fixes: all.filter((p) => p.zone.state === "fix").length, points: all.filter(changesPoint).length, keywords: all.filter(changesKeywords).length };
+/** What will happen to these photos; a raw file and its JPEG are one photo, as in the grid. */
+function counts(items) {
+  const all = items.map(plansOf).filter((plans) => plans.some(writes));
+  const some = (test) => all.filter((plans) => plans.some(test)).length;
+  return { n: all.length, zones: some((p) => p.zone.state === "add"), fixes: some((p) => p.zone.state === "fix"), points: some(changesPoint), keywords: some(changesKeywords) };
 }
 
 function renderFoot() {
   const foot = $("foot");
   foot.hidden = !state.folder;
-  const all = counts([...state.plan.values()]);
-  const some = state.selected.size ? counts([...state.selected].flatMap(plansOf)) : { n: 0 };
+  const all = counts(state.items);
   const text = all.n ? t("willChange", { n: all.n }) + ": " + [all.fixes && t("getFix", { n: num(all.fixes) }), all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) }), all.keywords && t("getKeywords", { n: num(all.keywords) })].filter(Boolean).join(", ") : state.facts.size ? t("nothingToSave") : "";
   foot.replaceChildren(h("p", { role: "status" }, state.note || text, state.note && state.noteAction && [" ", h("button.link", { onclick: state.noteAction[1] }, state.noteAction[0])]), h("div.actions", {},
     (past.length > 0 || future.length > 0) && [h("div.steps", {}, iconButton("undo", t("undoStep") + " (Ctrl+Z)", () => travel(past, future)), iconButton("redo", t("redoStep") + " (Ctrl+Y)", () => travel(future, past)))],
-    some.n > 0 && some.n < all.n && h("button.btn", { onclick: () => review(filesOf(state.selected)) }, t("reviewSelected", { n: num(some.n) })),
     h("button.btn.primary", { disabled: !all.n, title: "Ctrl+S", onclick: () => review() }, t("review"))));
   const [back, forth] = foot.querySelectorAll(".steps button");
   if (back) [back.disabled, forth.disabled] = [!past.length, !future.length];
@@ -1677,11 +1709,16 @@ function issuesBox(title, issues, isOpen) {
     issues.length > most && h("li.dim", {}, t("more", { n: num(issues.length - most) }))));
 }
 
-async function review(only = null) {
+/** `only`: just the selected photos, when they are not all that would change. */
+async function review(only = false) {
   if (state.busy || !state.folder) return;
-  const plan = await invoke("review", { request: request(), only });
+  const chosen = counts([...state.selected]).n, every = counts(state.items).n;
+  if (chosen === 0 || chosen === every) only = false;
+  const plan = await invoke("review", { request: request(), only: only ? filesOf(state.selected) : null });
   const list = plan.files.filter(writes);
   if (!list.length) return;
+  const item = new Map(state.items.flatMap((i) => i.files.map((f) => [f, i])));
+  const photos = new Set(list.map((p) => item.get(p.path) ?? p.path)).size;
   const skipped = plan.files.filter((p) => !writes(p)).map((p) => [p.path, [...new Set(reasons(p))].join(", ")]).filter((x) => x[1]);
   const describe = (p) => {
     if (p.point.state === "set") return h("span.add", {}, p.point.from ? t("newPointFrom", { point: place(p.point.to), from: place(p.point.from) }) : t("newPoint", { point: place(p.point.to) }));
@@ -1706,14 +1743,15 @@ async function review(only = null) {
   more();
   cover(
     h("div.review", {},
-      h("h1", {}, t("reviewTitle")),
+      h("div.row", {}, h("h1", {}, t("reviewTitle")), h("div.gap"),
+        chosen > 0 && chosen < every && segment([[false, t("reviewAll", { n: num(every) })], [true, t("reviewSelected", { n: num(chosen) })]], only, review, t("reviewTitle"))),
       h("p.dim", {}, t("backupNote") + (list.some((p) => p.sidecar) ? " " + t("rawNote") : "")),
       state.addZones && state.hints.length ? h("div.box", {}, state.hints.map((x) => h("div", {}, state.folders.length > 1 && h("b", {}, baseName(x.folder) + ": "), hintText(x)))) : "",
       issuesBox(t("leftOut", { n: skipped.length }), skipped, false) ?? "",
       rows),
     h("div.foot", {}, h("p"), h("div.actions", {},
       h("button.btn", { onclick: () => cover() }, t("back")),
-      h("button.btn.primary", { onclick: save }, t("saveN", { n: list.length })))));
+      h("button.btn.primary", { title: t("filesN", { n: num(list.length) }), onclick: save }, t("saveN", { n: photos })))));
 }
 
 function busy(phase) {
@@ -1762,6 +1800,13 @@ async function save() {
   }
   settle(() => r.saved.forEach((f) => { state.positions.delete(f); state.origin.delete(f); state.fixes.delete(f); state.keywords.delete(f); }));
   if (ended()) return;
+  // All went well: one line says so and keeps the way back, without another screen to close.
+  if (!r.cancelled && !r.issues.length) {
+    const saved = new Set(r.saved), photos = state.items.filter((i) => i.files.some((f) => saved.has(f))).length || r.saved.length;
+    cover();
+    await open(state.folder, true);
+    return note(t("savedOk", { n: photos }), r.backup && [t("undo"), () => undo(r.backup)]);
+  }
   let [kind, title, text] = ["ok", t("res_ok"), t("res_ok_text")];
   if (r.cancelled) [kind, title, text] = ["issues", t("res_cancelled"), t("res_cancelled_text")];
   else if (r.issues.length) [kind, title, text] = ["issues", t(r.saved.length ? "res_issues" : "res_none"), t("res_issues_text")];
@@ -1812,19 +1857,27 @@ async function openSettings() {
         h("button.btn.small", { onclick: async () => { if (await ask(t("clearQ"), t("clearText"), t("s_clear"), t("cancel"), true)) { await invoke("clear_backups").catch(failed); drawBackups(); } } }, t("s_clear"))) : "");
   }
   const line = (key, content, hint) => h("div.set", {}, h("b", {}, t("s_" + key)), h("div", {}, content, hint && h("p.hint", {}, t(hint))));
+  const title = h("h2"), close = h("button.btn", { autofocus: true, onclick: () => close.closest("dialog").close() });
+  let advanced = false;
   function draw() {
     const s = settings;
+    title.textContent = t("settings");
+    close.textContent = t("close");
     body.replaceChildren(
+      line("language", segment([["cs", "Čeština"], ["en", "English"]], getLang(), async (l) => { setLang(l); await change({ language: l }); render(); draw(); drawBackups(); check(); }, t("s_language"))),
+      line("theme", segment([[false, t("themeLight")], [true, t("themeDark")]], s.dark, async (d) => { await change({ dark: d }); theme(); draw(); }, t("s_theme"))),
       line("default", zonePicker(s.defaultZone, (z) => set({ defaultZone: z })), "s_default_hint"),
-      line("twice", segment(["skip", "summer", "winter"].map((v) => [v, t("tw_" + v)]), s.twice, (v) => set({ twice: v }), t("s_twice")), "s_twice_hint"),
-      line("video", segment(["utc", "local"].map((v) => [v, t("vi_" + v)]), s.video, (v) => set({ video: v }), t("s_video")), "s_video_hint"),
       line("map", segment(["osm", "topo"].map((v) => [v, t("m_" + v)]), s.map, async (v) => { await set({ map: v }); setTiles(); }, t("s_map"))),
-      line("time", h("label.check", {}, h("input", { type: "checkbox", checked: s.keepTime, onchange: (e) => change({ keepTime: e.target.checked }) }), h("span", {}, t("s_time_check")))),
-      line("exiftool", h("div.row", {}, version,
-        h("button.btn.small", { onclick: async () => { const p = await invoke("pick_file"); if (p) { await change({ exiftool: p }); reread = true; draw(); check(); } } }, t("s_choose")),
-        s.exiftool !== "exiftool" && h("button.btn.small", { onclick: async () => { await change({ exiftool: "exiftool" }); reread = true; draw(); check(); } }, t("s_auto")))),
       line("keywords", keywordLibrary(), "s_kw_hint"),
-      line("backups", saves));
+      line("backups", saves),
+      // Rarely needed: the usual values fit most cameras.
+      h("details.advanced", { open: advanced, ontoggle: (e) => (advanced = e.target.open) }, h("summary", {}, t("s_advanced")),
+        line("twice", segment(["skip", "summer", "winter"].map((v) => [v, t("tw_" + v)]), s.twice, (v) => set({ twice: v }), t("s_twice")), "s_twice_hint"),
+        line("video", segment(["utc", "local"].map((v) => [v, t("vi_" + v)]), s.video, (v) => set({ video: v }), t("s_video")), "s_video_hint"),
+        line("time", h("label.check", {}, h("input", { type: "checkbox", checked: s.keepTime, onchange: (e) => change({ keepTime: e.target.checked }) }), h("span", {}, t("s_time_check")))),
+        line("exiftool", h("div.row", {}, version,
+          h("button.btn.small", { onclick: async () => { const p = await invoke("pick_file"); if (p) { await change({ exiftool: p }); reread = true; draw(); check(); } } }, t("s_choose")),
+          s.exiftool !== "exiftool" && h("button.btn.small", { onclick: async () => { await change({ exiftool: "exiftool" }); reread = true; draw(); check(); } }, t("s_auto"))))));
   }
   function keywordLibrary() {
     const n = s => s.keywords.length;
@@ -1839,9 +1892,28 @@ async function openSettings() {
   draw();
   check();
   drawBackups();
-  await dialog(".big", h("h2", {}, t("settings")), body, (d) => h("div.actions", {}, h("button.btn", { autofocus: true, onclick: () => d.close() }, t("close"))));
+  await dialog(".big", title, body, (d) => h("div.actions", {}, close));
   if (reread) reload();
   else if (replanned) replan();
+}
+
+/* ---------- help and the first start ---------- */
+
+const KEYS = [["Ctrl+S", "k_save"], ["Ctrl+Z · Ctrl+Y", "k_undo"], ["Ctrl+A · Esc", "k_select"], ["Ctrl / Shift + click", "k_more"], ["←  →  ↑  ↓", "k_move"],
+  ["Space", "k_large"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["F5", "k_reload"], ["F1", "k_keys"]];
+function showKeys() {
+  if (document.querySelector("dialog")) return;
+  dialog(".keys", h("h2", {}, t("keys")), h("dl.details", {}, KEYS.flatMap(([k, what]) => [h("dt", {}, h("kbd", {}, k.replace("Space", t("space")))), h("dd", {}, t(what))])),
+    (d) => h("div.actions", {}, h("button.btn", { autofocus: true, onclick: () => d.close() }, t("close"))));
+}
+
+/** Once: home is the zone of folders without their own, and the clock from home in "Correct the time". */
+async function askHome() {
+  const system = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  let home = settings.defaultZone === "Europe/Prague" && zones.includes(system) ? system : settings.defaultZone;
+  await dialog(".home", h("h2", {}, t("homeTitle")), h("p.dim", {}, t("homeText")), h("div", { style: "margin:14px 0 4px" }, zonePicker(home, (z) => (home = z))),
+    (d) => h("div.actions", {}, h("button.btn.primary", { onclick: () => d.close() }, t("homeGo"))));
+  await change({ defaultZone: home, homeAsked: true });
 }
 
 /* ---------- start ---------- */
@@ -1872,4 +1944,5 @@ sizes();
 startSplit();
 startMap();
 render();
+if (!settings.homeAsked) await askHome();
 if (settings.folder) open(settings.folder).catch(() => {});
