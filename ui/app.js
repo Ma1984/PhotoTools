@@ -28,6 +28,7 @@ const icons = {
   reload: "M20 12a8 8 0 1 1-2.4-5.7M20 3v4.5h-4.5",
   gear: "M4 7h10M18 7h2M4 17h2M10 17h10M14 4.5v5M10 14.5v5",
   twist: "M8 4l8 8-8 8",
+  help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17v.01",
   phone: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2",
   pin: "M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 7.5v4",
   grow: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
@@ -223,14 +224,17 @@ function dirRow(path, name, depth, id) {
     kids);
 }
 const city = (zone) => zone.split("/").pop().replaceAll("_", " ");
+/** Folders opened lately that are not among the favorites anyway. */
+const recent = () => (settings.recent ?? []).filter((f) => !settings.favorites.some((x) => sameDir(x, f))).slice(0, 5);
 
 function renderSide() {
   const at = side.querySelector(".tree")?.scrollTop ?? 0;
   side.replaceChildren(
-    h("div.brand", {}, "PhotoTools", iconButton("gear", t("settings"), openSettings)),
+    h("div.brand", {}, "PhotoTools", h("div.row", {}, iconButton("help", t("keys") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
     h("button.btn.quiet.lib-open", { onclick: openLibrary }, icon("map"), t("library")),
     h("div.tree", {},
       settings.favorites.length > 0 && [h("h3", {}, t("favorites")), settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f"))],
+      recent().length > 0 && [h("h3", {}, t("recent")), recent().map((f) => dirRow(f, baseName(f), 0, "r"))],
       h("h3", {}, t("places")),
       places.map((p) => dirRow(p.path, p.code === "disk" ? p.path : t("pl_" + p.code), 0, "p"))),
     h("button.btn.quiet", { onclick: async () => { const d = await invoke("pick_folder", { start: state.folder }); if (d) open(d); } }, "+ " + t("open")));
@@ -269,6 +273,10 @@ async function open(path, keep, filter) {
   if (filter || !same) state.filter = filter ?? "all";
   state.selected = new Set(same ? o.items.filter((i) => names.has(i.files[0])) : []);
   settings.folder = o.path;
+  if (settings.recent?.[0] !== o.path) {
+    settings.recent = [o.path, ...(settings.recent ?? []).filter((f) => f !== o.path)].slice(0, 8);
+    renderSide();
+  }
   render();
   await read(mine, !same);
 }
@@ -292,7 +300,7 @@ async function read(mine, fit) {
   await replan();
   // Only now it is known which photos a filter shows.
   if (state.missing || state.filter !== "all") { renderMain(); update(); }
-  if (fit) fitMap(state.items);
+  if (fit && !fitMap(state.items)) toZone();
 }
 
 let planning = 0;
@@ -569,6 +577,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === " " && state.selected.size && (e.target === document.body || e.target.closest(".grid"))) preview(state.selected.has(state.anchor) ? state.anchor : [...state.selected][0]);
   else if (e.key === "Delete" && [...state.selected].some(pointOf)) removePoints();
   else if (e.key === "F5") reload();
+  else if (e.key === "F1") showKeys();
   else if (!ctrl && (e.key === "+" || e.key === "=") && state.folder) thumbBy(1);
   else if (!ctrl && e.key === "-" && state.folder) thumbBy(-1);
   else if (e.key === "Escape") select([]);
@@ -869,9 +878,19 @@ function renderTarget() {
     iconButton("cross", t("close"), () => setTarget(null)));
 }
 
+/** Shows these photos on the map; false when none of them has a position. */
 function fitMap(items) {
   const points = [...items].map(pointOf).filter(Boolean);
   if (points.length) theMap.fitBounds(L.latLngBounds(points.map((p) => [p.lat, p.lon])), { padding: [36, 36], maxZoom: 15 });
+  return points.length > 0;
+}
+/** Photos without a position: the map shows the city that gives the folder its zone, where they were probably taken. */
+async function toZone() {
+  const zone = (state.folders.length > 1 ? state.folders.find((f) => f.zone.source === "own")?.zone : null) ?? state.zone;
+  if (!zone?.id.includes("/")) return;
+  const name = city(zone.id), found = await invoke("find_cities", { query: name }).catch(() => []);
+  const c = found.find((x) => plain(x.name) === plain(name) || plain(x.also ?? "").includes(plain(name))) ?? null;
+  if (c) theMap.setView([c.lat, c.lon], 7);
 }
 
 /** Photos closer than a pin on the screen share one pin. */
@@ -903,7 +922,7 @@ function renderPins() {
 }
 
 async function phoneDialog() {
-  let folder = settings.phoneFolder, minutes = settings.phoneMinutes, all = settings.phoneLibrary && settings.library.length > 0;
+  let folder = settings.phoneFolder, minutes = settings.phoneMinutes, all = settings.phoneLibrary && settings.favorites.length > 0;
   const source = h("div");
   const path = h("span.dim");
   const line = h("p.dim", { id: "phone", role: "status" });
@@ -911,7 +930,7 @@ async function phoneDialog() {
   const go = h("button.btn.primary", {}, t("find"));
   const show = () => {
     path.textContent = folder || "";
-    source.replaceChildren(...(settings.library.length ? [segment([[false, t("phoneOne")], [true, t("phoneAll")]], all, (v) => { all = v; show(); }, t("phoneFolder"))] : []));
+    source.replaceChildren(...(settings.favorites.length ? [segment([[false, t("phoneOne")], [true, t("phoneAll")]], all, (v) => { all = v; show(); }, t("phoneFolder"))] : []));
     path.parentElement && (path.parentElement.hidden = all);
     times.replaceChildren(segment([5, 15, 30, 60, 120].map((n) => [n, t("minutes", { n })]), minutes, (n) => { minutes = n; show(); }, t("phoneMinutes")));
     go.disabled = !folder && !all;
@@ -1164,7 +1183,7 @@ async function openLibrary() {
   lib.tiles = makeTiles().addTo(lib.map);
   renderLibrary();
   await loadLibrary(true);
-  if (settings.library.length) scanLibrary();
+  if (settings.favorites.length) scanLibrary();
 }
 
 async function loadLibrary(fit) {
@@ -1203,15 +1222,18 @@ async function scanLibrary() {
 }
 
 async function setRoots(roots) {
-  await change({ library: roots });
+  await change({ favorites: roots });
+  renderSide();
+  if (state.folder) renderMain(), update();
   libShow([]);
   await loadLibrary(true);
   scanLibrary();
 }
 
 function renderLibrary() {
-  const roots = settings.library;
-  const add = async () => { const d = await invoke("pick_folder", { start: roots[0] ?? state.folder }); if (d && !settings.library.includes(d)) setRoots([...settings.library, d]); };
+  // The favorite folders are the folders of this map.
+  const roots = settings.favorites;
+  const add = async () => { const d = await invoke("pick_folder", { start: roots[0] ?? state.folder }); if (d && !settings.favorites.includes(d)) setRoots([...settings.favorites, d]); };
   libTop.replaceChildren(h("h1", {}, t("library")), libStatus, h("div.gap"),
     ...(roots.length ? [h("button.btn.small", { onclick: add }, "+ " + t("addFolder")), iconButton("reload", t("reload"), scanLibrary)] : []),
     h("button.btn.small", { onclick: closeLibrary }, t("close")));
@@ -1226,7 +1248,7 @@ function renderLibrary() {
   const under = (path) => { const r = roots.find((x) => path.startsWith(x)); return r && path.length > r.length ? path.slice(r.length).replace(/^[\\/]/, "") : baseName(path); };
   const at = libList.querySelector(".gaps")?.scrollTop ?? 0;
   libList.replaceChildren(
-    h("div.part", {}, h("h2", {}, t("libFolders")), roots.map((r) => h("div.root", { title: r }, h("span", {}, r), iconButton("cross", t("libRemove"), () => setRoots(settings.library.filter((x) => x !== r)))))),
+    h("div.part", {}, h("h2", {}, t("libFolders")), roots.map((r) => h("div.root", { title: r }, h("span", {}, r), iconButton("cross", t("libRemove"), () => setRoots(settings.favorites.filter((x) => x !== r)))))),
     h("div.part.grow-part", {}, h("h2", {}, t("libMissing")),
       h("div.chips", {}, kinds.map((k) => h("button.chip", { "aria-pressed": String(lib.what === k), onclick: () => { lib.what = k; renderLibrary(); } }, t("miss_" + k) + " ", h("b", {}, num(total(k)))))),
       h("div.gaps", {}, list.length ? list.slice(0, 1000).map((f) => h("button.gap-row", { type: "button", title: f.path, onclick: () => goTo(f.path, { position: "point", zone: "zone" }[lib.what] ?? lib.what) },
@@ -1648,6 +1670,13 @@ async function save() {
   }
   settle(() => r.saved.forEach((f) => { state.positions.delete(f); state.origin.delete(f); state.fixes.delete(f); }));
   if (ended()) return;
+  // All went well: one line says so and keeps the way back, without another screen to close.
+  if (!r.cancelled && !r.issues.length) {
+    const saved = new Set(r.saved), photos = state.items.filter((i) => i.files.some((f) => saved.has(f))).length || r.saved.length;
+    cover();
+    await open(state.folder, true);
+    return note(t("savedOk", { n: photos }), r.backup && [t("undo"), () => undo(r.backup)]);
+  }
   let [kind, title, text] = ["ok", t("res_ok"), t("res_ok_text")];
   if (r.cancelled) [kind, title, text] = ["issues", t("res_cancelled"), t("res_cancelled_text")];
   else if (r.issues.length) [kind, title, text] = ["issues", t(r.saved.length ? "res_issues" : "res_none"), t("res_issues_text")];
@@ -1727,6 +1756,25 @@ async function openSettings() {
   else if (replanned) replan();
 }
 
+/* ---------- help and the first start ---------- */
+
+const KEYS = [["Ctrl+S", "k_save"], ["Ctrl+Z · Ctrl+Y", "k_undo"], ["Ctrl+A · Esc", "k_select"], ["Ctrl / Shift + click", "k_more"], ["←  →  ↑  ↓", "k_move"],
+  ["Space", "k_large"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["F5", "k_reload"], ["F1", "k_keys"]];
+function showKeys() {
+  if (document.querySelector("dialog")) return;
+  dialog(".keys", h("h2", {}, t("keys")), h("dl.details", {}, KEYS.flatMap(([k, what]) => [h("dt", {}, h("kbd", {}, k.replace("Space", t("space")))), h("dd", {}, t(what))])),
+    (d) => h("div.actions", {}, h("button.btn", { autofocus: true, onclick: () => d.close() }, t("close"))));
+}
+
+/** Once: home is the zone of folders without their own, and the clock from home in "Correct the time". */
+async function askHome() {
+  const system = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  let home = settings.defaultZone === "Europe/Prague" && zones.includes(system) ? system : settings.defaultZone;
+  await dialog(".home", h("h2", {}, t("homeTitle")), h("p.dim", {}, t("homeText")), h("div", { style: "margin:14px 0 4px" }, zonePicker(home, (z) => (home = z))),
+    (d) => h("div.actions", {}, h("button.btn.primary", { onclick: () => d.close() }, t("homeGo"))));
+  await change({ defaultZone: home, homeAsked: true });
+}
+
 /* ---------- start ---------- */
 
 function render() {
@@ -1755,4 +1803,5 @@ sizes();
 startSplit();
 startMap();
 render();
+if (!settings.homeAsked) await askHome();
 if (settings.folder) open(settings.folder).catch(() => {});

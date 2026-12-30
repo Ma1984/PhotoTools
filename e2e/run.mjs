@@ -173,7 +173,12 @@ const mark = (name) => js("document.querySelectorAll('.marked').forEach((e) => e
 try {
   page = await (win ? devtools() : webdriver());
   await until("PhotoTools");
-  const settings = () => js("document.querySelector('.brand .icon').click()");
+  // The first start asks for home once.
+  for (const end = Date.now() + 30000; !(await count("dialog.home")) && Date.now() < end; ) await sleep(100);
+  check((await count("dialog.home")) === 1, "the first start asks where home is");
+  await js("document.querySelector('dialog.home .btn.primary').click()");
+  await expect("and remembers it was asked", async () => (await command("set_settings", { change: { defaultZone: "Europe/Prague" } })).ok?.homeAsked, true);
+  const settings = () => js("[...document.querySelectorAll('.brand .icon')].pop().click()");
   // Language and look are in the settings, the rest of them behind "Advanced".
   await settings();
   await click("English");
@@ -185,6 +190,11 @@ try {
   await click("Close");
   await until("Every photo with its time zone");
   await shot("welcome");
+  await key("F1");
+  await until("Keyboard shortcuts");
+  check((await count("dialog.keys dt")) >= 10, "F1 lists the keyboard shortcuts");
+  await shot("keys");
+  await js("document.querySelector('dialog.keys').close()");
   await until("Every photo with its time zone");
 
   if (process.env.EXIFTOOL) await command("set_settings", { change: { exiftool } });
@@ -322,7 +332,8 @@ try {
   check((await count("dialog")) === 0, "the settings cannot be changed under a review");
   check((await text()).includes("DSC_100.xmp"), "the raw file gets a sidecar");
   await click("Save 13 photos");
-  await until("Saved and checked", 60000);
+  await until("Saved and checked 13 photos.", 60000);
+  check((await count("#cover:not([hidden])")) === 0, "a save without problems needs no other screen");
   await shot("result");
   const after = snapshot(trip);
   check(after["DSC_100.ORF"] === JSON.parse(before)["DSC_100.ORF"], "the raw file is untouched");
@@ -331,7 +342,7 @@ try {
   check(tag("-OffsetTimeOriginal", "DSC_103.jpg") === "+05:30" && tag("-GPSLatitude", "DSC_103.jpg").startsWith("28.61"), "another program sees the zone and the position");
   check(tag("-CreationDate", "film.mp4") === "2026:07:15 15:30:00+05:30", "the video has local time with its zone");
 
-  await click("Undo this save");
+  await click("Undo");
   await until("Undo the save?");
   await click("Undo");
   await until("Taken back");
@@ -417,11 +428,10 @@ try {
   await until("Save 2 photos");
   await shot("clock-review");
   await click("Save 2 photos");
-  await until("times corrected", 60000);
+  await until("Saved and checked 2 photos.", 60000);
   const own = (t, f) => spawnSync(exiftool, ["-s3", "-n", t, path.join(wrong, f)], { encoding: "utf8" }).stdout.trim();
   const times = ["one.jpg", "IMG_2.jpg", "two.jpg"].map((f) => own("-DateTimeOriginal", f) + own("-OffsetTimeOriginal", f));
   check(JSON.stringify(times) === JSON.stringify(["2026:07:15 12:00:00+05:30", "2026:07:15 12:00:30+05:30", "2026:07:15 12:01:00+05:30"]), "photos of the camera and the phone are in order " + times);
-  await click("Done");
   await expect("nothing is left to correct", () => js("return document.body.innerText.includes('another time zone')"), false);
 
   // A favorite place.
@@ -483,9 +493,11 @@ try {
   await command("open_folder", { path: wrong, subfolders: false });
 
   // The map of all photos.
-  await command("set_settings", { change: { library: [path.join(dir, "Photos"), phone] } });
+  // Favorite folders are the folders of the map.
+  await command("set_settings", { change: { favorites: [trip, path.join(dir, "Photos"), phone] } });
   await js("location.reload()");
   await until("Correct the time");
+  await expect("folders opened lately are at hand", () => js("return [...document.querySelectorAll('.tree h3')].map((e) => e.innerText)"), ["Favorites", "Opened lately", "Places"]);
   const all = JSON.stringify([trip, phone, mixed, wrong].map(snapshot));
   await click("Map of all photos");
   await until("23 photos", 60000);
