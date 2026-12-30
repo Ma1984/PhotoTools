@@ -105,6 +105,7 @@ fn plan_all(facts: &[Facts], fix: &Fix) -> Plan {
         positions: facts.iter().map(|f| (f.path.clone(), Some(PRAGUE))).collect(),
         add_zones: true,
         fixes: facts.iter().map(|f| (f.path.clone(), fix.clone())).collect(),
+        ..Default::default()
     };
     let zones = BTreeMap::new();
     plan::make(facts, &wishes, &Rules { zones: &zones, default_zone: "Asia/Kolkata", twice: TwiceHour::Skip, video: VideoTime::Utc })
@@ -218,6 +219,37 @@ fn positions_are_set_moved_and_removed() {
     assert_eq!(d.save(&d.plan(&[("*", None)])).issues, []);
     assert!(point(&d).iter().all(Option::is_none), "{:?}", point(&d));
     assert_eq!(d.tag("-XMP-exif:DateTimeOriginal", "b.xmp"), "2026:07:15 12:00:00+02:00", "the zone stays");
+}
+
+#[test]
+fn keywords_are_written_as_lightroom_classic_does() {
+    let d = Desk::new(&ALL);
+    d.exif(&["-IPTC:Keywords=old", "-IPTC:CodedCharacterSet=UTF8", "-XMP-dc:Subject=old", "-XMP-xmp:Rating=3"], "a.jpg");
+    let before = d.snapshot();
+    let set = |d: &Desk, kw: &[&str]| {
+        let facts = d.read();
+        let keywords = facts.iter().filter(|f| !f.path.ends_with("undated.jpg")).map(|f| (f.path.clone(), kw.iter().map(|s| s.to_string()).collect())).collect();
+        let zones = BTreeMap::new();
+        let plan = plan::make(&facts, &Wishes { keywords, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+        d.save(&plan)
+    };
+    let s = set(&d, &["Zvířata|Ptáci|Kos", "Praha"]);
+    assert_eq!((s.issues.len(), s.keywords), (0, 4), "{:?}", s.issues);
+    for f in d.read().iter().filter(|f| !f.path.ends_with("undated.jpg")) {
+        assert_eq!(f.keywords, ["Zvířata|Ptáci|Kos", "Praha"], "{}", f.path.display());
+    }
+    assert_eq!(d.tag("-XMP-dc:Subject", "a.jpg"), "Zvířata, Ptáci, Kos, Praha");
+    assert_eq!(d.tag("-IPTC:Keywords", "a.jpg"), "Zvířata, Ptáci, Kos, Praha", "IPTC agrees");
+    assert_eq!(d.tag("-XMP-xmp:Rating", "a.jpg"), "3", "the rest stays");
+    assert_eq!(d.tag("-XMP-lr:HierarchicalSubject", "b.xmp"), "Zvířata|Ptáci|Kos, Praha");
+    // Taking all of them away.
+    let s2 = set(&d, &[]);
+    assert_eq!((s2.issues.len(), s2.keywords), (0, 4), "{:?}", s2.issues);
+    assert!(d.read().iter().all(|f| f.keywords.is_empty()));
+    assert_eq!(d.tag("-IPTC:Keywords", "a.jpg"), "");
+    d.undo(&s2);
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
 }
 
 #[test]

@@ -7,6 +7,7 @@ use photo_core::cities::{self, City};
 use photo_core::exiftool::{locate, ExifTool};
 use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder::{self, Dir, Item};
+use photo_core::keywords;
 use photo_core::library::{Library, Overview, Scan};
 use photo_core::nearby::{self, Suggestion};
 use photo_core::plan::{self, Plan, Rules, Wishes};
@@ -116,7 +117,12 @@ impl App {
         let (s, known, open) = (self.settings(), self.known.lock().unwrap(), self.open.lock().unwrap());
         let facts: Vec<Facts> = open.iter().filter_map(|f| known.get(f).cloned()).collect();
         let positions = request.positions.iter().map(|(f, p)| (f.clone(), p.and_then(|p| Point::new(p.lat, p.lon)))).collect();
-        let wishes = Wishes { positions, add_zones: request.add_zones, fixes: request.fixes.iter().cloned().collect() };
+        let wishes = Wishes {
+            positions,
+            add_zones: request.add_zones,
+            fixes: request.fixes.iter().cloned().collect(),
+            keywords: request.keywords.iter().cloned().collect(),
+        };
         plan::make(&facts, &wishes, &rules(&s))
     }
 }
@@ -134,6 +140,9 @@ struct Request {
     /// Corrections of wrong clocks.
     #[serde(default)]
     fixes: Vec<(PathBuf, Fix)>,
+    /// All keywords that photos are to have.
+    #[serde(default)]
+    keywords: Vec<(PathBuf, Vec<String>)>,
 }
 
 #[derive(Serialize)]
@@ -441,6 +450,38 @@ fn pick_folder(window: AppHandle, start: Option<String>) -> Option<PathBuf> {
     d.blocking_pick_folder()?.into_path().ok()
 }
 
+/// Adds keywords to the library.
+#[tauri::command(async)]
+fn learn_keywords(app: State<App>, paths: Vec<String>) -> Result<Settings, Fail> {
+    app.change(|s| keywords::merge(&mut s.keywords, paths))
+}
+
+/// Removes a keyword and the ones under it from the library; photos keep theirs.
+#[tauri::command(async)]
+fn forget_keyword(app: State<App>, path: String) -> Result<Settings, Fail> {
+    app.change(|s| keywords::remove(&mut s.keywords, &path))
+}
+
+/// Adds the keywords from a file that Lightroom Classic exported.
+#[tauri::command(async)]
+fn import_keywords(window: AppHandle, app: State<App>) -> Result<Option<(Settings, usize)>, Fail> {
+    let Some(path) = window.dialog().file().add_filter("Lightroom", &["txt"]).blocking_pick_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let data = std::fs::read(&path).map_err(|e| json!({ "code": "io", "path": path, "text": e.to_string() }))?;
+    let found = keywords::import(&String::from_utf8_lossy(&data));
+    let before = app.settings().keywords.len();
+    let s = app.change(|s| keywords::merge(&mut s.keywords, found))?;
+    let added = s.keywords.len() - before;
+    Ok(Some((s, added)))
+}
+
+/// Saves the library in the format that Lightroom Classic imports.
+#[tauri::command(async)]
+fn export_keywords(window: AppHandle, app: State<App>) -> Result<Option<PathBuf>, Fail> {
+    let Some(path) = window.dialog().file().add_filter("Lightroom", &["txt"]).set_file_name("PhotoTools keywords.txt").blocking_save_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    std::fs::write(&path, keywords::export(&app.settings().keywords)).map_err(|e| json!({ "code": "io", "path": path, "text": e.to_string() }))?;
+    Ok(Some(path))
+}
+
 #[tauri::command(async)]
 fn pick_file(window: AppHandle) -> Option<PathBuf> {
     window.dialog().file().blocking_pick_file()?.into_path().ok()
@@ -550,7 +591,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
-            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit
+            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit,
+            learn_keywords, forget_keyword, import_keywords, export_keywords
         ])
         .run(tauri::generate_context!())
         .expect("cannot start the application");

@@ -90,6 +90,7 @@ const state = {
   positions: new Map(), // unsaved: path → place, or null to remove it
   fixes: new Map(), // unsaved: path → what was wrong with the clock
   origin: new Map(), // path → where a suggested position comes from
+  keywords: new Map(), // unsaved: path → all keywords the file is to have
   selected: new Set(), // items
   anchor: null,
   filter: "all",
@@ -156,7 +157,7 @@ function startSplit() {
   };
 }
 
-const request = () => ({ positions: [...state.positions].map(([f, p]) => [f, p]), addZones: state.addZones, fixes: [...state.fixes] });
+const request = () => ({ positions: [...state.positions].map(([f, p]) => [f, p]), addZones: state.addZones, fixes: [...state.fixes], keywords: [...state.keywords] });
 const plansOf = (item) => item.files.map((f) => state.plan.get(f)).filter(Boolean);
 /** The place an item will have; `undefined` while it is not known. */
 function pointOf(item) {
@@ -166,7 +167,8 @@ function pointOf(item) {
   return facts.length ? facts.find((f) => f.point)?.point ?? null : undefined;
 }
 const changesPoint = (p) => p.point.state === "set" || p.point.state === "remove";
-const writes = (p) => p.zone.state === "add" || p.zone.state === "fix" || changesPoint(p);
+const changesKeywords = (p) => p.keywords?.state === "set";
+const writes = (p) => p.zone.state === "add" || p.zone.state === "fix" || changesPoint(p) || changesKeywords(p);
 const filters = {
   all: () => true,
   zone: (i) => state.facts.has(i.files[0]) && i.files.some((f) => state.facts.get(f)?.offset == null),
@@ -248,10 +250,10 @@ const theme = () => (document.documentElement.dataset.theme = settings.dark ? "d
 let generation = 0;
 
 async function leave() {
-  const pending = new Set([...state.positions.keys(), ...state.fixes.keys()]).size;
+  const pending = new Set([...state.positions.keys(), ...state.fixes.keys(), ...state.keywords.keys()]).size;
   if (!pending) return true;
   if (!(await ask(t("discardQ"), t("discardText", { n: pending }), t("discard"), t("stay"), true))) return false;
-  settle(() => { state.positions.clear(); state.fixes.clear(); state.origin.clear(); });
+  settle(() => { state.positions.clear(); state.fixes.clear(); state.origin.clear(); state.keywords.clear(); });
   return true;
 }
 
@@ -323,8 +325,8 @@ async function replan() {
 /* Edits that were not saved yet can be taken back one by one. */
 const past = [], future = [];
 // The zones of folders belong to the steps too, although they are kept in the settings at once.
-const snapshot = () => [new Map(state.positions), new Map(state.fixes), new Map(state.origin), { ...settings.zones }];
-const tellUnsaved = () => invoke("set_unsaved", { unsaved: state.positions.size + state.fixes.size > 0 });
+const snapshot = () => [new Map(state.positions), new Map(state.fixes), new Map(state.origin), new Map(state.keywords), { ...settings.zones }];
+const tellUnsaved = () => invoke("set_unsaved", { unsaved: state.positions.size + state.fixes.size + state.keywords.size > 0 });
 
 /** Remembers how things are, so that the next edit can be taken back. */
 function step() {
@@ -347,7 +349,7 @@ function travel(from, to) {
   if (!from.length) return;
   to.push(snapshot());
   let folderZones;
-  [state.positions, state.fixes, state.origin, folderZones] = from.pop();
+  [state.positions, state.fixes, state.origin, state.keywords, folderZones] = from.pop();
   state.note = "";
   tellUnsaved();
   if (JSON.stringify(folderZones) === JSON.stringify(settings.zones)) return replan();
@@ -573,6 +575,7 @@ addEventListener("keydown", (e) => {
   else if (ctrl && key === "z") travel(past, future);
   else if (ctrl && key === "c") copyPoint();
   else if (ctrl && key === "v") pastePoint();
+  else if (ctrl && key === "k" && state.selected.size) kwInput.focus();
   else if (e.altKey && !ctrl && /^(Digit|Numpad)[1-9]$/.test(e.code) && settings.spots[e.code.at(-1) - 1]) useSpot(settings.spots[e.code.at(-1) - 1]);
   else if (e.key === " " && state.selected.size && (e.target === document.body || e.target.closest(".grid"))) preview(state.selected.has(state.anchor) ? state.anchor : [...state.selected][0]);
   else if (e.key === "Delete" && [...state.selected].some(pointOf)) removePoints();
@@ -639,7 +642,7 @@ function photoMenu(e, item) {
     [t("spotAdd") + "…", () => addSpot(selectedPoint()), "", !selectedPoint() || !!spotAt(selectedPoint())],
     ["-"],
     [t("fixTitle"), fixDialog],
-    files.some((f) => state.positions.has(f) || state.fixes.has(f)) && [t("forgetAll"), forgetSelected],
+    files.some((f) => state.positions.has(f) || state.fixes.has(f) || state.keywords.has(f)) && [t("forgetAll"), forgetSelected],
   ]);
 }
 
@@ -651,7 +654,7 @@ function copyPoint() {
 }
 const pastePoint = () => state.copied && state.selected.size && assign({ lat: state.copied.lat, lng: state.copied.lon });
 function forgetSelected() {
-  setPositions(() => filesOf(state.selected).forEach((f) => { state.positions.delete(f); state.fixes.delete(f); state.origin.delete(f); }));
+  setPositions(() => filesOf(state.selected).forEach((f) => { state.positions.delete(f); state.fixes.delete(f); state.origin.delete(f); state.keywords.delete(f); }));
   replan();
 }
 
@@ -1472,6 +1475,9 @@ function subZones() {
 }
 
 const zonePart = h("div.part"), detailPart = h("div.part"), tools = h("div");
+let kwInput;
+const kwChips = h("div.chips.kw-chips"), kwHelp = h("small"), kwTitle = h("h2");
+const kwPart = h("div.part.keywords", {}, h("div.title", {}, kwTitle), kwChips, keywordPicker(), kwHelp);
 const placeTitle = h("div.title");
 const placePart = h("div.part.place", {}, placeTitle, mapBox, spots, tools);
 
@@ -1480,7 +1486,7 @@ function renderPanel() {
   panel.hidden = $("split").hidden = !state.folder;
   document.body.style.gridTemplateColumns = state.folder ? "" : "236px minmax(0, 1fr)";
   if (!state.folder) return;
-  if (!panel.childElementCount) panel.append(zonePart, placePart, detailPart);
+  if (!panel.childElementCount) panel.append(zonePart, placePart, kwPart, detailPart);
 
   // Do not pull the field from under the user's hands.
   if (!zonePart.contains(document.activeElement) || document.activeElement.type !== "text") {
@@ -1509,7 +1515,123 @@ function renderPanel() {
   }
   renderSpots();
   renderTarget();
+  renderKeywords();
   renderDetails();
+}
+
+/* ---------- keywords ---------- */
+
+/** Keywords are paths, names from the top of the tree joined by `|`, as Lightroom Classic writes them. */
+const KSEP = "|";
+const keyText = (k) => k.split(KSEP).join(" › ");
+const leafOf = (k) => k.split(KSEP).pop();
+const lower = (s) => s.toLocaleLowerCase();
+const sameKeys = (a, b) => [...a].sort().join("\n") === [...b].sort().join("\n");
+/** The keywords a file will have. */
+const keywordsOfFile = (f) => state.keywords.get(f) ?? state.facts.get(f)?.keywords ?? [];
+/** The keywords of an item, from all its files. */
+function keywordsOf(item) {
+  const out = new Map();
+  for (const f of item.files) if (state.facts.has(f)) for (const k of keywordsOfFile(f)) if (!out.has(lower(k))) out.set(lower(k), k);
+  return out;
+}
+/** What a user typed; `>` separates levels, as in Lightroom. */
+function cleanKeyword(text) {
+  const names = text.split(/[|>]/).map((n) => n.replace(/[\u0000-\u001f\u007f]/g, "").replace(/\s+/g, " ").trim()).filter(Boolean);
+  return names.length ? names.join(KSEP) : null;
+}
+const taggable = () => [...state.selected].filter((i) => i.files.some((f) => state.facts.has(f) && !state.facts.get(f).error));
+
+/** Adds a keyword to the selected photos, or takes one away. */
+function tagSelected(add, remove) {
+  const files = filesOf(taggable()).filter((f) => state.facts.has(f) && !state.facts.get(f).error);
+  if (!files.length) return;
+  setPositions(() => files.forEach((f) => {
+    let list = keywordsOfFile(f);
+    if (remove) list = list.filter((k) => lower(k) !== lower(remove));
+    if (add && !list.some((k) => lower(k) === lower(add))) list = [...list, add];
+    if (sameKeys(list, state.facts.get(f).keywords ?? [])) state.keywords.delete(f);
+    else state.keywords.set(f, list);
+  }));
+  replan();
+}
+
+/** The library, and whatever the photos of this folder already have. */
+function keywordChoices() {
+  const all = new Map();
+  const add = (k) => all.has(lower(k)) || all.set(lower(k), k);
+  settings.keywords.forEach(add);
+  for (const f of state.facts.values()) (f.keywords ?? []).forEach(add);
+  for (const list of state.keywords.values()) list.forEach(add);
+  return [...all.values()];
+}
+
+function keywordPicker() {
+  const list = h("div.options", { hidden: true, role: "listbox" });
+  let found = [], on = 0;
+  kwInput = h("input", { type: "text", spellcheck: false,
+    oninput: () => search(kwInput.value),
+    // The section is low in the panel, and the list opens above the field.
+    onfocus: () => kwInput.scrollIntoView({ block: "center" }),
+    onblur: () => { list.hidden = true; },
+    onkeydown: (e) => {
+      if (e.key === "Escape") kwInput.value ? search(kwInput.value = "") : kwInput.blur(), e.stopPropagation();
+      else if (e.key === "Enter" && found[on]) choose(found[on]);
+      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { on = Math.max(0, Math.min(found.length - 1, on + (e.key === "ArrowDown" ? 1 : -1))); draw(); } else return;
+      e.preventDefault();
+    } });
+  async function choose(k) {
+    kwInput.value = "";
+    list.hidden = true;
+    tagSelected(k.path);
+    settings = await invoke("learn_keywords", { paths: [k.path] }).catch(() => settings);
+  }
+  function search(text) {
+    const typed = cleanKeyword(text);
+    if (!typed) { found = []; list.hidden = true; return; }
+    const q = plain(typed.replaceAll(KSEP, " "));
+    const mine = new Set([...state.selected].flatMap((i) => [...keywordsOf(i).keys()]));
+    const score = (k) => (plain(leafOf(k)).startsWith(q) ? 0 : plain(leafOf(k)).includes(q) ? 1 : 2) * 1000 + k.length;
+    found = keywordChoices().filter((k) => plain(k.replaceAll(KSEP, " ")).includes(q) && !mine.has(lower(k))).sort((a, b) => score(a) - score(b)).slice(0, 30).map((path) => ({ path }));
+    if (!keywordChoices().some((k) => lower(k) === lower(typed))) found.push({ path: typed, fresh: true });
+    on = 0;
+    draw();
+  }
+  function draw() {
+    list.hidden = !found.length;
+    list.replaceChildren(...found.map((k, i) => h("button" + (i === on ? ".on" : ""), { type: "button", tabIndex: -1, onpointerdown: (e) => { e.preventDefault(); choose(k); } },
+      h("span", {}, k.fresh ? t("kwNew", { name: keyText(k.path) }) : leafOf(k.path)), h("small", {}, k.fresh ? "" : keyText(k.path.split(KSEP).slice(0, -1).join(KSEP))))));
+    list.children[on]?.scrollIntoView({ block: "nearest" });
+  }
+  return h("div.pick", {}, kwInput, list);
+}
+
+function renderKeywords() {
+  const items = taggable();
+  kwTitle.textContent = t("keywords");
+  kwInput.placeholder = t("kwAdd") + " (Ctrl+K)";
+  kwInput.setAttribute("aria-label", t("kwAdd"));
+  kwInput.disabled = !items.length;
+  kwHelp.textContent = items.length ? "" : t("kwHelp");
+  kwHelp.hidden = !!items.length;
+  // How many of the selected photos have each keyword, and whether it is new.
+  const counts = new Map();
+  for (const i of items) {
+    const before = new Set(i.files.flatMap((f) => state.facts.get(f)?.keywords ?? []).map(lower));
+    for (const [key, k] of keywordsOf(i)) {
+      const c = counts.get(key) ?? { k, n: 0, fresh: false };
+      c.n++;
+      c.fresh ||= !before.has(key);
+      counts.set(key, c);
+    }
+  }
+  const sorted = [...counts.values()].sort((a, b) => plain(leafOf(a.k)).localeCompare(plain(leafOf(b.k))));
+  kwChips.replaceChildren(...(items.length && !sorted.length ? [h("small", {}, t("kwNone"))] : sorted.map(({ k, n, fresh }) => {
+    const some = n < items.length;
+    return h("span.chip.kw" + (some ? ".some" : "") + (fresh ? ".add" : ""), { title: keyText(k) + (some ? "\n" + t("kwSome", { n, total: items.length }) : "") },
+      h("button", { type: "button", onclick: some ? () => tagSelected(k) : null, tabIndex: some ? 0 : -1 }, leafOf(k), some && h("small", {}, ` ${n}/${items.length}`)),
+      h("button.x", { type: "button", title: t("kwRemove"), "aria-label": t("kwRemove") + ": " + leafOf(k), onclick: () => tagSelected(null, k) }, icon("cross")));
+  })));
 }
 
 function renderDetails() {
@@ -1552,14 +1674,14 @@ function renderDetails() {
 function counts(items) {
   const all = items.map(plansOf).filter((plans) => plans.some(writes));
   const some = (test) => all.filter((plans) => plans.some(test)).length;
-  return { n: all.length, zones: some((p) => p.zone.state === "add"), fixes: some((p) => p.zone.state === "fix"), points: some(changesPoint) };
+  return { n: all.length, zones: some((p) => p.zone.state === "add"), fixes: some((p) => p.zone.state === "fix"), points: some(changesPoint), keywords: some(changesKeywords) };
 }
 
 function renderFoot() {
   const foot = $("foot");
   foot.hidden = !state.folder;
   const all = counts(state.items);
-  const text = all.n ? t("willChange", { n: all.n }) + ": " + [all.fixes && t("getFix", { n: num(all.fixes) }), all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) })].filter(Boolean).join(", ") : state.facts.size ? t("nothingToSave") : "";
+  const text = all.n ? t("willChange", { n: all.n }) + ": " + [all.fixes && t("getFix", { n: num(all.fixes) }), all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) }), all.keywords && t("getKeywords", { n: num(all.keywords) })].filter(Boolean).join(", ") : state.facts.size ? t("nothingToSave") : "";
   foot.replaceChildren(h("p", { role: "status" }, state.note || text, state.note && state.noteAction && [" ", h("button.link", { onclick: state.noteAction[1] }, state.noteAction[0])]), h("div.actions", {},
     (past.length > 0 || future.length > 0) && [h("div.steps", {}, iconButton("undo", t("undoStep") + " (Ctrl+Z)", () => travel(past, future)), iconButton("redo", t("redoStep") + " (Ctrl+Y)", () => travel(future, past)))],
     h("button.btn.primary", { disabled: !all.n, title: "Ctrl+S", onclick: () => review() }, t("review"))));
@@ -1576,6 +1698,7 @@ function cover(...content) {
 const reasons = (p) => [
   !["add", "has", "off", "fix"].includes(p.zone.state) && t("zs_" + p.zone.state),
   ["readOnly", "insideRaw", "unreadable"].includes(p.point.state) && t("ps_" + p.point.state),
+  ["readOnly", "unreadable"].includes(p.keywords?.state) && t("ps_" + p.keywords.state),
 ].filter(Boolean);
 
 function issuesBox(title, issues, isOpen) {
@@ -1602,11 +1725,18 @@ async function review(only = false) {
     if (p.point.state === "remove") return h("span.gone", {}, t("pointRemoved", { from: place(p.point.from) }));
     return h("span.dim", {}, reasons(p).join(", "));
   };
+  const keywordChange = (p) => {
+    if (!changesKeywords(p)) return "";
+    const has = (list, k) => list.some((x) => lower(x) === lower(k));
+    const added = p.keywords.to.filter((k) => !has(p.keywords.from, k)), gone = p.keywords.from.filter((k) => !has(p.keywords.to, k));
+    return h("span", { title: p.keywords.to.map(keyText).join("\n") }, added.length ? h("span.add", {}, "+ " + added.map(leafOf).join(", ")) : "", added.length && gone.length ? " " : "",
+      gone.length ? h("span.gone", {}, "− " + gone.map(leafOf).join(", ")) : "");
+  };
   const rows = h("div.list", { tabIndex: 0 });
   let shown = 0;
   const more = () => {
     rows.append(...list.slice(shown, shown + 200).map((p) => h("div.item", { title: p.path }, h("span", {}, baseName(p.sidecar ?? p.path)),
-      h("span.add", {}, p.zone.state === "add" ? t("newZone", { offset: p.zone.offset }) : p.zone.state === "fix" ? fixText(p.zone) : ""), describe(p))));
+      h("span.add", {}, p.zone.state === "add" ? t("newZone", { offset: p.zone.offset }) : p.zone.state === "fix" ? fixText(p.zone) : ""), describe(p), keywordChange(p))));
     shown += 200;
   };
   rows.addEventListener("scroll", () => shown < list.length && rows.scrollTop + rows.clientHeight > rows.scrollHeight - 600 && more());
@@ -1668,7 +1798,7 @@ async function save() {
     cover();
     return failed(e);
   }
-  settle(() => r.saved.forEach((f) => { state.positions.delete(f); state.origin.delete(f); state.fixes.delete(f); }));
+  settle(() => r.saved.forEach((f) => { state.positions.delete(f); state.origin.delete(f); state.fixes.delete(f); state.keywords.delete(f); }));
   if (ended()) return;
   // All went well: one line says so and keeps the way back, without another screen to close.
   if (!r.cancelled && !r.issues.length) {
@@ -1680,7 +1810,7 @@ async function save() {
   let [kind, title, text] = ["ok", t("res_ok"), t("res_ok_text")];
   if (r.cancelled) [kind, title, text] = ["issues", t("res_cancelled"), t("res_cancelled_text")];
   else if (r.issues.length) [kind, title, text] = ["issues", t(r.saved.length ? "res_issues" : "res_none"), t("res_issues_text")];
-  result(kind, title, text, [["files", r.saved.length], r.fixed && ["fixed", r.fixed], ["zones", r.zones], ["points", r.positions]].filter(Boolean), r.issues, r.backup && h("button.btn", { onclick: () => undo(r.backup) }, t("undoSave")));
+  result(kind, title, text, [["files", r.saved.length], r.fixed && ["fixed", r.fixed], ["zones", r.zones], ["points", r.positions], r.keywords && ["keywords", r.keywords]].filter(Boolean), r.issues, r.backup && h("button.btn", { onclick: () => undo(r.backup) }, t("undoSave")));
   open(state.folder, true);
 }
 
@@ -1738,6 +1868,7 @@ async function openSettings() {
       line("theme", segment([[false, t("themeLight")], [true, t("themeDark")]], s.dark, async (d) => { await change({ dark: d }); theme(); draw(); }, t("s_theme"))),
       line("default", zonePicker(s.defaultZone, (z) => set({ defaultZone: z })), "s_default_hint"),
       line("map", segment(["osm", "topo"].map((v) => [v, t("m_" + v)]), s.map, async (v) => { await set({ map: v }); setTiles(); }, t("s_map"))),
+      line("keywords", keywordLibrary(), "s_kw_hint"),
       line("backups", saves),
       // Rarely needed: the usual values fit most cameras.
       h("details.advanced", { open: advanced, ontoggle: (e) => (advanced = e.target.open) }, h("summary", {}, t("s_advanced")),
@@ -1747,6 +1878,16 @@ async function openSettings() {
         line("exiftool", h("div.row", {}, version,
           h("button.btn.small", { onclick: async () => { const p = await invoke("pick_file"); if (p) { await change({ exiftool: p }); reread = true; draw(); check(); } } }, t("s_choose")),
           s.exiftool !== "exiftool" && h("button.btn.small", { onclick: async () => { await change({ exiftool: "exiftool" }); reread = true; draw(); check(); } }, t("s_auto"))))));
+  }
+  function keywordLibrary() {
+    const n = s => s.keywords.length;
+    const tree = h("div.kw-tree", {}, settings.keywords.map((k) => h("div.kw-row", { style: `padding-left:${(k.split(KSEP).length - 1) * 16}px`, title: keyText(k) },
+      h("span", {}, leafOf(k)), h("button.x", { type: "button", title: t("s_kw_forget"), "aria-label": t("s_kw_forget") + ": " + leafOf(k), onclick: async () => { settings = await invoke("forget_keyword", { path: k }); draw(); } }, icon("cross")))));
+    return h("div", {}, h("div", {}, n(settings) ? t("s_kw_count", { n: n(settings) }) : t("s_kw_empty")),
+      h("div.row", { style: "margin-top:8px" },
+        h("button.btn.small", { onclick: async () => { try { const r = await invoke("import_keywords"); if (r) { settings = r[0]; draw(); note(t("s_kw_imported", { n: r[1] })); } } catch (e) { failed(e); } } }, t("s_kw_import")),
+        h("button.btn.small", { disabled: !n(settings), onclick: async () => { try { const p = await invoke("export_keywords"); if (p) note(t("s_kw_saved", { path: p })); } catch (e) { failed(e); } } }, t("s_kw_export"))),
+      n(settings) ? h("details.kw-lib", {}, h("summary", {}, t("s_kw_show")), tree) : "");
   }
   draw();
   check();
@@ -1759,7 +1900,7 @@ async function openSettings() {
 /* ---------- help and the first start ---------- */
 
 const KEYS = [["Ctrl+S", "k_save"], ["Ctrl+Z · Ctrl+Y", "k_undo"], ["Ctrl+A · Esc", "k_select"], ["Ctrl / Shift + click", "k_more"], ["←  →  ↑  ↓", "k_move"],
-  ["Space", "k_large"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["F5", "k_reload"], ["F1", "k_keys"]];
+  ["Space", "k_large"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["F5", "k_reload"], ["F1", "k_keys"]];
 function showKeys() {
   if (document.querySelector("dialog")) return;
   dialog(".keys", h("h2", {}, t("keys")), h("dl.details", {}, KEYS.flatMap(([k, what]) => [h("dt", {}, h("kbd", {}, k.replace("Space", t("space")))), h("dd", {}, t(what))])),

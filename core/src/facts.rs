@@ -53,6 +53,14 @@ pub struct Facts {
     pub exposure: Option<String>,
     pub dimensions: Option<String>,
     pub duration: Option<String>,
+    /// Paths of keywords, see `keywords`.
+    pub keywords: Vec<String>,
+    /// The file has IPTC keywords, which have to agree with the others.
+    #[serde(skip)]
+    pub iptc_keywords: bool,
+    /// Text in the IPTC block is UTF-8, so any keyword can be written there.
+    #[serde(skip)]
+    pub iptc_utf8: bool,
 }
 
 /// A date in a file: the tag that ExifTool writes, its time, and fractions of a second such as `.25`.
@@ -68,7 +76,7 @@ const TAGS: &[&str] = &[
     "-DateTimeOriginal", "-CreateDate", "-CreationDate", "-OffsetTimeOriginal", "-OffsetTime", "-OffsetTimeDigitized", "-ImageSize", "-Duration",
     "-GPSLatitude#", "-GPSLatitudeRef#", "-GPSLongitude#", "-GPSLongitudeRef#", "-GPSAltitude#", "-GPSCoordinates#", "-GPSPosition#",
     "-DateCreated", "-TimeCreated", "-DigitalCreationDate", "-DigitalCreationTime", "-IPTCDigest",
-    "-SubSecTimeOriginal", "-Artist", "-Creator", "-By-line",
+    "-SubSecTimeOriginal", "-Artist", "-Creator", "-By-line", "-Subject", "-HierarchicalSubject", "-Keywords", "-CodedCharacterSet#",
 ];
 const BATCH: usize = 60;
 
@@ -197,6 +205,29 @@ fn author(m: &Map<String, Value>) -> Option<String> {
     })
 }
 
+/// A tag that can hold a list.
+fn list(m: &Map<String, Value>, key: &str) -> Vec<String> {
+    let one = |v: &Value| match v {
+        Value::String(s) => Some(s.clone()),
+        Value::Number(n) => Some(n.to_string()),
+        _ => None,
+    };
+    match m.get(key) {
+        Some(Value::Array(a)) => a.iter().filter_map(one).collect(),
+        Some(v) => one(v).into_iter().collect(),
+        None => vec![],
+    }
+}
+
+fn keywords(m: &Map<String, Value>) -> Option<Vec<String>> {
+    let (subject, paths, iptc) = (list(m, "XMP:Subject"), list(m, "XMP:HierarchicalSubject"), list(m, "IPTC:Keywords"));
+    if subject.is_empty() && paths.is_empty() && iptc.is_empty() {
+        return None;
+    }
+    // XMP is what photo editors keep up to date; IPTC alone comes from older programs.
+    Some(crate::keywords::from_file(if subject.is_empty() && paths.is_empty() { &iptc } else { &subject }, &paths))
+}
+
 fn exif_point(m: &Map<String, Value>) -> Option<Point> {
     let signed = |tag: &str, negative: &str| {
         let v = number(m, "EXIF", tag)?;
@@ -255,6 +286,10 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
     }
     f.dates = if f.kind == Some(Kind::Raw) { vec![] } else { dates(m) };
     f.author = author(m);
+    f.keywords = keywords(m).unwrap_or_default();
+    f.iptc_keywords = m.contains_key("IPTC:Keywords");
+    // ExifTool writes 0x1b 0x25 0x47 as the text `\x1b%G`.
+    f.iptc_utf8 = m.get("IPTC:CodedCharacterSet").and_then(Value::as_str).is_some_and(|c| c.contains("%G"));
     f.fraction = text(m, "EXIF", "SubSecTimeOriginal").filter(|s| s.bytes().all(|b| b.is_ascii_digit())).map(|s| format!(".{s}")).unwrap_or_default();
     f.iptc_digest = m.contains_key("Photoshop:IPTCDigest");
     f.xmp_point = m.contains_key("XMP:GPSLatitude") || m.contains_key("XMP:GPSLongitude");
@@ -292,6 +327,9 @@ fn overlay(f: &mut Facts, m: &Map<String, Value>) {
     }
     f.dates = dates(m);
     f.author = author(m).or(f.author.take());
+    if let Some(k) = keywords(m) {
+        f.keywords = k;
+    }
     if let Some(d) = f.dates.iter().find(|d| d.tag == "XMP-exif:DateTimeOriginal" || d.tag == "XMP-photoshop:DateCreated") {
         f.fraction = d.fraction.clone();
     }
@@ -450,4 +488,20 @@ mod tests {
         assert_eq!((f.taken.as_deref(), f.offset.as_deref()), (Some("2026-07-15T13:00:00"), Some("+02:00")));
         assert_eq!((f.point, f.point_in_raw), (Some(Point { lat: -5.0, lon: 6.0 }), false));
     }
+
+    #[test]
+    fn keywords() {
+        let f = facts("a.jpg", json!({ "XMP:Subject": ["Zvířata", "Kos", 2026], "XMP:HierarchicalSubject": "Zvířata|Kos", "IPTC:Keywords": "old",
+            "IPTC:CodedCharacterSet": "\u{1b}%G" }));
+        assert_eq!(f.keywords, ["Zvířata|Kos", "2026"]);
+        assert!(f.iptc_keywords && f.iptc_utf8);
+        let f = facts("a.jpg", json!({ "IPTC:Keywords": ["Kos", "Praha"] }));
+        assert_eq!((f.keywords.len(), f.iptc_utf8), (2, false));
+        let mut f = facts("a.orf", json!({ "IPTC:Keywords": "in the raw" }));
+        overlay(&mut f, json!({}).as_object().unwrap());
+        assert_eq!(f.keywords, ["in the raw"]);
+        overlay(&mut f, json!({ "XMP:Subject": "Kos" }).as_object().unwrap());
+        assert_eq!(f.keywords, ["Kos"], "the sidecar wins");
+    }
+
 }
