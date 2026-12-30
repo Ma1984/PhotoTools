@@ -463,6 +463,12 @@ fn find_cities(query: String) -> Vec<City> {
     cities::find(&query, 8)
 }
 
+/// The name of the town next to a place, offered for a favorite place.
+#[tauri::command(async)]
+fn nearest_city(lat: f64, lon: f64) -> Option<String> {
+    cities::nearest(photo_core::Point::new(lat, lon)?, 15.0).map(|c| c.name)
+}
+
 #[tauri::command(async)]
 fn set_unsaved(app: State<App>, unsaved: bool) {
     app.unsaved.store(unsaved, Relaxed);
@@ -538,7 +544,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
-            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, set_unsaved, quit
+            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit
         ])
         .run(tauri::generate_context!())
         .expect("cannot start the application");

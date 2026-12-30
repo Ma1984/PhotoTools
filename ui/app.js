@@ -562,6 +562,7 @@ addEventListener("keydown", (e) => {
   else if (ctrl && key === "z") travel(past, future);
   else if (ctrl && key === "c") copyPoint();
   else if (ctrl && key === "v") pastePoint();
+  else if (e.altKey && !ctrl && /^(Digit|Numpad)[1-9]$/.test(e.code) && settings.spots[e.code.at(-1) - 1]) useSpot(settings.spots[e.code.at(-1) - 1]);
   else if (e.key === " " && state.selected.size && (e.target === document.body || e.target.closest(".grid"))) preview(state.selected.has(state.anchor) ? state.anchor : [...state.selected][0]);
   else if (e.key === "Delete" && [...state.selected].some(pointOf)) removePoints();
   else if (e.key === "F5") reload();
@@ -623,6 +624,7 @@ function photoMenu(e, item) {
     [t("copyPoint"), copyPoint, "Ctrl+C", ![...state.selected].some(pointOf)],
     [t("pastePoint"), pastePoint, "Ctrl+V", !state.copied],
     [t("removePointLong"), removePoints, "Del", ![...state.selected].some(pointOf)],
+    [t("spotAdd") + "…", () => addSpot(selectedPoint()), "", !selectedPoint() || !!spotAt(selectedPoint())],
     ["-"],
     [t("fixTitle"), fixDialog],
     files.some((f) => state.positions.has(f) || state.fixes.has(f)) && [t("forgetAll"), forgetSelected],
@@ -765,7 +767,7 @@ function startMap() {
   pins = L.layerGroup().addTo(theMap);
   setTiles();
   new ResizeObserver(() => theMap.invalidateSize({ pan: false })).observe(mapBox);
-  theMap.on("contextmenu", (e) => assign(e.latlng));
+  theMap.on("contextmenu", mapMenu);
   theMap.on("click", (e) => aiming && assign(e.latlng));
   theMap.on("zoomend", renderPins);
   let timer;
@@ -773,6 +775,18 @@ function startMap() {
     clearTimeout(timer);
     timer = setTimeout(() => { const c = theMap.getCenter().wrap(); change({ mapView: [c.lat, c.lng, theMap.getZoom()] }); }, 1500);
   });
+}
+
+/** With photos selected, a right click places them; without, it offers to keep the place. */
+function mapMenu(e) {
+  if (state.selected.size) return assign(e.latlng);
+  const p = { lat: +e.latlng.lat.toFixed(7), lon: +(((e.latlng.lng + 180) % 360 + 360) % 360 - 180).toFixed(7) }, here = spotAt(p);
+  menu(e.originalEvent, [
+    [t("spotAddHere"), () => addSpot(p), "", !!here],
+    here && [t("spotRename") + ": " + here.name, () => addSpot(here, here)],
+    ["-"],
+    [t("selectFirst"), () => {}, "", true],
+  ]);
 }
 
 /** `50.0875, 14.4214`, `50.0875N, 14.4214E`, `N 50.0875 E 14.4214` or `50°05'15"N 14°25'17"E`. */
@@ -851,6 +865,7 @@ function renderTarget() {
   if (!target) return;
   const n = state.selected.size;
   targetBar.replaceChildren(h("span", {}, n ? "" : t("selectToPlace")), n ? h("button.btn.small.primary", { onclick: () => { const p = target; setTarget(null); assign({ lat: p.lat, lng: p.lon }); } }, t("placeHere", { n })) : "",
+    target.kind === "spot" || spotAt(target) ? "" : iconButton("star", t("spotAdd"), () => addSpot(target, null)),
     iconButton("cross", t("close"), () => setTarget(null)));
 }
 
@@ -889,7 +904,7 @@ function renderPins() {
         select(g.items, g.items[0]);
         cells.get(g.items[0])?.scrollIntoView({ block: "nearest" });
       })
-      .on("contextmenu", (e) => assign(e.latlng))
+      .on("contextmenu", mapMenu)
       .addTo(pins);
   }
 }
@@ -1058,32 +1073,72 @@ function forgetFixes() {
 
 /* ---------- favorite places ---------- */
 
-const spots = h("div.chips");
+const spots = h("div.spots");
+/** Closer than about 100 m counts as the same place. */
+const near = (a, b) => Math.abs(a.lat - b.lat) < 0.001 && Math.abs(a.lon - b.lon) < 0.001 / Math.max(0.1, Math.cos(a.lat * Math.PI / 180));
+const spotAt = (p) => p && settings.spots.find((s) => near(s, p));
+const selectedPoint = () => [...state.selected].map(pointOf).find(Boolean);
 
-function renderSpots() {
-  const p = [...state.selected].map(pointOf).find(Boolean);
-  spots.replaceChildren(
-    ...settings.spots.map((s) => h("span.chip.spot", {},
-      h("button", { type: "button", title: t(state.selected.size ? "spotPlace" : "spotShow"), onclick: () => {
-        theMap.setView([s.lat, s.lon], Math.max(theMap.getZoom(), 13));
-        if (state.selected.size) assign({ lat: s.lat, lng: s.lon });
-      } }, s.name),
-      h("button.x", { type: "button", title: t("spotRemove", s), "aria-label": t("spotRemove", s), onclick: async () => {
-        if (await ask(t("spotRemove", s), t("spotRemoveText"), t("spotRemoveYes"), t("cancel"), true)) { await change({ spots: settings.spots.filter((x) => x.name !== s.name) }); renderSpots(); }
-      } }, icon("cross")))),
-    p ? h("button.link", { onclick: () => addSpot(p) }, "+ " + t("spotAdd")) : "");
+function useSpot(s) {
+  theMap.setView([s.lat, s.lon], Math.max(theMap.getZoom(), 13));
+  if (state.selected.size) assign({ lat: s.lat, lng: s.lon });
 }
 
-async function addSpot(p) {
-  const input = h("input", { type: "text", style: "width:100%", maxLength: 60, placeholder: t("spotName"), "aria-label": t("spotName"), spellcheck: false });
-  const answer = await dialog("", h("h2", {}, t("spotAdd")), h("p.dim", {}, t("spotText")), h("p", { style: "margin-top:12px" }, input), (d) => {
+function renderSpots() {
+  const p = selectedPoint(), here = spotAt(p), n = state.selected.size;
+  const all = [...state.selected], on = (s) => all.length > 0 && all.every((i) => { const q = pointOf(i); return q && near(q, s); });
+  spots.replaceChildren(
+    h("div.spots-title", {}, icon("star"), h("span", {}, t("spots")), p && !here ? h("button.link", { onclick: () => addSpot(p) }, "+ " + t("spotAdd")) : ""),
+    settings.spots.length ? h("div.chips", {}, settings.spots.map((s, i) => h("span.chip.spot" + (on(s) ? ".on" : ""), { oncontextmenu: (e) => spotMenu(e, s, i) },
+      h("button", { type: "button", title: (n ? t("spotPlace") : t("spotShow")) + (i < 9 ? ` (Alt+${i + 1})` : ""), onclick: () => useSpot(s) }, s.name),
+      h("button.x", { type: "button", title: t("spotRemove", s), "aria-label": t("spotRemove", s), onclick: () => removeSpot(s) }, icon("cross")))))
+      : h("small", {}, t("spotsEmpty")));
+}
+
+function spotMenu(e, s, i) {
+  const p = selectedPoint();
+  menu(e, [
+    [t("spotPlace"), () => useSpot(s), i < 9 && `Alt+${i + 1}`, !state.selected.size],
+    [t("spotShow"), () => theMap.setView([s.lat, s.lon], Math.max(theMap.getZoom(), 13))],
+    ["-"],
+    [t("spotRename"), () => addSpot(s, s)],
+    [t("spotMove"), () => saveSpots([...settings.spots.filter((x) => x !== s), { name: s.name, lat: p.lat, lon: p.lon }]), "", !p || near(p, s)],
+    [t("spotRemoveShort"), () => removeSpot(s)],
+  ]);
+}
+
+async function saveSpots(list) {
+  await change({ spots: list.sort((a, b) => a.name.localeCompare(b.name, getLang())) });
+  renderSpots();
+  renderTarget();
+}
+async function removeSpot(s) {
+  if (await ask(t("spotRemove", s), t("spotRemoveText"), t("spotRemoveYes"), t("cancel"), true)) saveSpots(settings.spots.filter((x) => x !== s));
+}
+
+/** Saves a new place, or renames `old`. The name of the next town is offered. */
+async function addSpot(p, old = null) {
+  const input = h("input", { type: "text", style: "width:100%", maxLength: 60, placeholder: t("spotName"), "aria-label": t("spotName"), spellcheck: false, value: old?.name ?? "" });
+  const taken = h("small.warn", { hidden: true });
+  const check = () => {
+    const other = settings.spots.find((s) => s !== old && s.name.toLowerCase() === input.value.trim().toLowerCase());
+    taken.hidden = !other;
+    taken.textContent = other ? t("spotTaken", other) : "";
+  };
+  input.oninput = check;
+  if (!old && p.name && !p.kind) input.value = p.name;
+  else if (!old) invoke("nearest_city", { lat: p.lat, lon: p.lon }).then((name) => {
+    if (name && !input.value) { input.value = name; input.select(); check(); }
+  }).catch(() => {});
+  const answer = await dialog("", h("h2", {}, t(old ? "spotRename" : "spotAdd")), old ? "" : h("p.dim", {}, place(p), " · ", t("spotText")), h("p", { style: "margin-top:12px" }, input), taken, (d) => {
     input.onkeydown = (e) => e.key === "Enter" && d.close("yes");
     return h("div.actions", {}, h("button.btn", { onclick: () => d.close() }, t("cancel")), h("button.btn.primary", { onclick: () => d.close("yes") }, t("spotSave")));
   });
   const name = input.value.trim();
   if (answer !== "yes" || !name) return;
-  await change({ spots: [...settings.spots.filter((s) => s.name !== name), { name, ...p }].sort((a, b) => a.name.localeCompare(b.name, getLang())) });
-  renderSpots();
+  const same = (s) => s === old || s.name.toLowerCase() === name.toLowerCase();
+  await saveSpots([...settings.spots.filter((s) => !same(s)), { name, lat: +p.lat.toFixed(7), lon: +p.lon.toFixed(7) }]);
+  note(t("spotSaved", { name }));
 }
 
 /* ---------- the map of all photos ---------- */
