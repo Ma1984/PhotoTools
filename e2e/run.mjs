@@ -385,16 +385,34 @@ try {
   await expect("removing can be taken back", keywords, ["Praha", "Zvířata › Ptáci › Kos 1/2", "Zvířata › Ptáci › Sýkora"]);
   await key("y", { ctrlKey: true });
   await expect("and done again", keywords, ["Praha", "Zvířata › Ptáci › Sýkora"]);
+  // Several at once, then again from the ones used lately.
+  await look(".keywords input", "praha, Rodina A > Jan");
+  await until("Add: Praha, Rodina A › Jan");
+  await key("Enter");
+  await expect("several keywords at once", keywords, ["Praha", "Rodina A › Jan", "Zvířata › Ptáci › Sýkora"]);
+  await js("document.activeElement?.blur(); [...document.querySelectorAll('.chip.kw')].find((c) => c.innerText.includes('Jan')).querySelector('.x').click()");
+  await expect("a keyword used lately is offered", () => js("return [...document.querySelectorAll('.kw-recent')].map((b) => b.innerText)"), ["+ Jan"]);
+  await js("document.querySelector('.kw-recent').click()");
+  await expect("and given with one click", keywords, ["Praha", "Rodina A › Jan", "Zvířata › Ptáci › Sýkora"]);
+  await click("Clear selection");
+  await mark("kos");
+  await press(".marked");
+  await expect("one photo selected", () => count('.photo[aria-selected="true"]'), 1);
+  await key("c", { ctrlKey: true, shiftKey: true });
+  await until("3 keywords copied");
+  await click("Select all");
+  await key("v", { ctrlKey: true, shiftKey: true });
+  await expect("pasted keywords are on all", keywords, ["Praha", "Rodina A › Jan", "Zvířata › Ptáci › Sýkora"]);
   await shot("keywords");
   await click("Review and save");
   await until("Save 2 photos");
-  await expect("the review lists new and removed keywords", async () => /\+ Zvířata › Ptáci › Sýkora[\s\S]*− Zvířata › Ptáci › Kos/.test(await text()), true);
+  await expect("the review lists new and removed keywords", async () => /\+ Zvířata › Ptáci › Sýkora, Rodina A › Jan[\s\S]*− Zvířata › Ptáci › Kos/.test(await text()), true);
   await shot("keywords-review");
   await click("Save 2 photos");
   await until("Saved and checked 2 photos.", 60000);
   const list = (t, f) => spawnSync(exiftool, ["-s3", "-sep", "; ", t, path.join(birds, f)], { encoding: "utf8" }).stdout.trim().split("; ").sort().join(", ");
-  check(list("-XMP-lr:HierarchicalSubject", "kos.jpg") === "Praha, Zvířata|Ptáci|Sýkora", "Lightroom Classic gets the tree: " + list("-XMP-lr:HierarchicalSubject", "kos.jpg"));
-  check(list("-XMP-dc:Subject", "sykora.jpg") === "Praha, Ptáci, Sýkora, Zvířata", "other programs get every name: " + list("-XMP-dc:Subject", "sykora.jpg"));
+  check(list("-XMP-lr:HierarchicalSubject", "kos.jpg") === "Praha, Rodina A|Jan, Zvířata|Ptáci|Sýkora", "Lightroom Classic gets the tree: " + list("-XMP-lr:HierarchicalSubject", "kos.jpg"));
+  check(list("-XMP-dc:Subject", "sykora.jpg") === "Jan, Praha, Ptáci, Rodina A, Sýkora, Zvířata", "other programs get every name: " + list("-XMP-dc:Subject", "sykora.jpg"));
   check((await command("start")).ok.settings.keywords.includes("Zvířata|Ptáci|Sýkora"), "a new keyword goes to the library");
 
   // A folder with winter and summer photos, where nothing tells the position.

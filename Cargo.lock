@@ -2314,7 +2314,7 @@ dependencies = [
 
 [[package]]
 name = "photo-core"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "base64 0.22.1",
  "blake3",
@@ -2332,7 +2332,7 @@ dependencies = [
 
 [[package]]
 name = "phototools"
-version = "0.8.0"
+version = "0.9.0"
 dependencies = [
  "photo-core",
  "serde",

@@ -575,6 +575,8 @@ addEventListener("keydown", (e) => {
   else if (ctrl && key === "s") review();
   else if (ctrl && (key === "y" || (key === "z" && e.shiftKey))) travel(future, past);
   else if (ctrl && key === "z") travel(past, future);
+  else if (ctrl && e.shiftKey && key === "c") copyKeywords();
+  else if (ctrl && e.shiftKey && key === "v") pasteKeywords();
   else if (ctrl && key === "c") copyPoint();
   else if (ctrl && key === "v") pastePoint();
   else if (ctrl && key === "k" && state.selected.size) kwInput.focus();
@@ -642,6 +644,9 @@ function photoMenu(e, item) {
     [t("pastePoint"), pastePoint, "Ctrl+V", !state.copied],
     [t("removePointLong"), removePoints, "Del", ![...state.selected].some(pointOf)],
     [t("spotAdd") + "…", () => addSpot(selectedPoint()), "", !selectedPoint() || !!spotAt(selectedPoint())],
+    ["-"],
+    [t("kwCopy"), copyKeywords, "Ctrl+Shift+C", !taggable().some((i) => keywordsOf(i).size)],
+    [state.copiedKeywords?.length ? t("kwPaste", { list: state.copiedKeywords.map(leafOf).join(", ") }) : t("kwPasteNone"), pasteKeywords, "Ctrl+Shift+V", !state.copiedKeywords?.length],
     ["-"],
     [t("fixTitle"), fixDialog],
     files.some((f) => state.positions.has(f) || state.fixes.has(f) || state.keywords.has(f)) && [t("forgetAll"), forgetSelected],
@@ -1478,8 +1483,8 @@ function subZones() {
 
 const zonePart = h("div.part"), detailPart = h("div.part"), tools = h("div");
 let kwInput;
-const kwChips = h("div.chips.kw-chips"), kwHelp = h("small"), kwTitle = h("h2");
-const kwPart = h("div.part.keywords", {}, h("div.title", {}, kwTitle), kwChips, keywordPicker(), kwHelp);
+const kwChips = h("div.chips.kw-chips"), kwHelp = h("small"), kwTitle = h("h2"), kwRecent = h("div.chips.kw-recents", { hidden: true });
+const kwPart = h("div.part.keywords", {}, h("div.title", {}, kwTitle), kwChips, keywordPicker(), kwRecent, kwHelp);
 const placeTitle = h("div.title");
 const placePart = h("div.part.place", {}, placeTitle, mapBox, spots, tools);
 
@@ -1545,14 +1550,15 @@ function cleanKeyword(text) {
 }
 const taggable = () => [...state.selected].filter((i) => i.files.some((f) => state.facts.has(f) && !state.facts.get(f).error));
 
-/** Adds a keyword to the selected photos, or takes one away. */
+/** Adds keywords to the selected photos, one or a list, or takes one away. */
 function tagSelected(add, remove) {
   const files = filesOf(taggable()).filter((f) => state.facts.has(f) && !state.facts.get(f).error);
-  if (!files.length) return;
+  const adding = [add ?? []].flat();
+  if (!files.length || (!adding.length && !remove)) return;
   setPositions(() => files.forEach((f) => {
     let list = keywordsOfFile(f);
     if (remove) list = list.filter((k) => lower(k) !== lower(remove));
-    if (add && !list.some((k) => lower(k) === lower(add))) list = [...list, add];
+    for (const a of adding) if (!list.some((k) => lower(k) === lower(a))) list = [...list, a];
     if (sameKeys(list, state.facts.get(f).keywords ?? [])) state.keywords.delete(f);
     else state.keywords.set(f, list);
   }));
@@ -1586,10 +1592,16 @@ function keywordPicker() {
   async function choose(k) {
     kwInput.value = "";
     list.hidden = true;
-    tagSelected(k.path);
-    settings = await invoke("learn_keywords", { paths: [k.path] }).catch(() => settings);
+    applyKeywords(k.paths ?? [k.path]);
   }
   function search(text) {
+    if (text.includes(",")) {
+      // Several at once: each name is the known keyword it stands for, or a new one.
+      const paths = [...new Map(text.split(",").map(resolveKeyword).filter(Boolean).map((k) => [lower(k), k])).values()];
+      found = paths.length ? [{ paths }] : [];
+      on = 0;
+      return draw();
+    }
     const typed = cleanKeyword(text);
     if (!typed) {
       // Before typing: the keywords of this folder first, then the library.
@@ -1609,11 +1621,38 @@ function keywordPicker() {
   function draw() {
     list.hidden = !found.length;
     list.replaceChildren(...found.map((k, i) => h("button" + (i === on ? ".on" : ""), { type: "button", tabIndex: -1, onpointerdown: (e) => { e.preventDefault(); choose(k); } },
-      h("span", {}, k.fresh ? t("kwNew", { name: keyText(k.path) }) : leafOf(k.path)), h("small", {}, k.fresh ? "" : keyText(k.path.split(KSEP).slice(0, -1).join(KSEP))))));
+      k.paths ? h("span", {}, t("kwAddAll", { list: k.paths.map(keyText).join(", ") }))
+        : [h("span", {}, k.fresh ? t("kwNew", { name: keyText(k.path) }) : leafOf(k.path)), h("small", {}, k.fresh ? "" : keyText(parentsOf(k.path)))])));
     list.children[on]?.scrollIntoView({ block: "nearest" });
   }
   return h("div.pick", {}, kwInput, list);
 }
+
+/** A typed name: the known keyword with that path or, if only one has it, with that last name; else a new one. */
+function resolveKeyword(text) {
+  const typed = cleanKeyword(text);
+  if (!typed) return null;
+  const known = keywordChoices();
+  return known.find((k) => lower(k) === lower(typed)) ?? (() => { const same = known.filter((k) => lower(leafOf(k)) === lower(typed)); return same.length === 1 ? same[0] : typed; })();
+}
+
+/** Gives keywords to the selected photos and remembers them as used lately. */
+async function applyKeywords(paths) {
+  if (!paths.length) return;
+  tagSelected(paths);
+  const recent = [...paths, ...(settings.recentKeywords ?? []).filter((r) => !paths.some((p) => lower(p) === lower(r)))].slice(0, 10);
+  settings = await invoke("learn_keywords", { paths }).catch(() => settings);
+  settings = await invoke("set_settings", { change: { recentKeywords: recent } }).catch(() => settings);
+  renderKeywords();
+}
+
+function copyKeywords() {
+  const item = state.selected.has(state.anchor) ? state.anchor : [...state.selected][0];
+  if (!item) return;
+  state.copiedKeywords = [...keywordsOf(item).values()];
+  note(t("kwCopied", { n: state.copiedKeywords.length }));
+}
+const pasteKeywords = () => state.copiedKeywords?.length && state.selected.size && applyKeywords(state.copiedKeywords);
 
 function renderKeywords() {
   const items = taggable();
@@ -1623,6 +1662,11 @@ function renderKeywords() {
   kwInput.disabled = !items.length;
   kwHelp.textContent = items.length ? "" : t("kwHelp");
   kwHelp.hidden = !!items.length;
+  // Used lately and not yet on all the selected photos: one click each.
+  const all = (k) => items.every((i) => keywordsOf(i).has(lower(k)));
+  const recent = items.length ? (settings.recentKeywords ?? []).filter((k) => !all(k)).slice(0, 8) : [];
+  kwRecent.hidden = !recent.length;
+  kwRecent.replaceChildren(h("small", {}, t("kwRecent")), ...recent.map((k) => h("button.chip.kw-recent", { type: "button", title: keyText(k), onclick: () => applyKeywords([k]) }, "+ " + leafOf(k))));
   // How many of the selected photos have each keyword, and whether it is new.
   const counts = new Map();
   for (const i of items) {
@@ -1916,7 +1960,7 @@ async function openSettings() {
 /* ---------- help and the first start ---------- */
 
 const KEYS = [["Ctrl+S", "k_save"], ["Ctrl+Z · Ctrl+Y", "k_undo"], ["Ctrl+A · Esc", "k_select"], ["Ctrl / Shift + click", "k_more"], ["←  →  ↑  ↓", "k_move"],
-  ["Space", "k_large"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["F5", "k_reload"], ["F1", "k_keys"]];
+  ["Space", "k_large"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Ctrl+Shift+C · V", "k_kwCopy"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["F5", "k_reload"], ["F1", "k_keys"]];
 function showKeys() {
   if (document.querySelector("dialog")) return;
   dialog(".keys", h("h2", {}, t("keys")), h("dl.details", {}, KEYS.flatMap(([k, what]) => [h("dt", {}, h("kbd", {}, k.replace("Space", t("space")))), h("dd", {}, t(what))])),
