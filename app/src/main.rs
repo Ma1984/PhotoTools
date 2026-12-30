@@ -237,12 +237,23 @@ fn read_folder(window: AppHandle, app: State<App>) -> Result<Vec<Facts>, Fail> {
 struct Preview {
     plan: Plan,
     folder: Option<FolderZone>,
+    /// The zone of every folder that has files in the plan, in the order of their paths.
+    folders: Vec<SubZone>,
+}
+
+#[derive(Serialize)]
+struct SubZone {
+    path: PathBuf,
+    zone: FolderZone,
 }
 
 #[tauri::command(async)]
 fn make_plan(app: State<App>, request: Request, folder: Option<PathBuf>) -> Preview {
     let s = app.settings();
-    Preview { plan: app.plan(&request), folder: folder.map(|f| zone::of_folder(&f, &s.zones, &s.default_zone)) }
+    let plan = app.plan(&request);
+    let dirs: std::collections::BTreeSet<&Path> = plan.files.iter().filter_map(|f| f.path.parent()).collect();
+    let folders = dirs.into_iter().map(|d| SubZone { path: d.to_path_buf(), zone: zone::of_folder(d, &s.zones, &s.default_zone) }).collect();
+    Preview { folder: folder.map(|f| zone::of_folder(&f, &s.zones, &s.default_zone)), folders, plan }
 }
 
 /// The plan to be confirmed, for some of the files or for all.

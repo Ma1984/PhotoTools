@@ -418,6 +418,16 @@ try {
   await shot("favorite");
   await click("Discard change");
 
+  // Subfolders of a journey keep their own zones.
+  await command("open_folder", { path: path.join(dir, "Photos"), subfolders: true });
+  await js("location.reload()");
+  await until("Subfolders");
+  const subs = () => js("return [...document.querySelectorAll('.sub')].map((s) => [s.querySelector('.sub-name').innerText, s.querySelector('.sub-head .link').innerText])");
+  await expect("every subfolder shows its zone", subs, [["Delhi export", "Asia/Kolkata"], ["Indie 2026", "Asia/Kolkata"], ["Prague", "Europe/Prague"]]);
+  await expect("a zone taken over does not question zones in the files", () => js("return document.body.innerText.includes('another time zone')"), false);
+  await shot("subfolders");
+  await command("open_folder", { path: wrong, subfolders: false });
+
   // The map of all photos.
   await command("set_settings", { change: { library: [path.join(dir, "Photos"), phone] } });
   await js("location.reload()");

@@ -60,6 +60,9 @@ const segment = (options, value, pick, label) => h("div.seg", { role: "group", "
 const errorText = (e) => (e?.code ? t("e_" + e.code, e) : t("e_internal", { text: String(e) }));
 const problemText = (i) => t("p_" + i.code, i);
 const baseName = (path) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+/** The folder of a file, written as the core writes it. */
+const dirOf = (path) => path.slice(0, Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")));
+const sameDir = (a, b) => a.replace(/[\\/]+$/, "") === b.replace(/[\\/]+$/, "");
 const place = (p) => `${+p.lat.toFixed(6)}, ${+p.lon.toFixed(6)}`;
 
 function dialog(kind, ...content) {
@@ -81,7 +84,8 @@ const state = {
   folder: null, items: [], onlineOnly: 0,
   facts: new Map(), // by path
   plan: new Map(), // by path
-  hint: null, zone: null,
+  hints: [], zone: null,
+  folders: [], // every folder with files: its path and zone
   positions: new Map(), // unsaved: path → place, or null to remove it
   fixes: new Map(), // unsaved: path → what was wrong with the clock
   origin: new Map(), // path → where a suggested position comes from
@@ -264,7 +268,7 @@ async function open(path, keep, filter) {
   const same = state.folder === o.path;
   if (!same) past.length = future.length = 0;
   const names = new Set([...state.selected].map((i) => i.files[0]));
-  Object.assign(state, { folder: o.path, items: o.items, onlineOnly: o.onlineOnly, facts: new Map(), plan: new Map(), hint: null, note: "" });
+  Object.assign(state, { folder: o.path, items: o.items, onlineOnly: o.onlineOnly, facts: new Map(), plan: new Map(), hints: [], folders: [], note: "" });
   moments.clear();
   if (filter || !same) state.filter = filter ?? "all";
   state.selected = new Set(same ? o.items.filter((i) => names.has(i.files[0])) : []);
@@ -303,8 +307,9 @@ async function replan() {
   const r = await invoke("make_plan", { request: request(), folder: state.folder });
   if (mine !== planning) return;
   state.plan = new Map(r.plan.files.map((f) => [f.path, f]));
-  state.hint = r.plan.hint;
+  state.hints = r.plan.hints;
   state.zone = r.folder;
+  state.folders = r.folders ?? [];
   moments.clear();
   // Another time can mean another order and another day.
   if (settings.byTime && layout(inOrder([...cells.keys()])) !== state.layout) renderMain([...cells.keys()]);
@@ -389,7 +394,8 @@ function cellState(item) {
   const z = p.zone;
   const zone = z.state === "fix" ? h("span.add", { title: fixText(z) }, t("adds", { offset: z.time.slice(11, 16) + " " + z.offset }))
     : z.state === "has" && z.expected ? h("span.warn", { title: t("wrongZone", z) }, z.offset)
-    : z.state === "add" ? h("span.add", { title: season(item, z.offset) }, t("adds", { offset: z.offset })) : z.state === "has" ? h("span", {}, z.offset) : h("span.warn", { title: t("zs_" + z.state) }, t("zs_" + z.state));
+    : z.state === "add" ? h("span.add", { title: season(item, z.offset) }, t("adds", { offset: z.offset })) : z.state === "has" ? h("span", {}, z.offset)
+    : z.state === "check" ? h("span.warn", { title: t("checkWhy", { zone: z.zone.replaceAll("_", " ") }) }, t("zs_check")) : h("span.warn", { title: t("zs_" + z.state) }, t("zs_" + z.state));
   const point = pointOf(item);
   const mark = plans.some(changesPoint) ? icon("pin") : point ? icon("pin") : null;
   if (mark && plans.some((x) => x.point.state === "set")) mark.classList.add("add");
@@ -1032,9 +1038,15 @@ async function fixDialog() {
     (d) => {
       go.onclick = () => {
         const f = fix();
-        setPositions(() => filesOf(chosen()).forEach((x) => state.fixes.set(x, f)));
+        const items = chosen();
+        setPositions(() => filesOf(items).forEach((x) => state.fixes.set(x, f)));
         d.close();
-        replan();
+        // A zone chosen for the photos is also the zone of their folder, if no other photo there would get it.
+        const dirs = taken ? [...new Set(items.map((i) => dirOf(i.files[0])))].filter((dir) =>
+          !state.folders.some((x) => sameDir(x.path, dir) && x.zone.source === "own" && x.zone.id === taken)
+          && state.items.every((i) => !sameDir(dirOf(i.files[0]), dir) || items.includes(i) || i.files.every((x) => { const z = state.facts.get(x); return z?.offset || !z?.taken; }))) : [];
+        if (dirs.length) setZone(taken, ...dirs);
+        else replan();
       };
       return h("div.actions", {}, h("button.btn", { onclick: () => d.close() }, t("cancel")), go);
     });
@@ -1333,10 +1345,38 @@ function season(item, offset) {
   return !s || s.winter === s.summer ? "" : offset === s.summer ? t("summerTime") : offset === s.winter ? t("winterTime") : "";
 }
 
-async function setZone(zone) {
-  settings = await invoke("set_zone", { folder: state.folder, zone });
+/** Sets the zone of folders, the opened one by default; `null` lets a folder take it over again. */
+async function setZone(zone, ...folders) {
+  for (const folder of folders.length ? folders : [state.folder]) settings = await invoke("set_zone", { folder, zone });
   renderSide();
   await replan();
+}
+
+const hintText = (x) => t("hint", { n: x.files, zone: x.zone.replaceAll("_", " ") });
+let pickingFor = null; // the subfolder whose zone is being chosen
+const focused = (el) => (setTimeout(() => el.querySelector("input")?.focus()), el);
+
+/** Subfolders with their zones, when the opened folder shows them. */
+function subZones() {
+  if (state.folders.length < 2) return "";
+  const counts = new Map(state.folders.map((f) => [f.path, { add: 0, check: 0, has: 0 }]));
+  for (const p of state.plan.values()) {
+    const c = [...counts].find(([d]) => sameDir(d, dirOf(p.path)))?.[1];
+    const s = p.zone.state === "fix" ? "has" : p.zone.state;
+    if (c && s in c) c[s]++;
+  }
+  const name = (path) => (sameDir(path, state.folder) ? t("subThis") : path.slice(state.folder.replace(/[\\/]+$/, "").length + 1));
+  return h("div.subs", {}, h("b", {}, t("subZones")), h("div.sub-list", {}, state.folders.map((f) => {
+    const c = counts.get(f.path), hint = state.hints.find((x) => sameDir(x.folder, f.path));
+    const what = [c.add && t("n_add", { n: c.add }), c.check && h("span.warn", {}, t("n_check", { n: c.check })), c.has && t("n_has", { n: c.has })].filter(Boolean);
+    return h("div.sub", { title: f.path },
+      h("div.sub-head", {}, h("span.sub-name", {}, name(f.path)),
+        h("button.link", { onclick: () => { pickingFor = pickingFor === f.path ? null : f.path; renderPanel(); } }, f.zone.id.replaceAll("_", " "))),
+      h("small", {}, t("src_" + f.zone.source), f.zone.source === "own" && !sameDir(f.path, state.folder) ? [" · ", h("button.link", { onclick: () => setZone(null, f.path) }, t("z_reset"))] : "",
+        what.length ? [" · ", what.flatMap((w, i) => (i ? [" · ", w] : [w]))] : ""),
+      pickingFor === f.path && focused(zonePicker(f.zone.id, (z) => { pickingFor = null; setZone(z, f.path); })),
+      hint && state.addZones && h("div.box", {}, hintText(hint), h("button.link", { onclick: () => setZone(hint.zone, hint.folder) }, t("hintUse"))));
+  })));
 }
 
 const zonePart = h("div.part"), detailPart = h("div.part"), tools = h("div");
@@ -1358,7 +1398,8 @@ function renderPanel() {
       h("div.title", {}, h("h2", {}, t("zone")), h("label.check", {}, h("input", { type: "checkbox", checked: state.addZones, onchange: (e) => { state.addZones = e.target.checked; replan(); } }), h("span", {}, t("addZones")))),
       z ? zonePicker(z.id, setZone) : "",
       z ? h("small", {}, t("z_" + z.source, { name: z.folder && baseName(z.folder) }), " ", z.source === "own" && h("button.link", { onclick: () => setZone(null) }, t("z_reset")), state.addZones && [h("br"), explainZone(z.id)]) : "",
-      state.hint ? h("div.box", {}, t("hint", { n: state.hint.files, zone: state.hint.zone.replaceAll("_", " ") }), h("button.link", { onclick: () => setZone(state.hint.zone) }, t("hintUse"))) : "",
+      state.folders.length < 2 && state.hints[0] ? h("div.box", {}, hintText(state.hints[0]), h("button.link", { onclick: () => setZone(state.hints[0].zone, state.hints[0].folder) }, t("hintUse"))) : "",
+      subZones(),
       wrong.length ? h("div.box", {}, t("wrongZones", { n: wrong.length }), h("button.link", { onclick: () => { select(wrong, wrong[0]); fixDialog(); } }, t("fixOpen"))) : "",
       h("div.row", {}, h("button.btn.small.with-icon", { disabled: !state.facts.size, onclick: fixDialog }, icon("clock"), t("fixTitle")), state.fixes.size ? h("button.link", { onclick: forgetFixes }, t("fixForget")) : ""));
   }
@@ -1482,7 +1523,7 @@ async function review(only = null) {
     h("div.review", {},
       h("h1", {}, t("reviewTitle")),
       h("p.dim", {}, t("backupNote") + (list.some((p) => p.sidecar) ? " " + t("rawNote") : "")),
-      state.hint && state.addZones && h("div.box", {}, t("hint", { n: state.hint.files, zone: state.hint.zone.replaceAll("_", " ") })),
+      state.addZones && state.hints.length ? h("div.box", {}, state.hints.map((x) => h("div", {}, state.folders.length > 1 && h("b", {}, baseName(x.folder) + ": "), hintText(x)))) : "",
       issuesBox(t("leftOut", { n: skipped.length }), skipped, false) ?? "",
       rows),
     h("div.foot", {}, h("p"), h("div.actions", {},

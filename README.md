@@ -13,7 +13,7 @@ A desktop app for Windows and Linux in English and Czech, with a light and a dar
 ## How it works
 
 1. **Open a folder.** Every photo shows its time zone and whether it has a position. A raw file and its JPEG are one photo.
-2. **Set the zone** of the folder, for example `Asia/Kolkata`. Subfolders take it over. Each photo gets the offset that applied at that place when it was taken. With `Europe/Prague`, photos from January get +01:00 and photos from July +02:00; EXIF stores this offset, not the name of the zone.
+2. **Set the zone** of the folder, for example `Asia/Kolkata`. Subfolders take it over, unless they have their own; with *With subfolders* each subfolder is listed with its zone and can get another one. A zone taken over from a parent folder never questions a zone that a photo already has, and where phone photos of a subfolder show another zone, nothing is added until you choose. Each photo gets the offset that applied at that place when it was taken. With `Europe/Prague`, photos from January get +01:00 and photos from July +02:00; EXIF stores this offset, not the name of the zone.
 3. **Place photos on the map**: drag them there, right-click the place, or look for a city or coordinates. Cities are known in many languages and need no network. All photos without a position can be dragged at once. Photos in a larger selection that already have a position keep it, unless you say otherwise. Or let PhotoTools match them with photos taken at the same time by your phone, from one folder or from the map of all photos.
 4. **Review and save.** The list shows every change before anything is written.
 

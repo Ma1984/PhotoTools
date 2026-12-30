@@ -350,3 +350,11 @@ dialog .set:first-of-type { border-top: 0; }
 dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
 
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.subs { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.sub-list { display: flex; flex-direction: column; gap: 2px; max-height: 300px; overflow: auto; margin: 0 -6px; padding: 0 6px; }
+.sub { display: flex; flex-direction: column; gap: 4px; padding: 7px 0; border-top: 1px solid var(--line); }
+.sub:first-child { border-top: 0; }
+.sub-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.sub-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sub-head .link { flex: none; }
+.sub small .warn { color: var(--warn); }
