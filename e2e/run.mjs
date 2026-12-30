@@ -182,7 +182,9 @@ try {
   for (const end = Date.now() + 30000; !(await count("dialog.home")) && Date.now() < end; ) await sleep(100);
   check((await count("dialog.home")) === 1, "the first start asks where home is");
   await js("document.querySelector('dialog.home .btn.primary').click()");
-  await expect("and remembers it was asked", async () => (await command("set_settings", { change: { defaultZone: "Europe/Prague" } })).ok?.homeAsked, true);
+  await expect("and remembers it was asked", async () => (await command("set_settings", { change: {} })).ok?.homeAsked, true);
+  // The tests count with the zone of Prague, whatever the zone of this computer.
+  await command("set_settings", { change: { defaultZone: "Europe/Prague" } });
   const settings = () => js("[...document.querySelectorAll('.brand .icon')].pop().click()");
   // Language and look are in the settings, the rest of them behind "Advanced".
   await settings();
