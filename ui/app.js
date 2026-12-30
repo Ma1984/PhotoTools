@@ -40,6 +40,7 @@ const icons = {
   right: "M9 5l7 7-7 7",
   find: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20",
   shrink: "M20 10h-6V4M14 10l6-6M4 14h6v6M10 14l-6 6",
+  photo: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5",
 };
 function icon(name) {
   const ns = "http://www.w3.org/2000/svg";
@@ -96,6 +97,58 @@ const state = {
 
 async function change(c) {
   settings = await invoke("set_settings", { change: c });
+}
+
+/* ---------- sizes the user can change ---------- */
+
+const PANEL = { min: 300, normal: 372 }, THUMB = { min: 110, normal: 158, max: 360, step: 24 };
+/** The photos keep at least this much room next to the folders. */
+const roomForPhotos = () => innerWidth - 236 - 340;
+const fitPanel = (w) => Math.round(Math.max(PANEL.min, Math.min(w, roomForPhotos())));
+const fitThumb = (w) => Math.round(Math.max(THUMB.min, Math.min(w, THUMB.max)));
+function sizes() {
+  document.body.style.setProperty("--panel-w", (settings.panelWidth || PANEL.normal) + "px");
+  document.body.style.setProperty("--thumb", fitThumb(settings.thumbSize || THUMB.normal) + "px");
+  const range = document.querySelector(".size input");
+  if (range) range.value = settings.thumbSize;
+}
+let saveSizes;
+/** Shows a size at once and remembers it when the user stops changing it. */
+function resize(c) {
+  Object.assign(settings, c);
+  sizes();
+  clearTimeout(saveSizes);
+  saveSizes = setTimeout(() => change({ panelWidth: settings.panelWidth, thumbSize: settings.thumbSize }), 400);
+}
+const thumbBy = (steps) => resize({ thumbSize: fitThumb((settings.thumbSize || THUMB.normal) + steps * THUMB.step) });
+
+function startSplit() {
+  const split = $("split");
+  split.title = split.ariaLabel = t("panelWidth");
+  const set = (w) => {
+    if (document.body.classList.contains("wide")) setWide(false);
+    resize({ panelWidth: fitPanel(w) });
+  };
+  split.onpointerdown = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    try { split.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
+    const grab = innerWidth - e.clientX - $("panel").getBoundingClientRect().width;
+    document.body.classList.add("splitting");
+    split.onpointermove = (m) => set(innerWidth - m.clientX - grab);
+    split.onpointerup = split.onpointercancel = () => {
+      split.onpointermove = split.onpointerup = split.onpointercancel = null;
+      document.body.classList.remove("splitting");
+    };
+  };
+  split.ondblclick = () => set(PANEL.normal);
+  split.onkeydown = (e) => {
+    const by = { ArrowLeft: 24, ArrowRight: -24 }[e.key];
+    if (!by && e.key !== "Home") return;
+    e.preventDefault();
+    e.stopPropagation();
+    set(e.key === "Home" ? PANEL.normal : $("panel").getBoundingClientRect().width + by);
+  };
 }
 
 const request = () => ({ positions: [...state.positions].map(([f, p]) => [f, p]), addZones: state.addZones, fixes: [...state.fixes] });
@@ -382,7 +435,11 @@ function renderMain(keep = null) {
           settings.subfolders = e.target.checked;
           open(state.folder, true);
         } }), h("span", {}, t("subfolders")))),
-      h("div.row.bar-row", {}, h("div.chips", { id: "chips" }), h("div.gap"), h("div.sort", { title: t("sortHint") }, segment([[false, t("byName")], [true, t("byTime")]], settings.byTime, async (v) => {
+      h("div.row.bar-row", {}, h("div.chips", { id: "chips" }), h("div.gap"),
+        h("label.size", { title: t("thumbSize") + " (+ −)" }, icon("photo"),
+          h("input", { type: "range", min: THUMB.min, max: THUMB.max, step: 2, value: settings.thumbSize, "aria-label": t("thumbSize"), oninput: (e) => resize({ thumbSize: +e.target.value }) }),
+          icon("photo")),
+        h("div.sort", { title: t("sortHint") }, segment([[false, t("byName")], [true, t("byTime")]], settings.byTime, async (v) => {
         settings.byTime = v;
         renderMain();
         update();
@@ -390,7 +447,8 @@ function renderMain(keep = null) {
       }, t("sort")))),
       state.missing && h("div.box", {}, h("b", {}, t("noExifTool")), " " + t("noExifToolHint"), h("button.link", { onclick: openSettings }, t("settings")))),
     h("div.line.idle", { id: "line" }, h("i")),
-    h("div.grid", { role: "listbox", "aria-multiselectable": "true", tabIndex: 0, onpointerdown: (e) => { if (e.target === e.currentTarget && e.button === 0) select([]); } },
+    h("div.grid", { role: "listbox", "aria-multiselectable": "true", tabIndex: 0, onpointerdown: (e) => { if (e.target === e.currentTarget && e.button === 0) select([]); },
+      onwheel: (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); thumbBy(e.deltaY < 0 ? 1 : -1); } } },
       items.length ? withDays(items) : h("div.none", {}, t(state.items.length ? "emptyFilter" : "emptyFolder")),
       state.onlineOnly > 0 && h("div.none", {}, t("onlineOnly", { n: state.onlineOnly }))));
   main.querySelector(".grid").scrollTop = at;
@@ -501,6 +559,8 @@ addEventListener("keydown", (e) => {
   else if (e.key === " " && state.selected.size && (e.target === document.body || e.target.closest(".grid"))) preview(state.selected.has(state.anchor) ? state.anchor : [...state.selected][0]);
   else if (e.key === "Delete" && [...state.selected].some(pointOf)) removePoints();
   else if (e.key === "F5") reload();
+  else if (!ctrl && (e.key === "+" || e.key === "=") && state.folder) thumbBy(1);
+  else if (!ctrl && e.key === "-" && state.folder) thumbBy(-1);
   else if (e.key === "Escape") aiming ? aim(false) : select([]);
   else return;
   e.preventDefault();
@@ -681,13 +741,16 @@ function setTiles() {
   tiles = makeTiles().addTo(theMap);
 }
 
+let grow;
+function setWide(wide) {
+  document.body.classList.toggle("wide", wide);
+  grow.replaceChildren(icon(wide ? "shrink" : "grow"));
+  grow.title = grow.ariaLabel = t(wide ? "smallerMap" : "biggerMap");
+}
+
 function startMap() {
   const el = h("div", { style: "position:absolute" });
-  const grow = iconButton("grow", t("biggerMap"), () => {
-    const wide = document.body.classList.toggle("wide");
-    grow.replaceChildren(icon(wide ? "shrink" : "grow"));
-    grow.title = grow.ariaLabel = t(wide ? "smallerMap" : "biggerMap");
-  });
+  grow = iconButton("grow", t("biggerMap"), () => setWide(!document.body.classList.contains("wide")));
   grow.classList.add("grow");
   mapBox.append(el, grow, finder.el, targetBar);
   const [lat, lon, zoom] = settings.mapView ?? [49.8, 15.5, 5];
@@ -1282,7 +1345,7 @@ const placePart = h("div.part.place", {}, placeTitle, bulk, mapBox, spots, tools
 
 function renderPanel() {
   const panel = $("panel");
-  panel.hidden = !state.folder;
+  panel.hidden = $("split").hidden = !state.folder;
   document.body.style.gridTemplateColumns = state.folder ? "" : "236px minmax(0, 1fr)";
   if (!state.folder) return;
   if (!panel.childElementCount) panel.append(zonePart, placePart, detailPart);
@@ -1568,6 +1631,8 @@ addEventListener("contextmenu", (e) => e.target.matches("input") || e.preventDef
 ({ settings, zones, places } = await invoke("start"));
 setLang(settings.language || (navigator.language.startsWith("cs") ? "cs" : "en"));
 theme();
+sizes();
+startSplit();
 startMap();
 render();
 if (settings.folder) open(settings.folder).catch(() => {});
