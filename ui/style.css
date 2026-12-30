@@ -392,3 +392,37 @@ details.shift .row { margin-top: 6px; }
 .kw-recents small { margin-right: 2px; }
 .chip.kw-recent { padding: 2px 10px; font-size: 12px; color: var(--dim); }
 .chip.kw-recent:hover { color: inherit; }
+
+/* Help and the guided tour */
+dialog.keys { width: 520px; }
+dialog.keys h3 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 18px 0 6px; }
+.tour-offer { display: flex; gap: 16px; align-items: center; background: var(--accent-soft); border-radius: 10px; padding: 12px 14px; margin-top: 10px; }
+.tour-offer > div { flex: 1; }
+.tour-offer p { margin-top: 2px; font-size: 13px; }
+.tour { position: fixed; inset: 0; z-index: 1000; }
+.tour-spot {
+  position: fixed; border-radius: 12px; pointer-events: none;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 0 100vmax rgb(10 20 24 / 55%);
+  transition: left .25s ease, top .25s ease, width .25s ease, height .25s ease;
+}
+.tour:has(.tour-spot[hidden]) { background: rgb(10 20 24 / 55%); }
+.tour-bubble {
+  position: fixed; width: 340px; max-width: calc(100vw - 16px); background: var(--card); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px 12px; box-shadow: 0 16px 48px rgb(0 0 0 / 30%);
+  transition: left .25s ease, top .25s ease;
+}
+.tour-bubble:focus { outline: 0; }
+.tour-bubble h2 { font-size: 16px; margin-bottom: 6px; }
+.tour-bubble p { line-height: 1.55; }
+.tour-foot { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+.tour-foot .gap { flex: 1; }
+.tour-bubble::before {
+  content: ""; position: absolute; width: 14px; height: 14px; background: var(--card);
+  border: 1px solid var(--line); border-width: 0 0 1px 1px; transform: rotate(45deg);
+}
+.tour-bubble[data-side="right"]::before { left: -8px; top: calc(var(--arrow, 30px) - 7px); }
+.tour-bubble[data-side="left"]::before { right: -8px; top: calc(var(--arrow, 30px) - 7px); transform: rotate(225deg); }
+.tour-bubble[data-side="bottom"]::before { top: -8px; left: calc(var(--arrow, 30px) - 7px); transform: rotate(135deg); }
+.tour-bubble[data-side="top"]::before { bottom: -8px; left: calc(var(--arrow, 30px) - 7px); transform: rotate(-45deg); }
+.tour-bubble[data-side="inside"]::before, .tour-bubble[data-side="none"]::before { display: none; }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-bubble { transition: none; } }

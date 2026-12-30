@@ -232,7 +232,7 @@ const recent = () => (settings.recent ?? []).filter((f) => !settings.favorites.s
 function renderSide() {
   const at = side.querySelector(".tree")?.scrollTop ?? 0;
   side.replaceChildren(
-    h("div.brand", {}, "PhotoTools", h("div.row", {}, iconButton("help", t("keys") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
+    h("div.brand", {}, "PhotoTools", h("div.row", {}, iconButton("help", t("help") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
     h("button.btn.quiet.lib-open", { onclick: openLibrary }, icon("map"), t("library")),
     h("div.tree", {},
       settings.favorites.length > 0 && [h("h3", {}, t("favorites")), settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f"))],
@@ -1962,9 +1962,142 @@ async function openSettings() {
 const KEYS = [["Ctrl+S", "k_save"], ["Ctrl+Z · Ctrl+Y", "k_undo"], ["Ctrl+A · Esc", "k_select"], ["Ctrl / Shift + click", "k_more"], ["←  →  ↑  ↓", "k_move"],
   ["Space", "k_large"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Ctrl+Shift+C · V", "k_kwCopy"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["F5", "k_reload"], ["F1", "k_keys"]];
 function showKeys() {
-  if (document.querySelector("dialog")) return;
-  dialog(".keys", h("h2", {}, t("keys")), h("dl.details", {}, KEYS.flatMap(([k, what]) => [h("dt", {}, h("kbd", {}, k.replace("Space", t("space")))), h("dd", {}, t(what))])),
-    (d) => h("div.actions", {}, h("button.btn", { autofocus: true, onclick: () => d.close() }, t("close"))));
+  if (document.querySelector("dialog") || tour.on) return;
+  dialog(".keys", h("h2", {}, t("help")),
+    (d) => h("div.tour-offer", {}, h("div", {}, h("b", {}, t("tourTitle")), h("p.dim", {}, t("tourText"))),
+      h("button.btn.primary", { id: "tour-start", autofocus: true, onclick: () => { d.close(); startTour(); } }, t("tourStart"))),
+    h("h3", {}, t("keys")),
+    h("dl.details", {}, KEYS.flatMap(([k, what]) => [h("dt", {}, h("kbd", {}, k.replace("Space", t("space")))), h("dd", {}, t(what))])),
+    (d) => h("div.actions", {}, h("button.btn", { onclick: () => d.close() }, t("close"))));
+}
+
+/* ---------- the guided tour ---------- */
+
+/** Bubbles that point at the parts of the window one after another. A step whose part is not shown is left out. */
+const TOUR = [
+  { id: "welcome" },
+  { id: "folders", at: () => side.querySelector(".tree") },
+  { id: "library", at: () => side.querySelector(".lib-open") },
+  { id: "photos", at: () => $("main").querySelector(".grid"), folder: true },
+  { id: "filters", at: () => $("chips"), folder: true },
+  { id: "zone", at: () => zonePart, folder: true },
+  { id: "fix", at: () => zonePart.querySelector(".with-icon"), folder: true },
+  { id: "place", at: () => placePart, folder: true },
+  { id: "keywords", at: () => kwPart, folder: true },
+  { id: "save", at: () => $("foot"), folder: true },
+  { id: "first", at: () => $("main").querySelector(".welcome .btn.primary"), folder: false },
+  { id: "help", at: () => side.querySelector(".brand .icon") },
+];
+const tour = { on: false, steps: [], at: 0, timer: 0 };
+
+function startTour() {
+  if (tour.on) return;
+  const shown = (el) => el?.isConnected && el.getClientRects().length > 0;
+  tour.steps = TOUR.filter((s) => (s.folder == null || s.folder === !!state.folder) && (!s.at || shown(s.at())));
+  tour.at = 0;
+  tour.on = true;
+  const spot = h("div.tour-spot"), bubble = h("div.tour-bubble", { role: "dialog", "aria-modal": "true", tabIndex: -1 });
+  // The window stays as it is under the tour; clicks do not reach it.
+  const layer = h("div.tour", { onpointerdown: (e) => e.target === layer && e.preventDefault() }, spot, bubble);
+  document.body.append(layer);
+  addEventListener("keydown", tourKeys, true);
+  addEventListener("resize", placeTour);
+  tour.timer = setInterval(placeTour, 400); // parts move when photos load
+  showStep();
+}
+
+function endTour() {
+  if (!tour.on) return;
+  tour.on = false;
+  clearInterval(tour.timer);
+  removeEventListener("keydown", tourKeys, true);
+  removeEventListener("resize", placeTour);
+  document.querySelector(".tour")?.remove();
+}
+
+function tourGo(by) {
+  const to = tour.at + by;
+  if (to < 0) return;
+  if (to >= tour.steps.length) return endTour();
+  tour.at = to;
+  showStep();
+}
+
+function tourKeys(e) {
+  // The window under the tour does not get the keys.
+  e.stopPropagation();
+  const onButton = !!e.target.closest?.(".tour-bubble button");
+  if ((e.key === "Enter" || e.key === " ") && onButton) return; // presses the button
+  if (e.key === "Escape") endTour();
+  else if (e.key === "ArrowRight" || e.key === "Enter") tourGo(1);
+  else if (e.key === "ArrowLeft") tourGo(-1);
+  else if (e.key === "Tab") {
+    // Focus stays in the bubble.
+    const b = [...document.querySelectorAll(".tour-bubble button")];
+    const i = b.indexOf(document.activeElement);
+    b.at(e.shiftKey ? (i <= 0 ? -1 : i - 1) : (i + 1) % b.length)?.focus();
+  }
+  e.preventDefault();
+}
+
+function showStep() {
+  const step = tour.steps[tour.at], last = tour.at === tour.steps.length - 1;
+  const bubble = document.querySelector(".tour-bubble");
+  bubble.replaceChildren(
+    h("h2", { id: "tour-title" }, t("tour_" + step.id)),
+    h("p", {}, t("tour_" + step.id + "_text")),
+    h("div.tour-foot", {},
+      h("small.dim", {}, t("tourStep", { n: tour.at + 1, total: tour.steps.length })),
+      h("div.gap"),
+      !last && h("button.link", { type: "button", onclick: endTour }, t("tourEnd")),
+      tour.at > 0 && h("button.btn.small", { type: "button", onclick: () => tourGo(-1) }, t("tourBack")),
+      h("button.btn.small.primary", { type: "button", id: "tour-next", onclick: () => tourGo(1) }, t(last ? "tourDone" : "tourNext"))));
+  bubble.setAttribute("aria-labelledby", "tour-title");
+  bubble.dataset.step = step.id;
+  step.at?.()?.scrollIntoView({ block: "nearest" });
+  placeTour();
+  bubble.querySelector("#tour-next").focus();
+}
+
+/** Puts the light on the part and the bubble next to it, where there is room. */
+function placeTour() {
+  const step = tour.steps[tour.at], spot = document.querySelector(".tour-spot"), bubble = document.querySelector(".tour-bubble");
+  if (!step || !spot) return;
+  const el = step.at?.();
+  const gap = 14, pad = 6, W = innerWidth, H = innerHeight, bw = bubble.offsetWidth, bh = bubble.offsetHeight;
+  if (!el?.isConnected || !el.getClientRects().length) {
+    spot.hidden = true;
+    bubble.dataset.side = "none";
+    bubble.style.left = Math.round((W - bw) / 2) + "px";
+    bubble.style.top = Math.round((H - bh) / 2.4) + "px";
+    return;
+  }
+  const b = el.getBoundingClientRect();
+  const r = { left: Math.max(4, b.left - pad), top: Math.max(4, b.top - pad), right: Math.min(W - 4, b.right + pad), bottom: Math.min(H - 4, b.bottom + pad) };
+  spot.hidden = false;
+  Object.assign(spot.style, { left: r.left + "px", top: r.top + "px", width: r.right - r.left + "px", height: r.bottom - r.top + "px" });
+  const room = { right: W - r.right, left: r.left, bottom: H - r.bottom, top: r.top };
+  const fits = (s) => room[s] >= (s === "left" || s === "right" ? bw : bh) + gap + 8;
+  const sideOf = ["right", "left", "bottom", "top"].find(fits) ?? "inside";
+  const clamp = (v, lo, hi) => Math.round(Math.max(lo, Math.min(v, hi)));
+  const midX = (r.left + r.right) / 2, midY = (r.top + r.bottom) / 2;
+  let x, y;
+  if (sideOf === "right" || sideOf === "left") {
+    x = sideOf === "right" ? r.right + gap : r.left - gap - bw;
+    y = clamp(midY - bh / 2, 8, H - bh - 8);
+    bubble.style.setProperty("--arrow", clamp(midY - y, 18, bh - 18) + "px");
+  } else if (sideOf === "bottom" || sideOf === "top") {
+    y = sideOf === "bottom" ? r.bottom + gap : r.top - gap - bh;
+    x = clamp(midX - bw / 2, 8, W - bw - 8);
+    bubble.style.setProperty("--arrow", clamp(midX - x, 18, bw - 18) + "px");
+  } else {
+    // A part as large as the window: the bubble goes over its lower part.
+    x = clamp(midX - bw / 2, 8, W - bw - 8);
+    y = clamp(r.bottom - bh - 24, 8, H - bh - 8);
+  }
+  bubble.dataset.side = sideOf;
+  bubble.style.left = x + "px";
+  bubble.style.top = y + "px";
 }
 
 /** Once: home is the zone of folders without their own, and the clock from home in "Correct the time". */
@@ -1987,6 +2120,7 @@ function render() {
 listen("progress", (e) => progress(e.payload));
 listen("close-requested", async () => {
   if (document.querySelector("dialog")) return;
+  endTour();
   if (state.busy) {
     if (!(await ask(t("closeSavingQ"), t("closeSavingText"), t("stopClose"), t("stay"), true))) return;
     if (!state.busy) return invoke("quit");
