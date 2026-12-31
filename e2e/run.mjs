@@ -186,6 +186,10 @@ try {
   check((await count("dialog.home")) === 1, "the first start asks where home is");
   await js("document.querySelector('dialog.home .btn.primary').click()");
   await expect("and remembers it was asked", async () => (await command("set_settings", { change: {} })).ok?.homeAsked, true);
+  for (const end = Date.now() + 15000; !(await count(".tour")) && Date.now() < end; ) await sleep(100);
+  check((await count(".tour")) === 1, "the tour starts by itself the first time");
+  await key("Escape");
+  await expect("and only once", async () => (await command("set_settings", { change: {} })).ok?.tourShown, true);
   // The tests count with the zone of Prague, whatever the zone of this computer.
   await command("set_settings", { change: { defaultZone: "Europe/Prague" } });
   const settings = () => js("[...document.querySelectorAll('.brand .icon')].pop().click()");
@@ -204,7 +208,19 @@ try {
   await until("Keyboard shortcuts");
   check((await count("dialog.keys dt")) >= 10, "F1 lists the keyboard shortcuts");
   await shot("keys");
-  await js("document.querySelector('dialog.keys').close()");
+  check((await text()).includes("Start the tour"), "help offers the tour");
+  await js("document.querySelector('#tour-start').click()");
+  await until("Welcome to PhotoTools");
+  check((await count("dialog[open]")) === 0, "the tour replaces the help");
+  const tourSteps = async () => { const ids = []; for (let i = 0; i < 20 && (await count(".tour")); i++) { ids.push(await js("return document.querySelector('.tour-bubble').dataset.step")); await key("ArrowRight"); await sleep(50); } return ids; };
+  await key("ArrowRight");
+  await expect("the tour points at the folders", () => js("return document.querySelector('.tour-bubble').dataset.step"), "folders");
+  check(!(await js("return document.querySelector('.tour-spot').hidden")), "the part it explains is lit");
+  await shot("tour-folders");
+  await key("ArrowLeft");
+  await expect("and goes back", () => js("return document.querySelector('.tour-bubble').dataset.step"), "welcome");
+  await expect("without a folder the tour asks to open one", tourSteps, ["welcome", "folders", "library", "first", "help"]);
+  check((await count(".tour")) === 0, "the last step ends the tour");
   await until("Every photo with its time zone");
 
   if (process.env.EXIFTOOL) await command("set_settings", { change: { exiftool } });
@@ -225,6 +241,23 @@ try {
   await js("document.querySelector('.photo').scrollIntoView()");
   await shot("folder");
   check(!/cannot be read|\[object|undefined/.test(await text()), "every file can be read");
+
+  // The tour of an opened folder; the window under it does not react.
+  await key("F1");
+  await until("Start the tour");
+  await js("document.querySelector('#tour-start').click()");
+  await until("Welcome to PhotoTools");
+  await key("a", { ctrlKey: true });
+  check((await count(".photo[aria-selected=true]")) === 0, "keys do not reach the window during the tour");
+  for (let i = 0; i < 8 && (await js("return document.querySelector('.tour-bubble').dataset.step")) !== "keywords"; i++) await key("ArrowRight");
+  await until("One keyword for 30 photos");
+  await expect("the keywords are lit", () => js("const s = document.querySelector('.tour-spot').getBoundingClientRect(), k = document.querySelector('.part.keywords').getBoundingClientRect(); return s.left <= k.left && s.top <= k.top && s.right >= Math.min(k.right, innerWidth - 4) - 1"), true);
+  await shot("tour-keywords");
+  await key("Escape");
+  check((await count(".tour")) === 0, "Esc ends the tour");
+  await key("F1");
+  await js("document.querySelector('#tour-start').click()");
+  await expect("with a folder the tour shows every part", tourSteps, ["welcome", "folders", "library", "photos", "filters", "zone", "fix", "place", "keywords", "save", "help"]);
 
   // Bigger thumbnails and a wider panel, remembered for the next start.
   const width = (selector) => js("return Math.round(document.querySelector(arguments[0]).getBoundingClientRect().width)", selector);

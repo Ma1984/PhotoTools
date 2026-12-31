@@ -35,6 +35,8 @@ pub struct Settings {
     pub recent: Vec<String>,
     /// The user was asked once where home is, which is the default zone.
     pub home_asked: bool,
+    /// The tour of the app started once by itself.
+    pub tour_shown: bool,
     pub spots: Vec<Spot>,
     /// Photos stand in the order in which they were taken, not by name.
     pub by_time: bool,
@@ -81,6 +83,7 @@ impl Default for Settings {
             library: vec![],
             recent: vec![],
             home_asked: false,
+            tour_shown: false,
             spots: vec![],
             by_time: false,
             phone_library: false,
