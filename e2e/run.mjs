@@ -601,6 +601,7 @@ try {
   check(near.known === 4, `photos of favorite folders tell positions of others (${near.known})`);
   check(JSON.stringify([trip, phone, mixed, wrong].map(snapshot)) === all, "the map only reads");
   await mapFolder("Prague");
+  await until("Show 2 without position");
   await click("Show 2 without position");
   await expect("photos without a position are a click away", () => count(".photo"), 2);
   await js("[...document.querySelectorAll('.chip')].find((c) => c.innerText.startsWith('All')).click()");
