@@ -31,8 +31,6 @@ pub struct Settings {
     /// Folders of the map of all photos before 0.8. Favorite folders are on that map now; these are added to them once.
     #[serde(skip_serializing)]
     pub library: Vec<String>,
-    /// Folders opened lately, the last one first.
-    pub recent: Vec<String>,
     /// The user was asked once where home is, which is the default zone.
     pub home_asked: bool,
     /// The tour of the app started once by itself.
@@ -79,7 +77,6 @@ impl Default for Settings {
             phone_folder: String::new(),
             phone_minutes: 30,
             library: vec![],
-            recent: vec![],
             home_asked: false,
             tour_shown: false,
             spots: vec![],

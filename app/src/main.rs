@@ -241,9 +241,6 @@ struct Opened {
     online_only: usize,
 }
 
-/// How many folders opened lately are remembered.
-const RECENT: usize = 8;
-
 #[tauri::command(async)]
 fn open_folder(app: State<App>, path: PathBuf, subfolders: bool) -> Result<Opened, Fail> {
     // A file stands for its folder.
@@ -256,9 +253,6 @@ fn open_folder(app: State<App>, path: PathBuf, subfolders: bool) -> Result<Opene
     let _ = app.change(|s| {
         s.folder = path.display().to_string();
         s.subfolders = subfolders;
-        s.recent.retain(|f| f != &s.folder);
-        s.recent.insert(0, s.folder.clone());
-        s.recent.truncate(RECENT);
     });
     Ok(Opened { path, items: l.items, online_only: l.online_only })
 }
