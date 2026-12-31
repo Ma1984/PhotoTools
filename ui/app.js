@@ -218,16 +218,48 @@ function dirRow(path, name, depth, id) {
     if (!children.get(path).length) twist.style.visibility = "hidden";
   }
   if (opened.has(key)) unfold(true);
-  const zone = settings.zones[path];
+  const fav = isFavorite(path);
   return h("div", {},
-    h("div.dir" + (state.folder === path ? ".now" : ""), { style: `--depth:${depth}` }, twist,
+    h("div.dir" + (state.folder === path ? ".now" : ""), { style: `--depth:${depth}`, oncontextmenu: (e) => folderMenu(e, path) }, twist,
       h("button.name", { type: "button", title: path, "aria-current": state.folder === path ? "true" : null, onclick: () => open(path) }, name),
-      zone && h("small", {}, city(zone))),
+      h("button.fav" + (fav ? ".on" : ""), { type: "button", tabIndex: -1, title: t(fav ? "removeFavorite" : "addFavorite"), "aria-label": t(fav ? "removeFavorite" : "addFavorite"), "aria-pressed": String(fav), onclick: () => toggleFavorite(path) }, icon("star"))),
     kids);
 }
+
 const city = (zone) => zone.split("/").pop().replaceAll("_", " ");
-/** Folders opened lately that are not among the favorites anyway. */
-const recent = () => (settings.recent ?? []).filter((f) => !settings.favorites.some((x) => sameDir(x, f))).slice(0, 5);
+
+/* ---------- favorite folders ---------- */
+
+const isFavorite = (path) => settings.favorites.some((f) => sameDir(f, path));
+
+async function setFavorites(favorites) {
+  await change({ favorites });
+  renderSide();
+  if (state.folder) {
+    renderMain();
+    update();
+  }
+}
+const toggleFavorite = (path) => setFavorites(isFavorite(path) ? settings.favorites.filter((f) => !sameDir(f, path)) : [...settings.favorites, path]);
+
+/** Moves a favorite folder up or down the list. */
+function moveFavorite(path, by) {
+  const list = [...settings.favorites], i = list.findIndex((f) => sameDir(f, path)), j = i + by;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  setFavorites(list);
+}
+
+function folderMenu(e, path) {
+  const i = settings.favorites.findIndex((f) => sameDir(f, path));
+  menu(e, [
+    [t("open"), () => open(path)],
+    [t(i >= 0 ? "removeFavorite" : "addFavorite"), () => toggleFavorite(path)],
+    i >= 0 && settings.favorites.length > 1 && ["-"],
+    i >= 0 && settings.favorites.length > 1 && [t("moveUp"), () => moveFavorite(path, -1), null, i === 0],
+    i >= 0 && settings.favorites.length > 1 && [t("moveDown"), () => moveFavorite(path, 1), null, i === settings.favorites.length - 1],
+  ]);
+}
 
 function renderSide() {
   const at = side.querySelector(".tree")?.scrollTop ?? 0;
@@ -235,8 +267,8 @@ function renderSide() {
     h("div.brand", {}, "PhotoTools", h("div.row", {}, iconButton("help", t("keys") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
     h("button.btn.quiet.lib-open", { onclick: openLibrary }, icon("map"), t("library")),
     h("div.tree", {},
-      settings.favorites.length > 0 && [h("h3", {}, t("favorites")), settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f"))],
-      recent().length > 0 && [h("h3", {}, t("recent")), recent().map((f) => dirRow(f, baseName(f), 0, "r"))],
+      h("h3", {}, t("favorites")),
+      settings.favorites.length ? settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f")) : h("p.fav-hint", {}, t("favoritesHint")),
       h("h3", {}, t("places")),
       places.map((p) => dirRow(p.path, p.code === "disk" ? p.path : t("pl_" + p.code), 0, "p"))),
     h("button.btn.quiet", { onclick: async () => { const d = await invoke("pick_folder", { start: state.folder }); if (d) open(d); } }, "+ " + t("open")));
@@ -275,10 +307,7 @@ async function open(path, keep, filter) {
   if (filter || !same) state.filter = filter ?? "all";
   state.selected = new Set(same ? o.items.filter((i) => names.has(i.files[0])) : []);
   settings.folder = o.path;
-  if (settings.recent?.[0] !== o.path) {
-    settings.recent = [o.path, ...(settings.recent ?? []).filter((f) => f !== o.path)].slice(0, 8);
-    renderSide();
-  }
+  if (!same) renderSide();
   render();
   await read(mine, !same);
 }
@@ -438,17 +467,12 @@ function renderMain(keep = null) {
     if (!el.querySelector("img")) seen.observe(el.firstChild);
   }
   state.layout = layout(items);
-  const favorite = settings.favorites.includes(state.folder);
+  const favorite = isFavorite(state.folder);
   main.replaceChildren(
     h("div.top", {},
       h("div.row", {},
         h("h1", { title: state.folder }, baseName(state.folder)),
-        iconButton("star", t(favorite ? "removeFavorite" : "addFavorite"), async () => {
-          await change({ favorites: favorite ? settings.favorites.filter((f) => f !== state.folder) : [...settings.favorites, state.folder] });
-          renderSide();
-          renderMain();
-          update();
-        }, favorite),
+        iconButton("star", t(favorite ? "removeFavorite" : "addFavorite"), () => toggleFavorite(state.folder), favorite),
         iconButton("reload", t("reload") + " (F5)", reload),
         h("div.gap"),
         h("label.check", {}, h("input", { type: "checkbox", checked: settings.subfolders, onchange: async (e) => {

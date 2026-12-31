@@ -200,6 +200,7 @@ try {
   await click("Close");
   await until("Every photo with its time zone");
   await shot("welcome");
+  check(await count(".fav-hint") === 1, "without favorite folders the tree says how to add one");
   await key("F1");
   await until("Keyboard shortcuts");
   check((await count("dialog.keys dt")) >= 10, "F1 lists the keyboard shortcuts");
@@ -565,7 +566,14 @@ try {
   await command("set_settings", { change: { favorites: [trip, path.join(dir, "Photos"), phone] } });
   await js("location.reload()");
   await until("Correct the time");
-  await expect("folders opened lately are at hand", () => js("return [...document.querySelectorAll('.tree h3')].map((e) => e.innerText)"), ["Favorites", "Opened lately", "Places"]);
+  await expect("the tree has favorites and places only", () => js("return [...document.querySelectorAll('.tree h3')].map((e) => e.innerText)"), ["Favorites", "Places"]);
+  await expect("favorite folders stand at the top of the tree", () => js("return [...document.querySelectorAll('.dir .fav.on')].map((b) => b.closest('.dir').querySelector('.name').innerText)"), ["Indie 2026", "Photos", path.basename(phone)]);
+  await expect("folders in the tree show no time zone", () => count(".dir small"), 0);
+  await js("[...document.querySelectorAll('.dir .fav.on')][1].click()");
+  await expect("the star in the tree takes a folder from the favorites", () => js("return [...document.querySelectorAll('.dir .fav.on')].length"), 2);
+  await command("set_settings", { change: { favorites: [trip, path.join(dir, "Photos"), phone] } });
+  await js("location.reload()");
+  await until("Correct the time");
   const all = JSON.stringify([trip, phone, mixed, wrong].map(snapshot));
   await click("Map of all photos");
   await until("23 photos", 60000);
