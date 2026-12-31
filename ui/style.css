@@ -82,7 +82,23 @@ label.check { display: flex; gap: 10px; align-items: flex-start; }
 /* Main */
 main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .scroll { flex: 1; overflow: auto; padding: 28px 32px; min-height: 0; }
-#foot { grid-area: 2 / 2 / 3 / -1; }
+/* The steps through a folder, with saving, at the top of the photos */
+#foot { display: flex; flex-direction: column; gap: 6px; }
+.steps-bar { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
+.step { flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 14px; border: 0; border-right: 1px solid var(--line); background: none; text-align: left; }
+button.step:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+button.step:disabled { cursor: default; opacity: 1; }
+.step[aria-current="true"] { background: var(--accent-soft); }
+.step .n { width: 24px; height: 24px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--side); font-weight: 650; font-size: 12.5px; }
+.step .n svg { width: 15px; height: 15px; }
+.step[aria-current="false"]:not(:disabled) .n, .step:disabled:has(svg) .n { background: var(--new); color: var(--card); }
+.step[aria-current="true"] .n { background: var(--accent); color: var(--accent-ink); }
+.step .what { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.step .what small { color: var(--dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.step.save { flex: 0 0 auto; border-right: 0; justify-content: space-between; }
+.step.save .actions { display: flex; align-items: center; gap: 6px; }
+.step.save .btn.primary { padding: 7px 16px; }
+.step-note { color: var(--dim); font-size: 13px; padding: 0 4px; }
 .foot { border-top: 1px solid var(--line); background: var(--card); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .foot .actions { display: flex; gap: 10px; }
 .foot p { color: var(--dim); }
@@ -105,7 +121,12 @@ aside { grid-row: 1 / -1; background: var(--side); border-right: 1px solid var(-
 .dir .twist[aria-expanded="true"] svg { transform: rotate(90deg); }
 .dir .name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dir.now .name { font-weight: 550; }
-.dir small { color: var(--dim); padding-right: 8px; font-size: 11.5px; white-space: nowrap; }
+.dir .fav { width: 26px; flex: none; display: grid; place-items: center; color: var(--dim); opacity: 0; }
+.dir .fav svg { width: 13px; height: 13px; }
+.dir:hover .fav, .dir .fav.on { opacity: 1; }
+.dir .fav.on { color: var(--accent); }
+.dir .fav.on svg path { fill: currentColor; }
+.fav-hint { margin: 2px 10px 4px; font-size: 12px; color: var(--dim); }
 
 /* Photos */
 main { grid-area: 1 / 2; }
@@ -168,6 +189,15 @@ body.splitting :is(#main, #panel) { pointer-events: none; }
 .size input { width: 96px; margin: 0; accent-color: var(--accent); }
 .part { padding: 16px 18px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 9px; }
 .part:last-child { border-bottom: 0; }
+/* What works on the whole folder, and what only on the selected photos */
+.group-head { display: flex; align-items: center; gap: 8px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--dim); font-weight: 650; }
+.group-head .tag { margin-left: auto; text-transform: none; letter-spacing: 0; background: var(--side); border-radius: 99px; padding: 1px 9px; color: var(--ink); font-weight: 600; font-size: 12px; }
+.part.chosen { background: color-mix(in srgb, var(--accent-soft) 35%, var(--card)); }
+.place-title { display: flex; flex-direction: column; gap: 8px; }
+.place-title .group-head { margin-bottom: 4px; }
+.tool { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; row-gap: 2px; margin-top: 4px; }
+.tool > small { grid-column: 1 / -1; line-height: 1.35; }
+.tool > .row { justify-content: flex-end; }
 .part.place { flex: 1 0 auto; }
 .part .title { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
 .part small { color: var(--dim); }
@@ -262,16 +292,12 @@ body:has(#cover:not([hidden])) :is(#main, #panel, #foot) { visibility: hidden; }
 .lib-map { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .lib-map .map { border: 0; border-radius: 0; }
 .lib-hint { position: absolute; z-index: 850; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, 86%); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 20px 22px; display: grid; gap: 10px; justify-items: start; }
-.lib-list { width: 340px; flex: none; background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-.root { display: flex; align-items: center; gap: 6px; }
-.root span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.grow-part { flex: 1; min-height: 0; }
-.gaps { flex: 1; overflow: auto; margin: 0 -8px; }
-.gap-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; border: 0; background: none; border-radius: 8px; padding: 6px 8px; text-align: left; font-size: 13px; content-visibility: auto; contain-intrinsic-height: 36px; }
-.gap-row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.gap-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gap-row > i { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.gap-row > i > i { display: block; height: 100%; background: var(--accent); }
+.folder-pick { display: inline-flex; align-items: center; gap: 6px; max-width: 280px; }
+.folder-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-pick svg { width: 16px; height: 16px; flex: none; }
+.folder-pick svg:last-child { width: 13px; height: 13px; opacity: .6; }
+.lib-sum { color: var(--dim); white-space: nowrap; }
+.lib-hint .chips { flex-wrap: wrap; }
 .pin.lib-pin { min-width: 30px; height: 30px; border-radius: 15px; background: #0c7078; }
 .pin.lib-pin.on { outline: 3px solid #f0a030; }
 .strip { flex: none; background: var(--card); border-top: 1px solid var(--line); padding: 10px 14px 6px; }
