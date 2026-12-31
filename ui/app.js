@@ -2139,4 +2139,9 @@ startSplit();
 startMap();
 render();
 if (!settings.homeAsked) await askHome();
-if (settings.folder) open(settings.folder).catch(() => {});
+if (settings.folder) await open(settings.folder).catch(() => {});
+// Once, by itself; then from Help.
+if (!settings.tourShown && !document.querySelector("dialog")) {
+  change({ tourShown: true });
+  startTour();
+}

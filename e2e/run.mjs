@@ -186,6 +186,10 @@ try {
   check((await count("dialog.home")) === 1, "the first start asks where home is");
   await js("document.querySelector('dialog.home .btn.primary').click()");
   await expect("and remembers it was asked", async () => (await command("set_settings", { change: {} })).ok?.homeAsked, true);
+  for (const end = Date.now() + 15000; !(await count(".tour")) && Date.now() < end; ) await sleep(100);
+  check((await count(".tour")) === 1, "the tour starts by itself the first time");
+  await key("Escape");
+  await expect("and only once", async () => (await command("set_settings", { change: {} })).ok?.tourShown, true);
   // The tests count with the zone of Prague, whatever the zone of this computer.
   await command("set_settings", { change: { defaultZone: "Europe/Prague" } });
   const settings = () => js("[...document.querySelectorAll('.brand .icon')].pop().click()");
