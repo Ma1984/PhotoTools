@@ -226,6 +226,19 @@ try {
   await shot("folder");
   check(!/cannot be read|\[object|undefined/.test(await text()), "every file can be read");
 
+  // The steps through the folder: what is missing, and saving at the top.
+  const steps = () => js("return [...document.querySelectorAll('#main .step')].map((s) => s.innerText.replace(/\\s+/g, ' ').trim())");
+  await expect("the steps are above the photos, saving with them", async () => { const s = await steps(); return [s.length, /^2 Position \d+ without a position$/.test(s[1]), s[2].includes("Review and save")]; }, [3, true, true]);
+  check(await js("return !!document.querySelector('#main .top #foot') && document.querySelector('#panel .group-head span')?.textContent === 'Whole folder' && document.querySelector('#panel .group-head .tag')?.textContent === '15 photos'"), "the panel says what works on the whole folder");
+  await js("document.querySelector('[data-step=place]').click()");
+  await until("without a position are selected");
+  await expect("the position step shows and selects the photos without one", async () => [await count(".photo[aria-selected=true]"), await count(".photo")], [+(await chip("No position")), +(await chip("No position"))]);
+  check((await text()).toLowerCase().includes("selected photos"), "the map is for the selected photos");
+  await shot("steps");
+  await js("[...document.querySelectorAll('.chip')][0].click()");
+  await click("Clear selection").catch(() => js("document.querySelector('.grid').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))"));
+  await expect("back to all photos", () => count(".photo[aria-selected=true]"), 0);
+
   // Bigger thumbnails and a wider panel, remembered for the next start.
   const width = (selector) => js("return Math.round(document.querySelector(arguments[0]).getBoundingClientRect().width)", selector);
   const [panel0, photo0] = [await width("#panel"), await width(".photo")];
@@ -325,6 +338,10 @@ try {
   await expect("they are on the map", () => count(".pin.new"), 1);
   await expect("nothing is written yet", async () => JSON.stringify(snapshot(trip)) === before, true);
   await shot("phone");
+  await expect("the photos the phone did not know are shown and selected next", async () => [await js("return document.querySelector('.chip[aria-pressed=true]').innerText.replace(/\\s+/g, ' ')"), await count(".photo[aria-selected=true]"), await count(".photo")], ["No position 3", 3, 3]);
+  check((await text()).includes("3 photos are left without one"), "and the note says so");
+  await js("[...document.querySelectorAll('.chip')][0].click()");
+  await expect("all photos are back with a click", () => count(".photo"), 15);
 
   await mark("DSC_103");
   await press(".marked");
@@ -469,8 +486,19 @@ try {
   };
   await zoneTo("#panel .pick input", "kolk", "Asia/Kolkata");
   await until("2 photos have another time zone than their place.");
+  await mark("one");
+  await press(".marked");
   await click("Correct the time");
   await until("The camera showed");
+  await expect("with a selection the dialog says what it is for", () => js("return document.querySelector('dialog .seg [aria-pressed=true]')?.innerText"), "Selected (1)");
+  await click("Whole folder (3)");
+  await until("Use for 2 photos");
+  await js("document.querySelector('dialog').close()");
+  await js("document.querySelector('.grid').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))");
+  await expect("the selection is gone", () => count(".photo[aria-selected=true]"), 0);
+  await click("Correct the time");
+  await until("The camera showed");
+  check(await count("dialog .set .seg") === 0 || !(await text()).includes("Whole folder ("), "without a selection it is for the whole folder");
   await expect("the right time of one photo is offered first", () => js("return [...document.querySelectorAll('dialog input[type=radio]')].map((r) => r.value + (r.checked ? '*' : ''))"), ["hand*", "home", "zone"]);
   await expect("the phone is left out", () => js("return [...document.querySelectorAll('dialog input[type=checkbox]')].map((c) => [c.parentElement.innerText.trim().split(' · ')[0], c.checked])"), [["Apple iPhone 15", false], ["OLYMPUS E-M1MarkII", true]]);
   const result = () => js("return document.querySelector('.preview b')?.innerText.split('→').pop().trim()");
