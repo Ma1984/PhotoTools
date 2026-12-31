@@ -222,11 +222,16 @@ function dirRow(path, name, depth, id) {
   if (opened.has(key)) unfold(true);
   const fav = isFavorite(path);
   return h("div", {},
-    h("div.dir" + (state.folder === path ? ".now" : ""), { style: `--depth:${depth}`, oncontextmenu: (e) => folderMenu(e, path) }, twist,
-      h("button.name", { type: "button", title: path, "aria-current": state.folder === path ? "true" : null, onclick: () => open(path) }, name),
+    h("div.dir" + (shownDir() === path ? ".now" : ""), { style: `--depth:${depth}`, oncontextmenu: (e) => folderMenu(e, path) }, twist,
+      h("button.name", { type: "button", title: path, "aria-current": shownDir() === path ? "true" : null, onclick: () => pickDir(path) }, name),
       h("button.fav" + (fav ? ".on" : ""), { type: "button", tabIndex: -1, title: t(fav ? "removeFavorite" : "addFavorite"), "aria-label": t(fav ? "removeFavorite" : "addFavorite"), "aria-pressed": String(fav), onclick: () => toggleFavorite(path) }, icon("star"))),
     kids);
 }
+
+/** The folder that the window shows: the one on the map while the map is open. */
+const shownDir = () => (inLibrary() ? lib.folder : state.folder);
+/** A folder chosen on the left: the map shows its photos while it is open, otherwise the folder opens. */
+const pickDir = (path) => (inLibrary() ? showFolder(path) : open(path));
 
 const city = (zone) => zone.split("/").pop().replaceAll("_", " ");
 
@@ -255,7 +260,7 @@ function moveFavorite(path, by) {
 function folderMenu(e, path) {
   const i = settings.favorites.findIndex((f) => sameDir(f, path));
   menu(e, [
-    [t("open"), () => open(path)],
+    [t("open"), () => (inLibrary() ? goTo(path) : open(path))],
     [t(i >= 0 ? "removeFavorite" : "addFavorite"), () => toggleFavorite(path)],
     i >= 0 && settings.favorites.length > 1 && ["-"],
     i >= 0 && settings.favorites.length > 1 && [t("moveUp"), () => moveFavorite(path, -1), null, i === 0],
@@ -267,13 +272,13 @@ function renderSide() {
   const at = side.querySelector(".tree")?.scrollTop ?? 0;
   side.replaceChildren(
     h("div.brand", {}, "PhotoTools", h("div.row", {}, iconButton("help", t("help") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
-    h("button.btn.quiet.lib-open", { onclick: openLibrary }, icon("map"), t("library")),
+    h("button.btn.quiet.lib-open", { "aria-pressed": String(inLibrary()), onclick: () => (inLibrary() ? closeLibrary() : openLibrary()) }, icon("map"), t("library")),
     h("div.tree", {},
       h("h3", {}, t("favorites")),
       settings.favorites.length ? settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f")) : h("p.fav-hint", {}, t("favoritesHint")),
       h("h3", {}, t("places")),
       places.map((p) => dirRow(p.path, p.code === "disk" ? p.path : t("pl_" + p.code), 0, "p"))),
-    h("button.btn.quiet", { onclick: async () => { const d = await invoke("pick_folder", { start: state.folder }); if (d) open(d); } }, "+ " + t("open")));
+    h("button.btn.quiet", { onclick: async () => { const d = await invoke("pick_folder", { start: shownDir() }); if (d) pickDir(d); } }, "+ " + t("open")));
   side.querySelector(".tree").scrollTop = at;
 }
 const side = $("side");
@@ -1250,6 +1255,7 @@ async function showFolder(path) {
     libShow([]);
   }
   if (path && settings.mapFolder !== path) change({ mapFolder: path });
+  renderSide();
   renderLibrary();
   if (!path) return;
   await loadLibrary(true);
@@ -1299,15 +1305,6 @@ async function scanLibrary() {
   } else renderLibrary();
 }
 
-/** The open folder and the favorite ones, then any other. */
-function mapFolderMenu(e) {
-  const dirs = [state.folder, ...settings.favorites].filter((d, i, a) => d && a.findIndex((x) => sameDir(x, d)) === i);
-  menu(e, [
-    ...dirs.map((d) => [baseName(d) + (sameDir(d, lib.folder) ? "  ✓" : ""), () => showFolder(d)]),
-    dirs.length > 0 && ["-"],
-    [t("chooseFolder"), pickMapFolder],
-  ]);
-}
 async function pickMapFolder() {
   const d = await invoke("pick_folder", { start: lib.folder || state.folder });
   if (d) showFolder(d);
@@ -1316,19 +1313,15 @@ async function pickMapFolder() {
 function renderLibrary() {
   const folders = lib.data.folders, folder = lib.folder;
   const all = folders.reduce((n, f) => n + f.photos, 0), without = folders.reduce((n, f) => n + f.position, 0);
-  const pick = h("button.btn.small.folder-pick", { type: "button", title: folder, "aria-haspopup": "menu", onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); mapFolderMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 4 }); } },
-    icon("folder"), h("span", {}, folder ? baseName(folder) : t("chooseFolder")), icon("down"));
+  const where = folder ? h("span.lib-folder", { title: folder }, icon("folder"), h("span", {}, baseName(folder))) : "";
   const sum = folder && all ? h("span.lib-sum", {}, t("withPosition", { some: num(all - without), all: num(all) })) : "";
   const gaps = folder && without ? h("button.btn.small", { onclick: showWithout }, t("showWithout", { n: num(without) })) : "";
-  libTop.replaceChildren(h("h1", {}, t("library")), pick, sum, gaps, libStatus, h("div.gap"),
+  libTop.replaceChildren(h("h1", {}, t("library")), where, sum, gaps, libStatus, h("div.gap"),
     folder ? iconButton("reload", t("reload"), scanLibrary) : "",
     h("button.btn.small", { onclick: closeLibrary }, t("close")));
   libHint.hidden = !!folder && lib.data.points.length > 0;
   if (!folder) {
-    const favs = settings.favorites.slice(0, 8);
-    libHint.replaceChildren(h("h2", {}, t("libTitle")), h("p.dim", {}, t("libText")),
-      favs.length > 0 && h("div.chips", {}, favs.map((d) => h("button.chip", { title: d, onclick: () => showFolder(d) }, baseName(d)))),
-      h("button.btn.primary", { onclick: pickMapFolder }, t("chooseFolder")));
+    libHint.replaceChildren(h("h2", {}, t("libTitle")), h("p.dim", {}, t("libText")), h("button.btn.primary", { onclick: pickMapFolder }, t("chooseFolder")));
   } else libHint.replaceChildren(h("p", {}, t(lib.scanning ? "libReading" : all ? "libNoPoints" : "libNoPhotos")));
   libFinder.texts();
   renderYears();
@@ -1422,7 +1415,9 @@ async function goTo(path, filter, names) {
   }
 }
 function closeLibrary() {
-  if (inLibrary()) cover();
+  if (!inLibrary()) return;
+  cover();
+  renderSide();
 }
 addEventListener("keydown", (e) => e.key === "Escape" && inLibrary() && !document.querySelector("dialog, .menu") && (lib.shown.length ? libShow([]) : closeLibrary()));
 

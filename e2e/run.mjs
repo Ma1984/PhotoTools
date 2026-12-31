@@ -640,7 +640,9 @@ try {
   await expect("Prague is open", () => count(".photo"), 3);
   const all = JSON.stringify([trip, phone, mixed, wrong].map(snapshot));
   const pins = () => js("return [...document.querySelectorAll('.lib-pin')].reduce((n, p) => n + +p.innerText, 0)");
-  const mapFolder = async (name) => { await js("document.querySelector('.folder-pick').click()"); await click(name); };
+  // While the map is open, a folder on the left puts its photos on the map.
+  const row = (name) => "[...document.querySelectorAll('.dir .name')].find((b) => b.innerText.trim() === " + JSON.stringify(name) + ")";
+  const mapFolder = async (name) => { await expect(`${name} is in the tree`, () => js(`return !!${row(name)}`), true); await js(`${row(name)}.click()`); };
   await click("Map of photos");
   await until("1 of 3 photos have a position", 60000);
   check(await count(".lib-list, .gap-row") === 0, "nothing but the map next to the photos");
@@ -649,7 +651,8 @@ try {
   await mapFolder("Photos");
   await until("2 of 21 photos have a position", 60000);
   await expect("subfolders are on the map too", pins, 2);
-  await expect("another folder is a favorite away", () => js("return document.querySelector('.folder-pick').innerText.trim()"), "Photos");
+  await expect("the map shows the folder clicked on the left", () => js("return [document.querySelector('.lib-folder').innerText.trim(), document.querySelector('.dir.now .name').innerText.trim()]"), ["Photos", "Photos"]);
+  check(await count(".folder-pick") === 0, "the map has no folder picker of its own");
   await js("[...document.querySelectorAll('.lib-pin')].at(-1).click()");
   await expect("a click shows the photos of a place", () => js("return [...document.querySelectorAll('.shot')].map((s) => s.querySelector('img').naturalWidth > 0)"), [true]);
   await js("document.querySelector('.shot').click()");
@@ -670,6 +673,7 @@ try {
   const near = (await command("suggest", { folder: null, minutes: 15 })).ok;
   check(near.known === 4, `photos of favorite folders tell positions of others (${near.known})`);
   check(JSON.stringify([trip, phone, mixed, wrong].map(snapshot)) === all, "the map only reads");
+  await js(`${row("Photos")}.closest('.dir').querySelector('.twist').click()`);
   await mapFolder("Prague");
   await until("Show 2 without position");
   await click("Show 2 without position");
