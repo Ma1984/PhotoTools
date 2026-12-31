@@ -45,7 +45,7 @@ No phone photo and no position is needed. If there are positions, PhotoTools als
 
 ## Map of photos
 
-See where the photos of a folder were taken, subfolders included. The map starts with the open folder; another one is chosen at the top, from the favorites or anywhere. Click a number to see the photos of that place and to open their folder. The bars below show years and months; a click leaves only those photos on the map. The line at the top says how many photos have a position and opens those that have none.
+See where the photos of a folder were taken, subfolders included. The map starts with the open folder; while it is open, a click on a folder on the left shows the photos of that folder. Click a number to see the photos of that place and to open their folder. The bars below show years and months; a click leaves only those photos on the map. The line at the top says how many photos have a position and opens those that have none.
 
 The folders are only read. What was found is remembered, so the next time only new and changed photos are read.
 
