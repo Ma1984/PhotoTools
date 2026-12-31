@@ -262,16 +262,12 @@ body:has(#cover:not([hidden])) :is(#main, #panel, #foot) { visibility: hidden; }
 .lib-map { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .lib-map .map { border: 0; border-radius: 0; }
 .lib-hint { position: absolute; z-index: 850; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, 86%); background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); padding: 20px 22px; display: grid; gap: 10px; justify-items: start; }
-.lib-list { width: 340px; flex: none; background: var(--card); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-.root { display: flex; align-items: center; gap: 6px; }
-.root span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.grow-part { flex: 1; min-height: 0; }
-.gaps { flex: 1; overflow: auto; margin: 0 -8px; }
-.gap-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; width: 100%; border: 0; background: none; border-radius: 8px; padding: 6px 8px; text-align: left; font-size: 13px; content-visibility: auto; contain-intrinsic-height: 36px; }
-.gap-row:hover { background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.gap-row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gap-row > i { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
-.gap-row > i > i { display: block; height: 100%; background: var(--accent); }
+.folder-pick { display: inline-flex; align-items: center; gap: 6px; max-width: 280px; }
+.folder-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-pick svg { width: 16px; height: 16px; flex: none; }
+.folder-pick svg:last-child { width: 13px; height: 13px; opacity: .6; }
+.lib-sum { color: var(--dim); white-space: nowrap; }
+.lib-hint .chips { flex-wrap: wrap; }
 .pin.lib-pin { min-width: 30px; height: 30px; border-radius: 15px; background: #0c7078; }
 .pin.lib-pin.on { outline: 3px solid #f0a030; }
 .strip { flex: none; background: var(--card); border-top: 1px solid var(--line); padding: 10px 14px 6px; }

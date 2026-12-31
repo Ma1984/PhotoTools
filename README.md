@@ -14,7 +14,7 @@ A desktop app for Windows and Linux in English and Czech, with a light and a dar
 
 1. **Open a folder.** Every photo shows its time zone and whether it has a position. A raw file and its JPEG are one photo.
 2. **Set the zone** of the folder, for example `Asia/Kolkata`. Subfolders take it over, unless they have their own; with *With subfolders* each subfolder is listed with its zone and can get another one. A zone taken over from a parent folder never questions a zone that a photo already has, and where phone photos of a subfolder show another zone, nothing is added until you choose. Each photo gets the offset that applied at that place when it was taken. With `Europe/Prague`, photos from January get +01:00 and photos from July +02:00; EXIF stores this offset, not the name of the zone.
-3. **Place photos on the map**: drag them there, right-click the place, or look for a city or coordinates. Cities are known in many languages and need no network. All photos without a position can be dragged at once. Photos in a larger selection that already have a position keep it, unless you say otherwise. Or let PhotoTools match them with photos taken at the same time by your phone, from one folder or from the map of all photos.
+3. **Place photos on the map**: drag them there, right-click the place, or look for a city or coordinates. Cities are known in many languages and need no network. All photos without a position can be dragged at once. Photos in a larger selection that already have a position keep it, unless you say otherwise. Or let PhotoTools match them with photos taken at the same time by your phone, from one folder or from all favorite folders.
 4. **Review and save.** The list shows every change before anything is written.
 
 If photos were taken where the clock shows something else than the zone of the folder, PhotoTools says so. The choice stays yours.
@@ -43,9 +43,9 @@ If photos were taken where the clock shows something else than the zone of the f
 
 No phone photo and no position is needed. If there are positions, PhotoTools also points out photos whose zone does not fit their place.
 
-## Map of all photos
+## Map of photos
 
-Add the folders where you keep photos and see all of them on one map. Click a number to see the photos of that place and to open their folder. The bars below show years and months; a click leaves only those photos on the map. The list next to it shows which folders have photos without a position, a time zone, a date or an author.
+See where the photos of a folder were taken, subfolders included. The map starts with the open folder; another one is chosen at the top, from the favorites or anywhere. Click a number to see the photos of that place and to open their folder. The bars below show years and months; a click leaves only those photos on the map. The line at the top says how many photos have a position and opens those that have none.
 
 The folders are only read. What was found is remembered, so the next time only new and changed photos are read.
 

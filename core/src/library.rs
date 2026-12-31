@@ -130,7 +130,8 @@ impl Library {
                 return Ok(out);
             }
         }
-        let away = |p: &Path| out.missing.iter().any(|m| p.starts_with(m)) && !seen.contains(p);
+        // Folders outside these roots, and roots that are not connected now, keep what was read before.
+        let away = |p: &Path| (!roots.iter().any(|r| p.starts_with(r)) || out.missing.iter().any(|m| p.starts_with(m))) && !seen.contains(p);
         let kept: Vec<Vec<Entry>> = self.items.iter().filter(|i| i.first().is_some_and(|e| away(&e.path))).cloned().collect();
         let mut known: HashMap<PathBuf, Entry> = std::mem::take(&mut self.items).into_iter().flatten().map(|e| (e.path.clone(), e)).collect();
         let files: Vec<(PathBuf, _)> = listed.iter().flatten().map(|f| (f.clone(), state(f))).collect();
@@ -164,7 +165,7 @@ impl Library {
             self.items = gather(&known);
             let _ = self.store();
         }
-        out.photos = self.items.len();
+        out.photos = self.items.iter().filter(|i| i.first().is_some_and(|e| roots.iter().any(|r| e.path.starts_with(r)))).count();
         failed.map_or(Ok(out), Err)
     }
 
@@ -200,8 +201,8 @@ impl Library {
     }
 
     /// Photos that tell where somebody was at a time, for finding positions of others.
-    pub fn witnesses(&self) -> Vec<Facts> {
-        let e = self.items.iter().flatten().filter(|e| e.point.is_some() && e.taken.is_some());
+    pub fn witnesses(&self, roots: &[PathBuf]) -> Vec<Facts> {
+        let e = self.items.iter().flatten().filter(|e| e.point.is_some() && e.taken.is_some() && roots.iter().any(|r| e.path.starts_with(r)));
         e.map(|e| Facts { path: e.path.clone(), kind: folder::kind(&e.path), point: e.point, taken: e.taken.clone(), video_clock: e.utc, ..Default::default() }).collect()
     }
 
