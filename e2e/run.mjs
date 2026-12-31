@@ -623,8 +623,7 @@ try {
   await shot("subfolders");
   await command("open_folder", { path: wrong, subfolders: false });
 
-  // The map of all photos.
-  // Favorite folders are the folders of the map.
+  // The map of the photos of one folder.
   await command("set_settings", { change: { favorites: [trip, path.join(dir, "Photos"), phone] } });
   await js("location.reload()");
   await until("Correct the time");
@@ -636,30 +635,45 @@ try {
   await command("set_settings", { change: { favorites: [trip, path.join(dir, "Photos"), phone] } });
   await js("location.reload()");
   await until("Correct the time");
+  await command("open_folder", { path: mixed, subfolders: false });
+  await js("location.reload()");
+  await expect("Prague is open", () => count(".photo"), 3);
   const all = JSON.stringify([trip, phone, mixed, wrong].map(snapshot));
-  await click("Map of all photos");
-  await until("23 photos", 60000);
-  await expect("photos with a position are on the map", () => js("return [...document.querySelectorAll('.lib-pin')].reduce((n, p) => n + +p.innerText, 0)"), 4);
-  await expect("folders with gaps are listed", () => js("return [...document.querySelectorAll('.gap-row')].map((r) => r.innerText.trim().split(/\\s*\\n\\s*/))"), [["Indie 2026", "15 of 15"], ["Delhi export", "2 of 3"], ["Prague", "2 of 3"]]);
-  await js("[...document.querySelectorAll('.lib-pin')].find((p) => p.innerText === '2').click()");
-  await expect("a click shows the photos of a place", () => js("return [...document.querySelectorAll('.shot')].map((s) => [s.innerText.trim(), s.querySelector('img').naturalWidth > 0])"), [["IMG_2.jpg", true], ["IMG_1.jpg", true]]);
+  const pins = () => js("return [...document.querySelectorAll('.lib-pin')].reduce((n, p) => n + +p.innerText, 0)");
+  const mapFolder = async (name) => { await js("document.querySelector('.folder-pick').click()"); await click(name); };
+  await click("Map of photos");
+  await until("1 of 3 photos have a position", 60000);
+  check(await count(".lib-list, .gap-row") === 0, "nothing but the map next to the photos");
+  await expect("the map starts with the open folder", pins, 1);
+  await until("Show 2 without position");
+  await mapFolder("Photos");
+  await until("2 of 21 photos have a position", 60000);
+  await expect("subfolders are on the map too", pins, 2);
+  await expect("another folder is a favorite away", () => js("return document.querySelector('.folder-pick').innerText.trim()"), "Photos");
+  await js("[...document.querySelectorAll('.lib-pin')].at(-1).click()");
+  await expect("a click shows the photos of a place", () => js("return [...document.querySelectorAll('.shot')].map((s) => s.querySelector('img').naturalWidth > 0)"), [true]);
   await js("document.querySelector('.shot').click()");
   await expect("a photo of the map is shown large", () => js("const i = document.querySelector('.loupe-pic img'); return !!i?.src.includes('view') && i.naturalWidth > 0"), true);
   await key(" ");
   // As many photos as a favorite place can have must not push the rest out of the window.
   await js("const r = document.querySelector('.strip-row'); for (let i = 0; i < 40; i++) r.append(r.firstChild.cloneNode(true))");
-  await expect("many photos fit in the window", () => js("return document.querySelector('.lib-list').getBoundingClientRect().right <= innerWidth && document.querySelector('.strip-row').scrollWidth > innerWidth"), true);
-  await js("const r = document.querySelector('.strip-row'); while (r.childElementCount > 2) r.lastChild.remove()");
+  await expect("many photos fit in the window", () => js("return document.querySelector('.lib-map').getBoundingClientRect().right <= innerWidth && document.querySelector('.strip-row').scrollWidth > innerWidth"), true);
+  await js("const r = document.querySelector('.strip-row'); while (r.childElementCount > 1) r.lastChild.remove()");
   await shot("library");
+  await mapFolder("Phone");
+  await until("2 of 2 photos have a position", 60000);
+  await expect("the photos of the other folder leave the map", pins, 2);
   await js("[...document.querySelectorAll('.year')].find((y) => y.innerText.trim() === '2025').click()");
   await expect("a year limits the map", () => js("return [[...document.querySelectorAll('.lib-pin')].map((p) => p.innerText.trim()), document.querySelectorAll('.year').length]"), [["1"], 12]);
   await shot("year");
   await click("All years");
   const near = (await command("suggest", { folder: null, minutes: 15 })).ok;
-  check(near.known === 4, `the library tells positions of others (${near.known})`);
-  check(JSON.stringify([trip, phone, mixed, wrong].map(snapshot)) === all, "the library only reads");
-  await js("[...document.querySelectorAll('.gap-row')].find((r) => r.innerText.startsWith('Prague')).click()");
-  await expect("a gap leads to its photos", () => count(".photo"), 2);
+  check(near.known === 4, `photos of favorite folders tell positions of others (${near.known})`);
+  check(JSON.stringify([trip, phone, mixed, wrong].map(snapshot)) === all, "the map only reads");
+  await mapFolder("Prague");
+  await until("Show 2 without position");
+  await click("Show 2 without position");
+  await expect("photos without a position are a click away", () => count(".photo"), 2);
   await js("[...document.querySelectorAll('.chip')].find((c) => c.innerText.startsWith('All')).click()");
   await click("Select all");
   await until("3 selected");

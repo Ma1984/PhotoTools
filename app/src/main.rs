@@ -351,8 +351,10 @@ struct Suggested {
 #[tauri::command(async)]
 fn suggest(window: AppHandle, app: State<App>, folder: Option<PathBuf>, minutes: u32) -> Result<Suggested, Fail> {
     let Some(folder) = folder else {
-        // Everything on the map of the library, without reading anything.
-        let phone = app.library.lock().unwrap().witnesses();
+        // Photos of the favorite folders; only what is new or changed since the last time is read.
+        // While the map reads photos, what it knows already has to do.
+        let _ = scan(&window, &app, &roots(&app));
+        let phone = app.library.lock().unwrap().witnesses(&roots(&app));
         let s = app.change(|s| {
             s.phone_library = true;
             s.phone_minutes = minutes;
@@ -389,15 +391,25 @@ fn roots(app: &App) -> Vec<PathBuf> {
     app.settings().favorites.iter().map(|r| Path::new(r).components().collect()).collect()
 }
 
-/// What is known about the library, without reading any photo.
-#[tauri::command(async)]
-fn library(app: State<App>) -> Overview {
-    app.library.lock().unwrap().overview(&roots(&app))
+/// The folders of the map: the one folder that was chosen, otherwise the favorite folders.
+fn map_roots(app: &App, folder: Option<PathBuf>) -> Vec<PathBuf> {
+    folder.map_or_else(|| roots(app), |f| vec![f.components().collect()])
 }
 
-/// Looks for new and changed photos in the library.
+/// What is known about the photos of a folder and its subfolders, without reading any photo.
 #[tauri::command(async)]
-fn scan_library(window: AppHandle, app: State<App>) -> Result<Scan, Fail> {
+fn library(app: State<App>, folder: Option<PathBuf>) -> Overview {
+    app.library.lock().unwrap().overview(&map_roots(&app, folder))
+}
+
+/// Looks for new and changed photos in a folder and its subfolders, or in the favorite folders.
+#[tauri::command(async)]
+fn scan_library(window: AppHandle, app: State<App>, folder: Option<PathBuf>) -> Result<Scan, Fail> {
+    let roots = map_roots(&app, folder);
+    scan(&window, &app, &roots)
+}
+
+fn scan(window: &AppHandle, app: &App, roots: &[PathBuf]) -> Result<Scan, Fail> {
     let tool = app.exiftool();
     {
         let mut scanning = app.scanning.lock().unwrap();
@@ -409,7 +421,7 @@ fn scan_library(window: AppHandle, app: State<App>) -> Result<Scan, Fail> {
     // The map stays usable meanwhile, so the scan works on its own copy.
     let mut library = Library::load(&app.library_file);
     let last = Mutex::new(Instant::now());
-    let result = library.scan(&tool, &roots(&app), &|done, total| {
+    let result = library.scan(&tool, roots, &|done, total| {
         let mut last = last.lock().unwrap();
         if last.elapsed().as_millis() > 100 {
             *last = Instant::now();

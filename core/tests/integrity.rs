@@ -612,8 +612,16 @@ fn the_library_only_reads() {
     assert_eq!(o.points.iter().map(|p| p.3.as_str()).collect::<Vec<_>>(), ["a.jpg"]);
 
     // Photos of the library tell positions of others that were taken at the same time.
-    let near = photo_core::nearby::suggest(&d.read(), |_| "2026-07-15T10:00:30Z".parse().ok(), &l.witnesses(), 5);
+    let near = photo_core::nearby::suggest(&d.read(), |_| "2026-07-15T10:00:30Z".parse().ok(), &l.witnesses(&roots), 5);
     assert!(near.len() == 6 && near.iter().all(|s| s.from == "a.jpg" && s.point.same(&PRAGUE) && s.seconds == 30), "{near:?}");
+    assert!(l.witnesses(&[sub.clone()]).is_empty(), "only photos of the given folders tell positions");
+
+    // The map of one folder reads only that folder and forgets nothing about the others.
+    let only = [sub.clone()];
+    let s = l.scan(&d.tool, &only, &|_, _| {}).unwrap();
+    assert_eq!((s.photos, s.read), (1, 0));
+    assert_eq!(l.overview(&only).folders.len(), 1);
+    assert_eq!(l.overview(&roots).points.len(), 1, "the other folders are still known");
 
     // The next time only what changed is read.
     let mut l = Library::load(&index);

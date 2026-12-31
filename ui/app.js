@@ -42,6 +42,8 @@ const icons = {
   find: "M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5L20 20",
   shrink: "M20 10h-6V4M14 10l6-6M4 14h6v6M10 14l-6 6",
   photo: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5",
+  folder: "M3.5 6.5a1 1 0 0 1 1-1h5l2 2.5h8a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z",
+  down: "M6 9l6 6 6-6",
 };
 function icon(name) {
   const ns = "http://www.w3.org/2000/svg";
@@ -1210,18 +1212,19 @@ async function addSpot(p, old = null) {
   note(t("spotSaved", { name }));
 }
 
-/* ---------- the map of all photos ---------- */
+/* ---------- the map of the photos of one folder ---------- */
 
-const lib = { data: { folders: [], points: [] }, scanning: false, again: false, what: "position", map: null, pins: null, shown: [], when: "" };
-const libMap = h("div.map"), libStrip = h("div.strip", { hidden: true }), libList = h("div.lib-list"), libStatus = h("span.dim", { role: "status" }), libTop = h("div.row"), libHint = h("div.lib-hint", { hidden: true }), libYears = h("div.years", { hidden: true });
+const lib = { data: { folders: [], points: [] }, folder: "", scanning: false, again: false, map: null, pins: null, shown: [], when: "" };
+const libMap = h("div.map"), libStrip = h("div.strip", { hidden: true }), libStatus = h("span.dim", { role: "status" }), libTop = h("div.row"), libHint = h("div.lib-hint", { hidden: true }), libYears = h("div.years", { hidden: true });
 let libRing = null;
 const libFinder = placeFinder((c, zoom) => { libRing?.remove(); libRing = ring(lib.map, c); lib.map.setView([c.lat, c.lon], zoom); });
 const join = (dir, name) => dir + (/[\\/]$/.test(dir) ? "" : dir.includes("\\") ? "\\" : "/") + name;
 const inLibrary = () => libMap.isConnected;
 
+/** Shows the photos of a folder and its subfolders on a map: the open folder, otherwise the one shown last. */
 async function openLibrary() {
   if (state.busy) return;
-  cover(h("div.lib", {}, h("div.top", {}, libTop), h("div.lib-body", {}, h("div.lib-map", {}, libMap, libYears, libStrip), libList)));
+  cover(h("div.lib", {}, h("div.top", {}, libTop), h("div.lib-body", {}, h("div.lib-map", {}, libMap, libYears, libStrip))));
   if (!lib.map) {
     const el = h("div", { style: "position:absolute" });
     libMap.append(el, libFinder.el, libHint);
@@ -1233,16 +1236,35 @@ async function openLibrary() {
   }
   lib.tiles?.remove();
   lib.tiles = makeTiles().addTo(lib.map);
-  renderLibrary();
-  await loadLibrary(true);
-  if (settings.favorites.length) scanLibrary();
+  await showFolder(state.folder || settings.mapFolder || "");
 }
 
-async function loadLibrary(fit) {
-  lib.data = await invoke("library");
-  if (!inLibrary()) return;
+/** Puts the photos of another folder on the map. */
+async function showFolder(path) {
+  const other = !sameDir(path, lib.folder);
+  lib.folder = path;
+  if (other) {
+    lib.data = { folders: [], points: [] };
+    lib.when = "";
+    libStatus.textContent = "";
+    libShow([]);
+  }
+  if (path && settings.mapFolder !== path) change({ mapFolder: path });
   renderLibrary();
-  if (fit && lib.data.points.length) {
+  if (!path) return;
+  await loadLibrary(true);
+  scanLibrary();
+}
+
+/** `fit`: the map shows all photos, also when the number of photos with a position is not `fit` anymore. */
+async function loadLibrary(fit) {
+  const folder = lib.folder;
+  const data = folder ? await invoke("library", { folder }) : { folders: [], points: [] };
+  if (!inLibrary() || folder !== lib.folder) return;
+  const grew = typeof fit === "number" && fit !== data.points.length;
+  lib.data = data;
+  renderLibrary();
+  if ((fit === true || grew) && lib.data.points.length) {
     lib.map.invalidateSize({ pan: false });
     lib.map.fitBounds(L.latLngBounds(lib.data.points.map((p) => [p[0], p[1]])), { padding: [50, 50], maxZoom: 13, animate: false });
   }
@@ -1250,63 +1272,76 @@ async function loadLibrary(fit) {
 }
 
 async function scanLibrary() {
+  if (!lib.folder) return;
   if (lib.scanning) {
     lib.again = true;
     return invoke("stop_scan");
   }
   lib.scanning = true;
-  const empty = !lib.data.points.length;
+  const folder = lib.folder, known = lib.data.points.length;
   libStatus.textContent = t("lookingForPhotos");
+  renderLibrary();
   let line = "";
   try {
-    const r = await invoke("scan_library");
-    line = [t("photos", { n: r.photos }), r.onlineOnly && t("onlineOnly", { n: r.onlineOnly }), r.missing.length && t("notConnected", { names: r.missing.map(baseName).join(", ") })].filter(Boolean).join(". ");
+    const r = await invoke("scan_library", { folder });
+    line = [r.onlineOnly && t("onlineOnly", { n: r.onlineOnly }), r.missing.length && t("notConnected", { names: r.missing.map(baseName).join(", ") })].filter(Boolean).join(". ");
   } catch (e) {
     line = errorText(e);
   }
   lib.scanning = false;
-  await loadLibrary(empty);
-  libStatus.textContent = line;
+  if (folder === lib.folder) {
+    libStatus.textContent = line;
+    await loadLibrary(known);
+  }
   if (lib.again) {
     lib.again = false;
     scanLibrary();
-  }
+  } else renderLibrary();
 }
 
-async function setRoots(roots) {
-  await change({ favorites: roots });
-  renderSide();
-  if (state.folder) renderMain(), update();
-  libShow([]);
-  await loadLibrary(true);
-  scanLibrary();
+/** The open folder and the favorite ones, then any other. */
+function folderMenu(e) {
+  const dirs = [state.folder, ...settings.favorites].filter((d, i, a) => d && a.findIndex((x) => sameDir(x, d)) === i);
+  menu(e, [
+    ...dirs.map((d) => [baseName(d) + (sameDir(d, lib.folder) ? "  ✓" : ""), () => showFolder(d)]),
+    dirs.length > 0 && ["-"],
+    [t("chooseFolder"), pickMapFolder],
+  ]);
+}
+async function pickMapFolder() {
+  const d = await invoke("pick_folder", { start: lib.folder || state.folder });
+  if (d) showFolder(d);
 }
 
 function renderLibrary() {
-  // The favorite folders are the folders of this map.
-  const roots = settings.favorites;
-  const add = async () => { const d = await invoke("pick_folder", { start: roots[0] ?? state.folder }); if (d && !settings.favorites.includes(d)) setRoots([...settings.favorites, d]); };
-  libTop.replaceChildren(h("h1", {}, t("library")), libStatus, h("div.gap"),
-    ...(roots.length ? [h("button.btn.small", { onclick: add }, "+ " + t("addFolder")), iconButton("reload", t("reload"), scanLibrary)] : []),
+  const folders = lib.data.folders, folder = lib.folder;
+  const all = folders.reduce((n, f) => n + f.photos, 0), without = folders.reduce((n, f) => n + f.position, 0);
+  const pick = h("button.btn.small.folder-pick", { type: "button", title: folder, "aria-haspopup": "menu", onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); folderMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 4 }); } },
+    icon("folder"), h("span", {}, folder ? baseName(folder) : t("chooseFolder")), icon("down"));
+  const sum = folder && all ? h("span.lib-sum", {}, t("withPosition", { some: num(all - without), all: num(all) })) : "";
+  const gaps = folder && without ? h("button.btn.small", { onclick: showWithout }, t("showWithout", { n: num(without) })) : "";
+  libTop.replaceChildren(h("h1", {}, t("library")), pick, sum, gaps, libStatus, h("div.gap"),
+    folder ? iconButton("reload", t("reload"), scanLibrary) : "",
     h("button.btn.small", { onclick: closeLibrary }, t("close")));
-  libHint.hidden = lib.data.points.length > 0 && roots.length > 0;
-  libHint.replaceChildren(...(roots.length ? [h("p", {}, t(lib.scanning ? "libReading" : "libNoPoints"))] : [h("h2", {}, t("libTitle")), h("p.dim", {}, t("libText")), h("button.btn.primary", { onclick: add }, t("addFolder"))]));
+  libHint.hidden = !!folder && lib.data.points.length > 0;
+  if (!folder) {
+    const favs = settings.favorites.slice(0, 8);
+    libHint.replaceChildren(h("h2", {}, t("libTitle")), h("p.dim", {}, t("libText")),
+      favs.length > 0 && h("div.chips", {}, favs.map((d) => h("button.chip", { title: d, onclick: () => showFolder(d) }, baseName(d)))),
+      h("button.btn.primary", { onclick: pickMapFolder }, t("chooseFolder")));
+  } else libHint.replaceChildren(h("p", {}, t(lib.scanning ? "libReading" : all ? "libNoPoints" : "libNoPhotos")));
   libFinder.texts();
   renderYears();
-  libList.hidden = !roots.length;
-  const kinds = ["position", "zone", "date"];
-  const total = (k) => lib.data.folders.reduce((n, f) => n + f[k], 0);
-  const list = lib.data.folders.filter((f) => f[lib.what]).sort((a, b) => b[lib.what] - a[lib.what] || a.path.localeCompare(b.path));
-  const under = (path) => { const r = roots.find((x) => path.startsWith(x)); return r && path.length > r.length ? path.slice(r.length).replace(/^[\\/]/, "") : baseName(path); };
-  const at = libList.querySelector(".gaps")?.scrollTop ?? 0;
-  libList.replaceChildren(
-    h("div.part", {}, h("h2", {}, t("libFolders")), roots.map((r) => h("div.root", { title: r }, h("span", {}, r), iconButton("cross", t("libRemove"), () => setRoots(settings.favorites.filter((x) => x !== r)))))),
-    h("div.part.grow-part", {}, h("h2", {}, t("libMissing")),
-      h("div.chips", {}, kinds.map((k) => h("button.chip", { "aria-pressed": String(lib.what === k), onclick: () => { lib.what = k; renderLibrary(); } }, t("miss_" + k) + " ", h("b", {}, num(total(k)))))),
-      h("div.gaps", {}, list.length ? list.slice(0, 1000).map((f) => h("button.gap-row", { type: "button", title: f.path, onclick: () => goTo(f.path, { position: "point", zone: "zone" }[lib.what] ?? lib.what) },
-        h("span.name", {}, under(f.path)), h("span.dim", {}, t("ofPhotos", { some: num(f[lib.what]), all: num(f.photos) })),
-        h("i", {}, h("i", { style: `width:${(100 * f[lib.what]) / f.photos}%` })))) : h("div.none", {}, lib.data.folders.length ? t("libComplete") : ""))));
-  libList.querySelector(".gaps").scrollTop = at;
+}
+
+/** Opens the photos that have no position yet, subfolders too when some of them are there. */
+async function showWithout() {
+  const deeper = lib.data.folders.some((f) => f.position && !sameDir(f.path, lib.folder));
+  if (deeper && !settings.subfolders) {
+    if (!(await leave())) return;
+    await change({ subfolders: true });
+  }
+  goTo(lib.folder, "point");
 }
 
 /** Photos by years, or by months of the chosen year. A click shows only those on the map. */
@@ -1883,6 +1918,7 @@ function progress(p) {
     $("count").textContent = t("filesOf", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "library") {
     if (lib.scanning) libStatus.textContent = t("reading", { done: num(p.done), total: num(p.total) });
+    else if ($("phone")) $("phone").textContent = t("reading", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "keywords") {
     if ($("kw-learn")) $("kw-learn").textContent = t("reading", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "phone") {

@@ -48,6 +48,8 @@ pub struct Settings {
     pub keywords: Vec<String>,
     /// Keywords given to photos lately, the last first.
     pub recent_keywords: Vec<String>,
+    /// The folder last shown on the map of photos.
+    pub map_folder: String,
 }
 
 /// A favorite place. The name is only for the user and is never written to photos.
@@ -86,6 +88,7 @@ impl Default for Settings {
             thumb_size: 158,
             keywords: vec![],
             recent_keywords: vec![],
+            map_folder: String::new(),
         }
     }
 }
