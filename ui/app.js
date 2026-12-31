@@ -1300,7 +1300,7 @@ async function scanLibrary() {
 }
 
 /** The open folder and the favorite ones, then any other. */
-function folderMenu(e) {
+function mapFolderMenu(e) {
   const dirs = [state.folder, ...settings.favorites].filter((d, i, a) => d && a.findIndex((x) => sameDir(x, d)) === i);
   menu(e, [
     ...dirs.map((d) => [baseName(d) + (sameDir(d, lib.folder) ? "  ✓" : ""), () => showFolder(d)]),
@@ -1316,7 +1316,7 @@ async function pickMapFolder() {
 function renderLibrary() {
   const folders = lib.data.folders, folder = lib.folder;
   const all = folders.reduce((n, f) => n + f.photos, 0), without = folders.reduce((n, f) => n + f.position, 0);
-  const pick = h("button.btn.small.folder-pick", { type: "button", title: folder, "aria-haspopup": "menu", onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); folderMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 4 }); } },
+  const pick = h("button.btn.small.folder-pick", { type: "button", title: folder, "aria-haspopup": "menu", onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); mapFolderMenu({ preventDefault() {}, clientX: r.left, clientY: r.bottom + 4 }); } },
     icon("folder"), h("span", {}, folder ? baseName(folder) : t("chooseFolder")), icon("down"));
   const sum = folder && all ? h("span.lib-sum", {}, t("withPosition", { some: num(all - without), all: num(all) })) : "";
   const gaps = folder && without ? h("button.btn.small", { onclick: showWithout }, t("showWithout", { n: num(without) })) : "";
