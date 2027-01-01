@@ -60,17 +60,38 @@ pub fn companions(files: &[PathBuf]) -> Vec<PathBuf> {
     out
 }
 
+/// Whether another program holds the file open (Windows: a virus scanner, the thumbnail cache, a viewer).
+fn in_use(e: &std::io::Error) -> bool {
+    cfg!(windows) && matches!(e.raw_os_error(), Some(5 | 32 | 33))
+}
+
+/// Tries again for a while when the file is in use: such locks usually go away within moments.
+fn patiently(mut step: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    let mut tries = 0;
+    loop {
+        match step() {
+            Err(e) if in_use(&e) && tries < 20 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(150));
+            }
+            done => return done,
+        }
+    }
+}
+
 /// Moves one file; across disks it is copied, checked and then deleted.
 fn move_file(from: &Path, to: &Path) -> std::io::Result<()> {
     if fs::symlink_metadata(to).is_ok() {
         return Err(std::io::Error::from(std::io::ErrorKind::AlreadyExists));
     }
-    if fs::rename(from, to).is_ok() {
-        return Ok(());
+    match patiently(|| fs::rename(from, to)) {
+        Ok(()) => return Ok(()),
+        Err(e) if in_use(&e) => return Err(e),
+        Err(_) => {}
     }
     copy_checked(from, to)?;
     copy_mode(from, to);
-    if let Err(e) = fs::remove_file(from) {
+    if let Err(e) = patiently(|| fs::remove_file(from)) {
         let _ = fs::remove_file(to);
         return Err(e);
     }
@@ -207,7 +228,7 @@ pub fn rename_dir(path: &Path, name: &str) -> Result<PathBuf> {
     if fs::symlink_metadata(&to).is_ok() && !same {
         return Err(Error::Io { path: to.display().to_string(), text: std::io::Error::from(std::io::ErrorKind::AlreadyExists).to_string() });
     }
-    fs::rename(path, &to).map_err(|e| Error::io(path, e))?;
+    patiently(|| fs::rename(path, &to)).map_err(|e| Error::io(path, e))?;
     Ok(to)
 }
 
