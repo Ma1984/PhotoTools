@@ -139,7 +139,9 @@ const clearEdits = () => { state.positions.clear(); state.fixes.clear(); state.o
 const editedFiles = () => new Set([...state.positions.keys(), ...state.fixes.keys(), ...state.keywords.keys(), ...state.marks.keys()]);
 
 async function change(c) {
-  settings = await invoke("set_settings", { change: c });
+  const now = await invoke("set_settings", { change: c });
+  // Sizes still waiting to be saved stay as they are on screen, whatever answer comes first.
+  settings = Object.assign(now, unsavedSizes);
 }
 
 /* ---------- tabs ---------- */
@@ -189,12 +191,14 @@ function sizes() {
 }
 let saveSizes;
 /** Shows a size at once and remembers it when the user stops changing it. */
+let unsavedSizes = {};
 function resize(c) {
   Object.assign(settings, c);
+  Object.assign(unsavedSizes, c);
   sizes();
   relayout();
   clearTimeout(saveSizes);
-  saveSizes = setTimeout(() => change({ panelWidth: settings.panelWidth, thumbSize: settings.thumbSize, sideWidth: settings.sideWidth, sideSplit: settings.sideSplit }), 400);
+  saveSizes = setTimeout(() => { const c = unsavedSizes; unsavedSizes = {}; change(c); }, 400);
 }
 const thumbBy = (steps) => resize({ thumbSize: fitThumb((settings.thumbSize || THUMB.normal) + steps * THUMB.step) });
 
