@@ -50,6 +50,7 @@ const icons = {
   up: "M12 19V5M6 11l6-6 6 6",
   play: "M8 5.5v13l10.5-6.5z",
   list: "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1",
+  plus: "M12 5v14M5 12h14",
   sortUp: "M8 19V5M4 9l4-4 4 4M14 8h6M14 12h5M14 16h4",
   sortDown: "M8 5v14M4 15l4 4 4-4M14 8h4M14 12h5M14 16h6",
 };
@@ -173,11 +174,15 @@ function setMode(m) {
 
 const PANEL = { min: 300, normal: 372 }, THUMB = { min: 110, normal: 158, max: 360, step: 24 };
 /** The photos keep at least this much room next to the folders. */
-const roomForPhotos = () => innerWidth - 236 - 340;
+const SIDE = { min: 200, normal: 248, max: 440 };
+const sideWidth = () => Math.max(SIDE.min, Math.min(settings.sideWidth || SIDE.normal, SIDE.max));
+const roomForPhotos = () => innerWidth - sideWidth() - 340;
 const fitPanel = (w) => Math.round(Math.max(PANEL.min, Math.min(w, roomForPhotos())));
 const fitThumb = (w) => Math.round(Math.max(THUMB.min, Math.min(w, THUMB.max)));
 function sizes() {
   document.body.style.setProperty("--panel-w", (settings.panelWidth || PANEL.normal) + "px");
+  document.body.style.setProperty("--side-w", sideWidth() + "px");
+  document.body.style.setProperty("--side-split", Math.max(.15, Math.min(settings.sideSplit || .42, .85)));
   document.body.style.setProperty("--thumb", fitThumb(settings.thumbSize || THUMB.normal) + "px");
   const range = document.querySelector(".size input");
   if (range) range.value = settings.thumbSize;
@@ -189,7 +194,7 @@ function resize(c) {
   sizes();
   relayout();
   clearTimeout(saveSizes);
-  saveSizes = setTimeout(() => change({ panelWidth: settings.panelWidth, thumbSize: settings.thumbSize }), 400);
+  saveSizes = setTimeout(() => change({ panelWidth: settings.panelWidth, thumbSize: settings.thumbSize, sideWidth: settings.sideWidth, sideSplit: settings.sideSplit }), 400);
 }
 const thumbBy = (steps) => resize({ thumbSize: fitThumb((settings.thumbSize || THUMB.normal) + steps * THUMB.step) });
 
@@ -221,6 +226,41 @@ function startSplit() {
     set(e.key === "Home" ? PANEL.normal : $("panel").getBoundingClientRect().width + by);
   };
 }
+
+/** Drags with the pointer: `move` gets how far the pointer went, `done` runs at the end. */
+function dragBy(el, e, move, cursor) {
+  if (e.button !== 0) return;
+  e.preventDefault();
+  try { el.setPointerCapture(e.pointerId); } catch { /* a pointer that is already gone */ }
+  const x = e.clientX, y = e.clientY;
+  document.body.classList.add("splitting");
+  document.body.style.cursor = cursor;
+  el.onpointermove = (m) => move(m.clientX - x, m.clientY - y);
+  el.onpointerup = el.onpointercancel = () => {
+    el.onpointermove = el.onpointerup = el.onpointercancel = null;
+    document.body.classList.remove("splitting");
+    document.body.style.cursor = "";
+  };
+}
+/** The width of the folders and filters, and how they share its height. */
+const sideEdge = h("div.side-edge", { role: "separator", "aria-orientation": "vertical", tabIndex: -1,
+  onpointerdown: (e) => { const was = sideWidth(); dragBy(sideEdge, e, (dx) => resize({ sideWidth: Math.max(SIDE.min, Math.min(was + dx, SIDE.max, innerWidth - 700)) }), "col-resize"); },
+  ondblclick: () => resize({ sideWidth: SIDE.normal }) });
+const sideSplit = h("div.side-split", { role: "separator", "aria-orientation": "horizontal", tabIndex: 0,
+  onpointerdown: (e) => {
+    const box = side.getBoundingClientRect(), part = side.querySelector(".folders-part").getBoundingClientRect(), room = side.querySelector(".side-parts").getBoundingClientRect().height;
+    const was = part.height;
+    dragBy(sideSplit, e, (dx, dy) => resize({ sideSplit: Math.max(.15, Math.min((was + dy) / room, .85)) }), "row-resize");
+    void box;
+  },
+  ondblclick: () => resize({ sideSplit: .42 }),
+  onkeydown: (e) => {
+    const by = { ArrowUp: -.05, ArrowDown: .05 }[e.key];
+    if (!by) return;
+    e.preventDefault();
+    e.stopPropagation();
+    resize({ sideSplit: Math.max(.15, Math.min((settings.sideSplit || .42) + by, .85)) });
+  } });
 
 const request = () => ({ positions: [...state.positions].map(([f, p]) => [f, p]), addZones: state.addZones, fixes: [...state.fixes], keywords: [...state.keywords], marks: [...state.marks] });
 const plansOf = (item) => item.files.map((f) => state.plan.get(f)).filter(Boolean);
@@ -506,6 +546,8 @@ const panelCounts = memo(() => {
 }, () => [...basis(), vfKey(), state.filter, mode]);
 
 const fpBox = h("section.fp", { "aria-label": t("filters") });
+/** Long lists of values show only this many, unless the user asked for all of them. */
+const FP_MOST = 6, fpAll = new Set();
 /** Groups of the filter panel that start folded; a click opens them, and that is remembered too. */
 const FOLDED_FIRST = new Set(["f:aperture", "f:shutter", "f:focal", "f:fps", "f:codec", "f:hdr"]);
 const folded = (key) => (settings.closedParts ?? []).includes(key) !== FOLDED_FIRST.has(key);
@@ -520,6 +562,11 @@ function renderFilterPanel() {
   if (!state.folder) return;
   if (fpBox.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
   const counts = panelCounts(), any = Object.values(vf).some(Boolean);
+  const head = h("div.side-head.fp-top", {},
+    h("button.side-title", { type: "button", "aria-expanded": String(!folded("s:filters")), onclick: () => { toggleFold("s:filters"); renderSide(); } }, icon("twist"), h("span", {}, t("filters"))),
+    (any || state.filter !== "all") && h("button.link", { type: "button", onclick: saveFilter }, t("sf_save")),
+    any && h("button.link", { type: "button", onclick: () => { clearView(); search.value = ""; setFilter({}); } }, t("vf_clear")));
+  if (folded("s:filters")) return fpBox.replaceChildren(head);
   const pick = (f, k, placeholder) => h("select", { "data-filter": k, "aria-label": f.label + " " + placeholder, onchange: (e) => setFilter({ [k]: e.target.value }) },
     h("option", { value: "" }, placeholder), f.options.map(([v, text]) => h("option", { value: v, selected: v === vf[k] }, text)));
   const order = ["stars", "label", "kind", "keyword", "dayFrom", "camera", "lens", "isoMin", "point"];
@@ -530,20 +577,22 @@ function renderFilterPanel() {
       icon("twist"), h("span", {}, f.label), filterOn(f) ? h("i.fp-on") : "");
     if (closed) return h("div.fp-group.closed", { "data-group": k }, head);
     const n = counts.get(k);
+    // Long lists show the values with most photos; the rest behind a button, the one that is on always stays.
+    const all = !f.pair && f.options.length > FP_MOST + 2 && !fpAll.has(k);
+    const options = !all ? f.options : f.options.filter(([v]) => v === vf[k] || [...f.options].sort((a, b) => (n?.get(b[0]) ?? 0) - (n?.get(a[0]) ?? 0)).slice(0, FP_MOST).some(([x]) => x === v));
+    const more = f.options.length > FP_MOST + 2 && h("button.link.fp-more", { type: "button", onclick: () => { fpAll[fpAll.has(k) ? "delete" : "add"](k); renderFilterPanel(); } },
+      fpAll.has(k) ? t("fp_less") : t("fp_more", { n: f.options.length }));
     const body = f.pair ? h("div.vf-pair", {}, pick(f, f.keys[0], t("vf_fromShort")), pick(f, f.keys[1], t("vf_toShort")))
-      : h("div.fp-values", {}, f.options.map(([v, text]) => {
+      : h("div.fp-values", {}, options.map(([v, text]) => {
         const c = n?.get(v) ?? 0, on = vf[k] === v;
         return h("button.fp-val" + (on ? ".on" : "") + (c ? "" : ".none"), { type: "button", "data-filter": k, "data-value": v, "aria-pressed": String(on), title: text, onclick: () => setFilter({ [k]: on ? "" : v }) },
           h("span.fp-text", {}, k === "label" && v !== "-" ? h("i.dot.c-" + v) : "", text), h("span.fp-n", {}, num(c)));
-      }));
+      }), more || "");
     return h("div.fp-group" + (filterOn(f) ? ".on" : ""), { "data-group": k }, head, body);
   });
-  fpBox.replaceChildren(
-    h("div.fp-top", {}, h("h3", {}, t("filters")), h("div.gap"),
-      (any || state.filter !== "all") && h("button.link", { type: "button", onclick: saveFilter }, t("sf_save")),
-      any && h("button.link", { type: "button", onclick: () => { clearView(); search.value = ""; setFilter({}); } }, t("vf_clear"))),
+  fpBox.replaceChildren(head, h("div.fp-body", {},
     savedRow(),
-    ...(groups.length ? groups : [h("p.fav-hint", {}, state.facts.size ? t("vf_few") : t("fp_reading"))]));
+    ...(groups.length ? groups : [h("p.fav-hint", {}, state.facts.size ? t("vf_few") : t("fp_reading"))])));
 }
 
 /* ---------- saved filters ---------- */
@@ -1032,19 +1081,28 @@ async function moveSelected() {
 
 function renderSide() {
   const at = side.querySelector(".tree")?.scrollTop ?? 0;
+  const foldersOpen = !folded("s:folders"), filtersOpen = !folded("s:filters");
+  const head = (key, label, ...tools) => h("div.side-head", {},
+    h("button.side-title", { type: "button", "aria-expanded": String(!folded(key)), onclick: () => { toggleFold(key); renderSide(); } }, icon("twist"), h("span", {}, label)),
+    ...tools);
+  const pick = async () => { const d = await invoke("pick_folder", { start: state.folder }); if (d) open(d); };
   side.replaceChildren(...[
     h("div.brand", {}, "PhotoTools", h("div.row", {}, iconButton("help", t("help") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
     h("button.archive-btn", { type: "button", title: t("archiveTip"), onclick: showArchive }, icon("grid"), h("span", {}, t("archive"))),
     newer && h("div.update", {},
       h("button.update-open", { type: "button", title: t("updateOpen"), onclick: () => invoke("open_release", { url: newer.url }).catch(failed) }, icon("up"), t("updateNew", { v: newer.version })),
       h("button.x", { type: "button", title: t("updateSkip"), "aria-label": t("updateSkip"), onclick: () => { change({ skipVersion: newer.version }); newer = null; renderSide(); } }, icon("cross"))),
-    h("div.tree", { style: state.folder ? null : "flex:1" },
-      h("h3", {}, t("favorites")),
-      settings.favorites.length ? settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f")) : h("p.fav-hint", {}, t("favoritesHint")),
-      h("h3", {}, t("places")),
-      places.map((p) => dirRow(p.path, p.code === "disk" ? p.path : t("pl_" + p.code), 0, "p"))),
-    fpBox,
-    h("button.btn.quiet", { onclick: async () => { const d = await invoke("pick_folder", { start: state.folder }); if (d) open(d); } }, "+ " + t("open"))].filter(Boolean));
+    h("div.side-parts" + (state.folder ? "" : ".no-filters"), { "data-open": (foldersOpen ? "f" : "") + (filtersOpen && state.folder ? "t" : "") },
+      h("section.folders-part", { "aria-label": t("folders") },
+        head("s:folders", t("folders"), iconButton("plus", t("open") + "…", pick)),
+        h("div.tree", { hidden: !foldersOpen },
+          h("h3", {}, t("favorites")),
+          settings.favorites.length ? settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f")) : h("p.fav-hint", {}, t("favoritesHint")),
+          h("h3", {}, t("places")),
+          places.map((p) => dirRow(p.path, p.code === "disk" ? p.path : t("pl_" + p.code), 0, "p")))),
+      state.folder && foldersOpen && filtersOpen ? sideSplit : "",
+      fpBox),
+    sideEdge].filter(Boolean));
   side.querySelector(".tree").scrollTop = at;
   renderFilterPanel();
 }
@@ -1202,7 +1260,7 @@ function cell(item) {
   }
   return h("button.photo", { type: "button", role: "option", tabIndex: -1, title: item.files.join("\n"),
     onpointerdown: (e) => press(e, item),
-    ondblclick: () => preview(item),
+    ondblclick: () => doubleClick(item),
     oncontextmenu: (e) => photoMenu(e, item),
   }, pic, h("div.first", {}, h("div.name", {}, item.name), h("div.clock")), h("div.state"));
 }
@@ -1379,11 +1437,7 @@ function reveal(item, inline) {
 }
 
 function cellState(item) {
-  if (mode === "view") {
-    const iso = factOf(item, "iso"), a = factOf(item, "aperture"), sh = factOf(item, "shutter");
-    const text = [sh && sh + " s", a && apertureText(a), iso && "ISO " + iso].filter(Boolean).join(" · ");
-    return [h("span.dim.exif", { title: factOf(item, "exposure") ?? "" }, text), pointOf(item) ? icon("pin") : null];
-  }
+  if (mode === "view") return [h("span.dim.exif", { title: factOf(item, "exposure") ?? "" }, infoLine(item)), pointOf(item) ? icon("pin") : null];
   const plans = plansOf(item);
   if (!plans.length) return [];
   const zone = zoneBadge(item);
@@ -1392,6 +1446,19 @@ function cellState(item) {
   if (mark && plans.some((x) => x.point.state === "set")) mark.classList.add("add");
   if (plans.some((x) => x.point.state === "remove")) return [zone, h("span.warn", {}, t("noPoint"))];
   return [zone, mark];
+}
+/** The line under a thumbnail in the view, as chosen in the settings. */
+function infoLine(item) {
+  switch (settings.thumbInfo) {
+    case "none": return "";
+    case "camera": return [factOf(item, "camera"), factOf(item, "lens")].filter(Boolean).join(" · ");
+    case "date": { const d = dayOf(item); return d ? formatDay(d, "short") : ""; }
+    case "keywords": return [...keywordsOf(item).values()].map(leafOf).join(", ");
+    default: {
+      const iso = factOf(item, "iso"), a = factOf(item, "aperture"), sh = factOf(item, "shutter");
+      return [sh && sh + " s", a && apertureText(a), iso && "ISO " + iso].filter(Boolean).join(" · ");
+    }
+  }
 }
 /** The zone of a photo as it is, or as it will be after a save. */
 function zoneBadge(item) {
@@ -1497,7 +1564,7 @@ function rowCell(item) {
   pic.dataset.path = item.files[0];
   const el = h("button.photo.lrow", { type: "button", role: "option", tabIndex: -1, title: item.files.join("\n"),
     onpointerdown: (e) => press(e, item),
-    ondblclick: () => preview(item),
+    ondblclick: () => doubleClick(item),
     oncontextmenu: (e) => photoMenu(e, item),
   }, pic, ...listShown.split(",").slice(1).map((id) => h("span.col", { "data-col": id })));
   return el;
@@ -1560,9 +1627,6 @@ function renderMain(keep = null) {
           open(state.folder, true);
         } }), h("span", {}, t("subfolders"))),
         h("label.find-name", { title: t("findName") }, icon("find"), search),
-        !onMap && !asList && h("label.size", { title: t("thumbSize") + " (+ −)" }, icon("photo"),
-          h("input", { type: "range", min: THUMB.min, max: THUMB.max, step: 2, value: settings.thumbSize, "aria-label": t("thumbSize"), oninput: (e) => resize({ thumbSize: +e.target.value }) }),
-          icon("photo")),
         sortPicker())),
       state.missing && h("div.box", {}, h("b", {}, t("noExifTool")), " " + t("noExifToolHint"), h("button.link", { onclick: openSettings }, t("settings")))),
     h("div.line.idle", { id: "line" }, h("i")),
@@ -1570,7 +1634,11 @@ function renderMain(keep = null) {
     asList ? listHead() : "",
     h("div.grid" + (onMap ? ".strip-grid" : asList ? ".list-grid" : ""), { role: "listbox", "aria-multiselectable": "true", tabIndex: 0, onpointerdown: (e) => { if (e.target === e.currentTarget && e.button === 0) select([]); },
       onwheel: (e) => { if ((e.ctrlKey || e.metaKey) && !asList) { e.preventDefault(); thumbBy(e.deltaY < 0 ? 1 : -1); } else if (onMap && e.deltaY && !e.shiftKey) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } },
-      onscroll: (e) => { onGridScroll(); if (asList) main.querySelector(".list-head").scrollLeft = e.currentTarget.scrollLeft; } }));
+      onscroll: (e) => { onGridScroll(); if (asList) main.querySelector(".list-head").scrollLeft = e.currentTarget.scrollLeft; } }),
+    h("footer.status-bar", {}, h("div.sb-count"), h("div.sb-missing"), h("div.gap"),
+      !onMap && !asList ? h("label.size", { title: t("thumbSize") + " (+ −)" }, icon("photo"),
+        h("input", { type: "range", min: THUMB.min, max: THUMB.max, step: 2, value: settings.thumbSize, "aria-label": t("thumbSize"), oninput: (e) => resize({ thumbSize: +e.target.value }) }),
+        icon("photo")) : ""));
   const el = main.querySelector(".grid");
   gridSize.disconnect();
   grid.extra = [items.length ? null : h("div.none", {}, t(state.items.length ? "emptyFilter" : "emptyFolder")), state.onlineOnly > 0 ? h("div.none", {}, t("onlineOnly", { n: state.onlineOnly })) : null].filter(Boolean);
@@ -1625,6 +1693,7 @@ function paint(item, el) {
 /** Refreshes everything that depends on the plan or the selection, without building the grid again. */
 function update() {
   renderChips();
+  renderStatus();
   renderFilterPanel();
   for (const [item, el] of cells) paint(item, el);
   renderPanel();
@@ -1840,6 +1909,8 @@ function forgetSelected() {
 }
 
 /** Shows a photo of the grid; moving on moves the selection too. */
+/** A double click shows the photo large, or opens it in the program of the system, as the settings say. */
+const doubleClick = (item) => (settings.doubleClick === "open" ? invoke("open_file", { path: item.files[0] }).catch(failed) : preview(item));
 function preview(item) {
   const list = visible().includes(item) ? visible() : grid.items;
   loupe(list.map((i) => ({
@@ -2585,19 +2656,33 @@ function subZones() {
     if (c && s in c) c[s]++;
   }
   const name = (path) => (sameDir(path, state.folder) ? t("subThis") : path.slice(state.folder.replace(/[\\/]+$/, "").length + 1));
-  return h("div.subs", {}, h("div.sub-list", {}, state.folders.map((f) => {
-    const c = counts.get(f.path);
-    const what = [c.add && t("n_add", { n: c.add }), c.check && h("span.warn", {}, t("n_check", { n: c.check })), c.has && t("n_has", { n: c.has })].filter(Boolean);
-    return h("div.sub", { title: f.path },
-      h("div.sub-head", {}, h("span.sub-name", {}, name(f.path)),
-        h("button.link", { onclick: () => { pickingFor = pickingFor === f.path ? null : f.path; renderPanel(); } }, f.zone.id.replaceAll("_", " "))),
-      h("small", {}, t("src_" + f.zone.source), f.zone.source === "own" ? [" · ", h("button.link", { onclick: () => setZone(null, f.path) }, t("z_reset"))] : "",
-        what.length ? [" · ", what.flatMap((w, i) => (i ? [" · ", w] : [w]))] : ""),
-      pickingFor === f.path && focused(zonePicker(f.zone.id, (z) => { pickingFor = null; setZone(z, f.path); })));
-  })));
+  const zoneName = (z) => z.replaceAll("_", " ");
+  const same = new Set(state.folders.map((f) => f.zone.id)).size === 1;
+  return h("div.subs", {},
+    h("p.sub-intro", {}, same ? t("subsSame", { n: state.folders.length, zone: zoneName(state.folders[0].zone.id) }) : t("subsMixed", { n: state.folders.length })),
+    h("div.sub-list", {}, state.folders.map((f) => {
+      const c = counts.get(f.path);
+      const what = [c.add && t("n_add", { n: c.add }), c.check && h("span.warn", {}, t("n_check", { n: c.check })), c.has && t("n_has", { n: c.has })].filter(Boolean);
+      const editing = pickingFor === f.path;
+      return h("div.sub" + (editing ? ".editing" : ""), { title: f.path },
+        h("div.sub-head", {}, h("span.sub-name", {}, name(f.path)),
+          h("button.zone-btn" + (f.zone.source === "own" ? ".own" : ""), { type: "button", title: t("src_" + f.zone.source), onclick: () => { pickingFor = editing ? null : f.path; renderPanel(); } }, zoneName(f.zone.id), icon("down"))),
+        what.length ? h("small", {}, what.flatMap((w, i) => (i ? [" · ", w] : [w]))) : "",
+        editing && focused(zonePicker(f.zone.id, (z) => { pickingFor = null; setZone(z, f.path); })),
+        editing && h("small", {}, t("src_" + f.zone.source), f.zone.source === "own" && !sameDir(f.path, state.folder) ? [" · ", h("button.link", { onclick: () => { pickingFor = null; setZone(null, f.path); } }, t("z_reset"))] : ""));
+    })),
+    !same && (pickingFor === "*" ? focused(zonePicker("", (z) => { pickingFor = null; zoneForAll(z); }))
+      : h("button.btn.small", { type: "button", onclick: () => { pickingFor = "*"; renderPanel(); } }, t("zoneForAll"))));
+}
+/** One zone for the open folder and all its subfolders: their own zones give way to it. */
+async function zoneForAll(zone) {
+  step();
+  const own = state.folders.filter((f) => f.zone.source === "own" && !sameDir(f.path, state.folder)).map((f) => f.path);
+  for (const folder of own) settings = await invoke("set_zone", { folder, zone: null });
+  await applyZone(zone, [state.folder]);
 }
 
-const zonePart = h("div.part.folder-part"), phonePart = h("div.part.folder-part"), detailPart = h("div.part.chosen", { "data-fold": "p:details" }), tools = h("div");
+const zonePart = h("div.part.folder-part"), clockPart = h("div.part.folder-part.clock-part"), phonePart = h("div.part.folder-part"), detailPart = h("div.part.chosen", { "data-fold": "p:details" }), tools = h("div");
 const noteLine = h("p.step-note", { role: "status", hidden: true });
 let kwInput;
 const kwChips = h("div.chips.kw-chips"), kwHelp = h("small"), kwTitle = h("h2"), kwRecent = h("div.chips.kw-recents", { hidden: true });
@@ -2683,9 +2768,9 @@ $("panel").addEventListener("click", (e) => {
 function renderPanel() {
   const panel = $("panel");
   panel.hidden = $("split").hidden = !state.folder;
-  document.body.style.gridTemplateColumns = state.folder ? "" : "236px minmax(0, 1fr)";
+  document.body.style.gridTemplateColumns = state.folder ? "" : "var(--side-w, 248px) minmax(0, 1fr)";
   if (!state.folder) return;
-  const parts = { view: settings.viewMap ? [previewPart, markPart, detailPart, kwPart] : [previewPart, markPart, detailPart, kwPart, placePart], time: [previewPart, zonePart, detailPart], place: [previewPart, phonePart, placePart, detailPart] }[mode];
+  const parts = { view: settings.viewMap ? [previewPart, markPart, detailPart, kwPart] : [previewPart, markPart, detailPart, kwPart, placePart], time: [previewPart, zonePart, clockPart, detailPart], place: [previewPart, phonePart, placePart, detailPart] }[mode];
   if (parts.some((el, i) => panel.children[i] !== el) || panel.childElementCount !== parts.length) panel.replaceChildren(...parts);
   for (const p of parts) if (p.dataset.fold) p.classList.toggle("folded", folded(p.dataset.fold));
   placePart.classList.toggle("readonly", mode !== "place");
@@ -2695,22 +2780,24 @@ function renderPanel() {
     // With subfolders each of them has its zone in a list; one field above them would not change those with their own.
     const z = state.folders.length > 1 ? null : state.zone;
     zonePart.replaceChildren(
-      h("div.group-head", {}, h("span", {}, t("g_folder")), h("span.tag", {}, t("photos", { n: state.items.length }))),
-      h("div.title", {}, h("h2", {}, t("zone")), h("label.check", {}, h("input", { type: "checkbox", checked: state.addZones, onchange: (e) => { state.addZones = e.target.checked; replan(); } }), h("span", {}, t("addZones")))),
+      h("div.title", {}, h("h2", {}, t("zone"))),
       z ? zonePicker(z.id, setZone) : "",
       z ? h("small", {}, t("z_" + z.source, { name: z.folder && baseName(z.folder) }), " ", z.source === "own" && h("button.link", { onclick: () => setZone(null) }, t("z_reset")), state.addZones && [h("br"), explainZone(z.id)]) : "",
       subZones(),
-      notices(),
-      h("div.tool", {}, h("b", {}, t("t_clock")),
-        h("div.row", {}, h("button.btn.small.with-icon", { disabled: !state.facts.size, onclick: () => fixDialog() }, icon("clock"), t("fixTitle")), state.fixes.size ? h("button.link", { onclick: forgetFixes }, t("fixForget")) : ""), h("small", {}, t("t_clockText"))));
+      h("label.check.add-zones", { title: t("addZonesTip") }, h("input", { type: "checkbox", checked: state.addZones, onchange: (e) => { state.addZones = e.target.checked; replan(); } }), h("span", {}, t("addZones"))),
+      notices());
+    clockPart.replaceChildren(
+      h("div.title", {}, h("h2", {}, t("t_clock"))),
+      h("small", {}, t("t_clockText")),
+      h("div.row", {}, h("button.btn.small.with-icon", { disabled: !state.facts.size, onclick: () => fixDialog() }, icon("clock"), t("fixTitle")), state.fixes.size ? h("button.link", { onclick: forgetFixes }, t("fixForget")) : ""));
   }
   phonePart.replaceChildren(
-    h("div.group-head", {}, h("span", {}, t("g_folder")), h("span.tag", {}, t("photos", { n: state.items.length }))),
-    h("div.tool", {}, h("b", {}, t("t_phone")),
-      h("button.btn.small.with-icon", { title: t("phoneText"), onclick: phoneDialog, disabled: !state.facts.size }, icon("phone"), t("fromPhone")), h("small", {}, t("t_phoneText"))));
+    h("div.title", {}, h("h2", {}, t("t_phone"))),
+    h("small", {}, t("t_phoneText")),
+    h("div.row", {}, h("button.btn.small.with-icon", { title: t("phoneText"), onclick: phoneDialog, disabled: !state.facts.size }, icon("phone"), t("fromPhone"))));
 
   const n = state.selected.size;
-  placeTitle.replaceChildren(h("div.group-head", {}, h("span", {}, t("g_selected")), h("span.tag", {}, n ? t("photos", { n: n }) : t("g_none"))), h("h2", {}, t("position")));
+  placeTitle.replaceChildren(h("h2", {}, t("position"), h("span.tag", {}, n ? t("selected", { n }) : t("noneSelected"))));
   spots.hidden = mode !== "place";
   mapBox.dataset.drop = t("dropHere");
   if (!tools.contains(document.activeElement) || document.activeElement.type !== "text") {
@@ -3127,6 +3214,21 @@ const tabCounts = memo(() => {
   return { all: counts(state.items), noZone, wrong, noPoint };
 }, () => [...basis(), state.folder, state.zone, settings.zones]);
 
+/** The line under the photos: how many are shown and selected, and what the folder still lacks, in words and clickable. */
+function renderStatus() {
+  const bar = $("main").querySelector(".status-bar");
+  if (!bar) return;
+  const shown = visible().length, all = state.items.length, n = state.selected.size;
+  bar.querySelector(".sb-count").textContent = [shown === all ? t("photos", { n: num(all) }) : t("sb_shown", { some: num(shown), all: num(all) }), n ? t("selected", { n: num(n) }) : ""].filter(Boolean).join(" · ");
+  const read = state.facts.size > 0, { noZone, wrong, noPoint } = tabCounts();
+  const go = (tab, chip) => () => { setTab(tab); state.filter = chip; renderMain(); update(); };
+  bar.querySelector(".sb-missing").replaceChildren(...(!read ? [] : [
+    wrong ? h("button.link.warn", { type: "button", title: t("sb_goTime"), onclick: () => { setTab("time"); select(wrongZones(), wrongZones()[0]); } }, icon("alert"), t("st_wrong", { n: num(wrong) })) : "",
+    noZone ? h("button.link.warn", { type: "button", title: t("sb_goTime"), onclick: go("time", "zone") }, icon("clock"), t("st_noZone", { n: num(noZone) })) : "",
+    noPoint ? h("button.link.warn", { type: "button", title: t("sb_goPlace"), onclick: go("place", "point") }, icon("pin"), t("st_noPoint", { n: num(noPoint) })) : "",
+    !wrong && !noZone && !noPoint ? h("span.ok", {}, icon("check"), t("sb_allOk")) : ""]));
+}
+
 /** The tabs at the top; time and position say what is left, saving is with them in every tab. */
 function renderTabs() {
   const bar = $("tabs");
@@ -3135,7 +3237,7 @@ function renderTabs() {
   const timeLeft = wrong ? t("st_wrong", { n: wrong }) : noZone ? t("st_noZone", { n: noZone }) : all.zones + all.fixes ? t("st_zoneComing", { n: all.zones + all.fixes }) : t("st_timeOk");
   const pointLeft = noPoint ? t("st_noPoint", { n: noPoint }) : all.points ? t("st_pointComing", { n: all.points }) : t("st_pointOk");
   const now = mode;
-  const left = (n, title) => (!read ? "" : n ? h("span.tab-n", { title }, num(n)) : h("span.tab-n.ok", { title }, icon("check")));
+  const left = () => "";
   const tab = (id, ic, extra, title) => h("button.tab", { type: "button", role: "tab", "data-tab": id, "aria-selected": String(now === id), title: title ?? null, onclick: () => setTab(id) }, icon(ic), h("span", {}, t("tab_" + id)), extra);
   bar.replaceChildren(
     h("div.tabs", { role: "tablist", "aria-label": t("tabs") },
@@ -3312,7 +3414,7 @@ function ended() {
 async function openSettings() {
   // Not under a review or a save: they rely on the plan and the backups as they are.
   if (state.busy || !$("cover").hidden) return;
-  const version = h("span.dim");
+  const etVersion = h("span.dim");
   const saves = h("div");
   const body = h("div");
   const updates = h("span.dim");
@@ -3324,7 +3426,7 @@ async function openSettings() {
     updates.textContent = !r ? t("updateFailed") : r.newer ? t("updateNew", { v: r.version }) : t("updateLatest");
     if (r?.newer) { newer = r; if (settings.skipVersion === r.version) change({ skipVersion: "" }); renderSide(); }
   };
-  const check = async () => { const v = await invoke("exiftool_version"); version.textContent = v ? t("s_version", { v }) : t("s_notFound"); };
+  const check = async () => { const v = await invoke("exiftool_version"); etVersion.textContent = v ? t("s_version", { v }) : t("s_notFound"); };
   let replanned = false, reread = false;
   const set = async (c) => { await change(c); replanned = true; draw(); };
   async function drawBackups() {
@@ -3336,32 +3438,53 @@ async function openSettings() {
   }
   const line = (key, content, hint) => h("div.set", {}, h("b", {}, t("s_" + key)), h("div", {}, content, hint && h("p.hint", {}, t(hint))));
   const title = h("h2"), close = h("button.btn", { autofocus: true, onclick: () => close.closest("dialog").close() });
-  let advanced = false;
+  const nav = h("nav.set-nav");
+  let at = "general";
   function draw() {
     const s = settings;
     title.textContent = t("settings");
     close.textContent = t("close");
-    body.replaceChildren(
-      line("language", segment([["cs", "Čeština"], ["en", "English"]], getLang(), async (l) => { setLang(l); await change({ language: l }); render(); draw(); drawBackups(); check(); }, t("s_language"))),
-      line("theme", segment([[false, t("themeLight")], [true, t("themeDark")]], s.dark, async (d) => { await change({ dark: d }); theme(); draw(); }, t("s_theme"))),
-      line("default", zonePicker(s.defaultZone, (z) => set({ defaultZone: z })), "s_default_hint"),
-      line("map", segment(["osm", "topo"].map((v) => [v, t("m_" + v)]), s.map, async (v) => { await set({ map: v }); setTiles(); }, t("s_map"))),
-      line("keywords", keywordLibrary(), "s_kw_hint"),
-      line("backups", saves),
-      line("updates", h("div", {},
-        h("div.row", {}, h("span", {}, "PhotoTools " + version), updates,
-          h("button.btn.small", { id: "update-check", onclick: (e) => checkNow(e.currentTarget) }, t("updateCheck"))),
-        h("label.check", { style: "margin-top:8px" }, h("input", { type: "checkbox", checked: s.checkUpdates, onchange: (e) => change({ checkUpdates: e.target.checked }) }), h("span", {}, t("s_updates_auto")))),
-        "s_updates_hint"),
-      // Rarely needed: the usual values fit most cameras.
-      h("details.advanced", { open: advanced, ontoggle: (e) => (advanced = e.target.open) }, h("summary", {}, t("s_advanced")),
-        line("twice", segment(["skip", "summer", "winter"].map((v) => [v, t("tw_" + v)]), s.twice, (v) => set({ twice: v }), t("s_twice")), "s_twice_hint"),
-        line("video", segment(["utc", "local"].map((v) => [v, t("vi_" + v)]), s.video, (v) => set({ video: v }), t("s_video")), "s_video_hint"),
+    const sections = [
+      ["general", [
+        line("language", segment([["cs", "Čeština"], ["en", "English"]], getLang(), async (l) => { setLang(l); await change({ language: l }); render(); draw(); drawBackups(); check(); }, t("s_language"))),
+        line("theme", segment([[false, t("themeLight")], [true, t("themeDark")]], s.dark, async (d) => { await change({ dark: d }); theme(); draw(); }, t("s_theme"))),
+        line("default", zonePicker(s.defaultZone, (z) => set({ defaultZone: z })), "s_default_hint")]],
+      ["browse", [
+        line("thumbInfo", h("select.set-select", { "aria-label": t("s_thumbInfo"), onchange: async (e) => { await change({ thumbInfo: e.target.value }); renderMain(); update(); } },
+          ["exposure", "camera", "date", "keywords", "none"].map((v) => h("option", { value: v, selected: (s.thumbInfo || "exposure") === v }, t("ti_" + v)))), "s_thumbInfo_hint"),
+        line("doubleClick", segment([["loupe", t("dc_loupe")], ["open", t("dc_open")]], s.doubleClick || "loupe", async (v) => { await change({ doubleClick: v }); draw(); }, t("s_doubleClick"))),
+        line("layoutReset", h("button.btn.small", { onclick: async () => {
+          await change({ sideWidth: SIDE.normal, sideSplit: .42, panelWidth: PANEL.normal, thumbSize: THUMB.normal, previewHeight: PREVIEW.normal, closedParts: [], hiddenDetails: [] });
+          sizes(); renderSide(); renderMain(); update(); note(t("s_layoutDone"));
+        } }, t("s_layoutButton")), "s_layoutReset_hint")]],
+      ["map", [line("map", segment(["osm", "topo"].map((v) => [v, t("m_" + v)]), s.map, async (v) => { await set({ map: v }); setTiles(); }, t("s_map")))]],
+      ["keywords", [line("keywords", keywordLibrary(), "s_kw_hint")]],
+      ["saving", [
         line("time", h("label.check", {}, h("input", { type: "checkbox", checked: s.keepTime, onchange: (e) => change({ keepTime: e.target.checked }) }), h("span", {}, t("s_time_check")))),
-        line("exiftool", h("div.row", {}, version,
+        line("backups", saves),
+        line("twice", segment(["skip", "summer", "winter"].map((v) => [v, t("tw_" + v)]), s.twice, (v) => set({ twice: v }), t("s_twice")), "s_twice_hint"),
+        line("video", segment(["utc", "local"].map((v) => [v, t("vi_" + v)]), s.video, (v) => set({ video: v }), t("s_video")), "s_video_hint")]],
+      ["about", [
+        line("updates", h("div", {},
+          h("div.row", {}, h("span", {}, "PhotoTools " + version), updates,
+            h("button.btn.small", { id: "update-check", onclick: (e) => checkNow(e.currentTarget) }, t("updateCheck"))),
+          h("label.check", { style: "margin-top:8px" }, h("input", { type: "checkbox", checked: s.checkUpdates, onchange: (e) => change({ checkUpdates: e.target.checked }) }), h("span", {}, t("s_updates_auto")))),
+          "s_updates_hint"),
+        line("exiftool", h("div.row", {}, etVersion,
           h("button.btn.small", { onclick: async () => { const p = await invoke("pick_file"); if (p) { await change({ exiftool: p }); reread = true; draw(); check(); } } }, t("s_choose")),
-          s.exiftool !== "exiftool" && h("button.btn.small", { onclick: async () => { await change({ exiftool: "exiftool" }); reread = true; draw(); check(); } }, t("s_auto"))))));
+          s.exiftool !== "exiftool" && h("button.btn.small", { onclick: async () => { await change({ exiftool: "exiftool" }); reread = true; draw(); check(); } }, t("s_auto"))))]],
+    ];
+    nav.replaceChildren(...sections.map(([id]) => h("button" + (id === at ? ".on" : ""), { type: "button", onclick: () => { at = id; draw(); body.querySelector(`[data-section=${id}]`)?.scrollIntoView({ block: "start", behavior: "smooth" }); } }, t("ss_" + id))));
+    const top = body.scrollTop;
+    body.replaceChildren(...sections.map(([id, lines]) => h("section.set-section", { "data-section": id }, h("h3", {}, t("ss_" + id)), lines)));
+    body.scrollTop = top;
   }
+  body.className = "set-body";
+  body.onscroll = () => {
+    const secs = [...body.querySelectorAll(".set-section")];
+    const now = secs.filter((x) => x.offsetTop - body.offsetTop <= body.scrollTop + 24).pop() ?? secs[0];
+    if (now && now.dataset.section !== at) { at = now.dataset.section; nav.querySelectorAll("button").forEach((b, i) => b.classList.toggle("on", secs[i] === now)); }
+  };
   function keywordLibrary() {
     const n = s => s.keywords.length;
     const tree = h("div.kw-tree", {}, settings.keywords.map((k) => h("div.kw-row", { style: `padding-left:${(k.split(KSEP).length - 1) * 16}px`, title: keyText(k) },
@@ -3380,7 +3503,7 @@ async function openSettings() {
   draw();
   check();
   drawBackups();
-  await dialog(".big", title, body, (d) => h("div.actions", {}, close));
+  await dialog(".big.settings", title, h("div.set-layout", {}, nav, body), (d) => h("div.actions", {}, close));
   if (reread) reload();
   else if (replanned) replan();
 }
@@ -3417,7 +3540,7 @@ function showKeys() {
 /** Bubbles that point at the parts of the window one after another. A step whose part is not shown is left out. */
 const TOUR = [
   { id: "welcome" },
-  { id: "folders", at: () => side.querySelector(".tree") },
+  { id: "folders", at: () => side.querySelector(".folders-part") },
   { id: "tabs", at: () => $("tabs").querySelector(".tabs") },
   { id: "photos", at: () => $("main").querySelector(".grid"), folder: true, tab: "view" },
   { id: "filters", at: () => fpBox, folder: true, tab: "view" },
@@ -3426,9 +3549,10 @@ const TOUR = [
   { id: "details", at: () => detailPart, folder: true, tab: "view" },
   { id: "keywords", at: () => kwPart, folder: true, tab: "view" },
   { id: "zone", at: () => zonePart, folder: true, tab: "time" },
-  { id: "fix", at: () => zonePart.querySelector(".tool"), folder: true, tab: "time" },
-  { id: "phone", at: () => phonePart.querySelector(".tool"), folder: true, tab: "place" },
+  { id: "fix", at: () => clockPart, folder: true, tab: "time" },
+  { id: "phone", at: () => phonePart, folder: true, tab: "place" },
   { id: "place", at: () => placePart, folder: true, tab: "place" },
+  { id: "status", at: () => $("main").querySelector(".status-bar"), folder: true },
   { id: "save", at: () => $("tabs").querySelector(".save"), folder: true },
   { id: "first", at: () => $("main").querySelector(".welcome .btn.primary"), folder: false },
   { id: "help", at: () => side.querySelector(".brand .icon") },
