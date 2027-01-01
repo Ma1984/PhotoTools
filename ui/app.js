@@ -85,6 +85,22 @@ const failed = (e) => dialog("", h("h2", {}, t("failed")), h("p", {}, errorText(
 /* ---------- state ---------- */
 
 let settings, zones, places;
+/** Grows with every edit, so that answers computed before it are not used again. */
+let edits = 0;
+/** What most answers about the photos depend on; a new plan or new facts are new objects. */
+const basis = () => [state.items, state.facts, state.plan, edits, getLang()];
+/** Keeps the last answer of `fn` while `deps` gives the same values; thousands of photos make repeating it slow. */
+function memo(fn, deps) {
+  let last = null, value;
+  return () => {
+    const d = deps();
+    if (last && d.length === last.length && d.every((x, i) => x === last[i])) return value;
+    last = d;
+    return (value = fn());
+  };
+}
+const vfKey = () => Object.values(vf).join("\u0001");
+
 const state = {
   folder: null, items: [], onlineOnly: 0,
   facts: new Map(), // by path
@@ -162,6 +178,7 @@ let saveSizes;
 function resize(c) {
   Object.assign(settings, c);
   sizes();
+  relayout();
   clearTimeout(saveSizes);
   saveSizes = setTimeout(() => change({ panelWidth: settings.panelWidth, thumbSize: settings.thumbSize }), 400);
 }
@@ -221,7 +238,7 @@ const filters = {
 /** These come from the overview of the library and are offered only then. */
 const rare = ["date"];
 /** The chips of the tab and the filters, which are the same in every tab, together. */
-const visible = () => inOrder(state.items.filter((i) => filters[state.filter](i) && viewMatch(i)));
+const visible = memo(() => inOrder(state.items.filter((i) => filters[state.filter](i) && viewMatch(i))), () => [...basis(), state.filter, mode, settings.byTime, vfKey()]);
 
 /* ---------- filters, the same in every tab ---------- */
 
@@ -235,10 +252,16 @@ const apertureText = (a) => "f/" + +a.toFixed(1);
 const focalText = (f) => +f.toFixed(1) + " mm";
 /** `1/250` as seconds, for the order of shutter speeds. */
 const seconds = (s) => { const [a, b] = String(s).split("/"); return b ? a / b : +a; };
+const names = new WeakMap();
+/** The name of a photo and of its files, as the search compares them. */
+function namesOf(i) {
+  if (!names.has(i)) names.set(i, [i.name, ...i.files.map(baseName)].map(plain).join("\n"));
+  return names.get(i);
+}
 function viewMatch(i) {
   if (vf.name) {
     const q = plain(vf.name);
-    if (!plain(i.name).includes(q) && !i.files.some((f) => plain(baseName(f)).includes(q))) return false;
+    if (!namesOf(i).includes(q)) return false;
   }
   if (vf.dayFrom || vf.dayTo) {
     const d = dayOf(i);
@@ -282,7 +305,8 @@ const kindsHere = () => [["photo", t("vf_photos")], ["raw", "RAW"], ["video", t(
  * Every filter: its name, the values it offers here and how a chosen value is written.
  * `pair` puts two filters under one name, from and to.
  */
-function filterList() {
+const filterList = memo(allFilters, () => basis());
+function allFilters() {
   const points = state.items.map(pointOf);
   const words = keywordsHere();
   const days = daysHere().map((d) => [d, shortDay(d)]);
@@ -660,6 +684,7 @@ async function open(path, keep, filter) {
   const names = new Set([...state.selected].map((i) => i.files[0]));
   Object.assign(state, { folder: o.path, items: o.items, onlineOnly: o.onlineOnly, facts: new Map(), plan: new Map(), hints: [], folders: [], note: "" });
   moments.clear();
+  built.clear();
   if (!same) { clearView(); search.value = ""; }
   if (filter === "point" || filter === "zone") setMode(filter === "point" ? "place" : "time");
   if (filter || !same) state.filter = filter ?? "all";
@@ -707,7 +732,7 @@ async function replan() {
   state.folders = r.folders ?? [];
   moments.clear();
   // Another time can mean another order and another day.
-  if (settings.byTime && layout(inOrder([...cells.keys()])) !== state.layout) renderMain([...cells.keys()]);
+  if (settings.byTime && layout(inOrder(grid.items)) !== state.layout) renderMain(grid.items);
   update();
 }
 
@@ -719,6 +744,7 @@ const tellUnsaved = () => invoke("set_unsaved", { unsaved: editedFiles().size > 
 
 /** Remembers how things are, so that the next edit can be taken back. */
 function step() {
+  edits++;
   past.push(snapshot());
   if (past.length > 50) past.shift();
   future.length = 0;
@@ -726,11 +752,13 @@ function step() {
 function setPositions(edit) {
   step();
   edit();
+  edits++;
   tellUnsaved();
 }
 /** A change that is not an edit: what came before it is over. */
 function settle(edit) {
   edit();
+  edits++;
   past.length = future.length = 0;
   tellUnsaved();
 }
@@ -739,6 +767,7 @@ function travel(from, to) {
   to.push(snapshot());
   let folderZones;
   [state.positions, state.fixes, state.origin, state.keywords, state.marks, folderZones] = from.pop();
+  edits++;
   state.note = "";
   tellUnsaved();
   if (JSON.stringify(folderZones) === JSON.stringify(settings.zones)) return replan();
@@ -747,7 +776,8 @@ function travel(from, to) {
 
 /* ---------- photos ---------- */
 
-const cells = new Map(); // item → element
+const cells = new Map(); // item → element, for the photos in the grid now
+const built = new Map(); // item → element made before, so that scrolling back does not make it again
 const thumb = (path) => convertFileSrc("thumb/" + path, "pt") + "?" + generation;
 const seen = new IntersectionObserver((list) => {
   for (const e of list) {
@@ -768,25 +798,172 @@ function cell(item) {
   }, pic, h("div.first", {}, h("div.name", {}, item.name), h("div.clock")), h("div.state"));
 }
 
-const dayText = (d) => new Date(d).toLocaleDateString(getLang(), { timeZone: "UTC", weekday: "short", day: "numeric", month: "long", year: "numeric" });
+const dayFormat = new Map();
+/** One formatter for each language and kind: making one for every photo is slow with thousands of them. */
+function formatDay(d, kind) {
+  const key = getLang() + kind;
+  if (!dayFormat.has(key)) dayFormat.set(key, new Intl.DateTimeFormat(getLang(), kind === "long" ? { timeZone: "UTC", weekday: "short", day: "numeric", month: "long", year: "numeric" } : { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }));
+  return dayFormat.get(key).format(new Date(d));
+}
+const dayText = (d) => formatDay(d, "long");
 const dayOf = (item) => localTime(item)?.slice(0, 10) ?? "";
 const layout = (items) => items.map((i) => i.files[0] + dayOf(i)).join("\n");
-/** Photos by time stand under their days. */
-function withDays(items) {
-  if (!settings.byTime || !state.facts.size) return items.map((i) => cells.get(i));
-  const out = [];
-  let day = null, count = null, n = 0;
+
+/* ---------- the grid: with many photos only the rows near the view are made ---------- */
+
+/** Fewer photos than this are all in the page; more are made as they scroll into view. */
+const WINDOW_FROM = 400;
+const GAP = 6, STRIP_GAP = 8, MARGIN = 900;
+const grid = { el: null, items: [], rows: [], tops: [], cols: 1, strip: false, virtual: false, from: -1, to: -1, cellH: 0, dayH: 0, cellW: 0, pad: 0, frame: 0, extra: [] };
+
+/** Rows of the grid: a day with its count, or up to `cols` photos. */
+function makeRows(items, cols) {
+  const rows = [], days = !!(settings.byTime && state.facts.size);
+  let head = null, row = null;
   for (const i of items) {
-    if (dayOf(i) !== day) {
-      day = dayOf(i);
-      n = 0;
-      count = h("span.dim");
-      out.push(h("div.day", {}, day ? dayText(day) : t("zs_noDate"), " ", count));
+    if (days && (!head || dayOf(i) !== head.day)) {
+      head = { day: dayOf(i), n: 0 };
+      rows.push(head);
+      row = null;
     }
-    count.textContent = t("photos", { n: ++n });
-    out.push(cells.get(i));
+    if (head) head.n++;
+    if (!row || row.items.length >= cols) rows.push((row = { items: [] }));
+    row.items.push(i);
   }
-  return out;
+  return rows;
+}
+const dayRow = (r) => h("div.day", {}, r.day ? dayText(r.day) : t("zs_noDate"), " ", h("span.dim", {}, t("photos", { n: r.n })));
+
+/** The cell of a photo, made or reused, with its state. */
+function cellFor(item) {
+  let el = built.get(item);
+  if (!el) built.set(item, (el = cell(item)));
+  cells.set(item, el);
+  if (!el.querySelector("img")) seen.observe(el.firstChild);
+  paint(item, el);
+  return el;
+}
+
+function columns() {
+  const el = grid.el, style = getComputedStyle(el);
+  grid.pad = parseFloat(style.paddingTop) || 0;
+  const width = el.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+  const thumb = parseFloat(getComputedStyle(document.body).getPropertyValue("--thumb")) || 158;
+  return Math.max(1, Math.floor((width + GAP) / (thumb + GAP)));
+}
+
+/** Puts the photos into a grid element that is already in the page. */
+function fillGrid(el, items, strip) {
+  Object.assign(grid, { el, items, strip, virtual: items.length > WINDOW_FROM, from: -1, to: -1 });
+  el.classList.toggle("virtual", grid.virtual);
+  cells.clear();
+  if (!strip) grid.cols = columns();
+  grid.rows = strip ? [] : makeRows(items, grid.cols);
+  if (!strip) el.style.gridTemplateColumns = `repeat(${grid.cols}, minmax(0, 1fr))`;
+  if (!grid.virtual) {
+    el.replaceChildren(...(strip ? items.map(cellFor) : grid.rows.flatMap((r) => (r.items ? r.items.map(cellFor) : [dayRow(r)]))), ...grid.extra);
+    return;
+  }
+  measure(true);
+  drawWindow(true);
+}
+
+/** Sizes of a row of photos and of a day, as the page draws them. */
+function measure(guess) {
+  const thumb = parseFloat(getComputedStyle(document.body).getPropertyValue("--thumb")) || 158;
+  if (guess) {
+    grid.cellW = grid.cellW || thumb * 0.85 + 12;
+    grid.cellH = grid.cellH || thumb * 0.75 + 70;
+    grid.dayH = grid.dayH || 34;
+  }
+  const photo = grid.el.querySelector(".photo"), day = grid.el.querySelector(".day:not(:first-child)");
+  let changed = false;
+  const take = (k, v) => { if (v > 0 && Math.abs(v - grid[k]) > 0.5) { grid[k] = v; changed = true; } };
+  if (photo) take(grid.strip ? "cellW" : "cellH", grid.strip ? photo.getBoundingClientRect().width : photo.getBoundingClientRect().height);
+  if (day) take("dayH", day.getBoundingClientRect().height);
+  grid.tops = [0];
+  for (const r of grid.rows) grid.tops.push(grid.tops.at(-1) + (r.items ? grid.cellH : grid.dayH) + GAP);
+  return changed;
+}
+
+/** The first row that ends below `y`. */
+function rowAt(y) {
+  let lo = 0, hi = grid.rows.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (grid.tops[mid + 1] <= y) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Makes the rows around the view, and empty space for the others. */
+function drawWindow(force) {
+  const el = grid.el;
+  if (!el?.isConnected || !grid.virtual) return;
+  let from, to;
+  if (grid.strip) {
+    const w = grid.cellW + STRIP_GAP, n = grid.items.length;
+    from = Math.max(0, Math.floor((el.scrollLeft - MARGIN) / w));
+    to = Math.min(n, Math.ceil((el.scrollLeft + el.clientWidth + MARGIN) / w));
+    if (!force && from >= grid.from && to <= grid.to && (from === 0 || el.scrollLeft - grid.from * w > MARGIN / 3) && (to === n || grid.to * w - el.scrollLeft - el.clientWidth > MARGIN / 3)) return;
+  } else {
+    const top = el.scrollTop - grid.pad, n = grid.rows.length;
+    from = rowAt(Math.max(0, top - MARGIN));
+    to = Math.min(n, rowAt(top + el.clientHeight + MARGIN) + 1);
+    const near = (a, b) => a - b < MARGIN / 3;
+    if (!force && grid.from >= 0 && from >= grid.from && to <= grid.to && (grid.from === 0 || !near(top, grid.tops[grid.from])) && (grid.to === n || !near(grid.tops[grid.to], top + el.clientHeight))) return;
+  }
+  [grid.from, grid.to] = [from, to];
+  cells.clear();
+  const space = (size) => h("div.space", { style: grid.strip ? `width:${Math.max(0, size)}px` : `height:${Math.max(0, size)}px` });
+  let parts;
+  if (grid.strip) {
+    const w = grid.cellW + STRIP_GAP;
+    parts = [from > 0 && space(from * w - STRIP_GAP), ...grid.items.slice(from, to).map(cellFor), to < grid.items.length && space((grid.items.length - to) * w - STRIP_GAP)];
+  } else {
+    const end = grid.tops[grid.rows.length];
+    parts = [from > 0 && space(grid.tops[from] - GAP), ...grid.rows.slice(from, to).flatMap((r) => (r.items ? r.items.map(cellFor) : [dayRow(r)])), to < grid.rows.length && space(end - grid.tops[to] - GAP)];
+  }
+  el.replaceChildren(...parts.filter(Boolean), ...grid.extra);
+  // Elements that are far away are made again when needed.
+  if (built.size > 4000) for (const k of built.keys()) if (!cells.has(k)) built.delete(k);
+  if (measure(false)) drawWindow(true);
+}
+
+function onGridScroll() {
+  if (!grid.virtual || grid.frame) return;
+  grid.frame = requestAnimationFrame(() => { grid.frame = 0; drawWindow(false); });
+}
+
+/** After a change of the width or of the size of thumbnails. */
+function relayout() {
+  if (!grid.el?.isConnected || grid.strip) return drawWindow(true);
+  const cols = columns();
+  if (cols === grid.cols && !grid.virtual) return;
+  grid.cols = cols;
+  grid.el.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  grid.rows = makeRows(grid.items, cols);
+  if (grid.virtual) { measure(false); drawWindow(true); }
+}
+const gridSize = new ResizeObserver(() => relayout());
+
+/** Scrolls a photo into the view, making it first if it is far away. */
+function reveal(item, inline) {
+  if (grid.virtual && !cells.has(item)) {
+    const el = grid.el;
+    if (grid.strip) {
+      const at = grid.items.indexOf(item);
+      if (at < 0) return;
+      el.scrollLeft = Math.max(0, at * (grid.cellW + STRIP_GAP) - el.clientWidth / 2);
+    } else {
+      const k = grid.rows.findIndex((r) => r.items?.includes(item));
+      if (k < 0) return;
+      el.scrollTop = Math.max(0, grid.tops[k] + grid.pad - el.clientHeight / 2);
+    }
+    drawWindow(true);
+  }
+  cells.get(item)?.scrollIntoView({ block: "nearest", inline: inline ?? "nearest" });
 }
 
 function cellState(item) {
@@ -813,7 +990,6 @@ function cellState(item) {
 /** `keep`: these photos stay on the screen, whatever the filter says now. */
 function renderMain(keep = null) {
   const main = $("main");
-  const old = new Map(cells);
   cells.clear();
   seen.disconnect();
   if (!state.folder) {
@@ -824,11 +1000,6 @@ function renderMain(keep = null) {
   const wasMap = main.classList.contains("on-map");
   const at = (wasMap ? main.querySelector(".grid")?.scrollLeft : main.querySelector(".grid")?.scrollTop) ?? 0;
   const items = keep ? inOrder(keep) : visible();
-  for (const i of items) {
-    const el = old.get(i) ?? cell(i);
-    cells.set(i, el);
-    if (!el.querySelector("img")) seen.observe(el.firstChild);
-  }
   state.layout = layout(items);
   const favorite = isFavorite(state.folder);
   const onMap = mode === "view" && !!settings.viewMap;
@@ -861,10 +1032,14 @@ function renderMain(keep = null) {
     h("div.line.idle", { id: "line" }, h("i")),
     onMap ? bigMapBox : "",
     h("div.grid" + (onMap ? ".strip-grid" : ""), { role: "listbox", "aria-multiselectable": "true", tabIndex: 0, onpointerdown: (e) => { if (e.target === e.currentTarget && e.button === 0) select([]); },
-      onwheel: (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); thumbBy(e.deltaY < 0 ? 1 : -1); } else if (onMap && e.deltaY && !e.shiftKey) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } } },
-      items.length ? (onMap ? items.map((i) => cells.get(i)) : withDays(items)) : h("div.none", {}, t(state.items.length ? "emptyFilter" : "emptyFolder")),
-      state.onlineOnly > 0 && h("div.none", {}, t("onlineOnly", { n: state.onlineOnly }))));
-  if (wasMap === onMap) main.querySelector(".grid")[onMap ? "scrollLeft" : "scrollTop"] = at;
+      onwheel: (e) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); thumbBy(e.deltaY < 0 ? 1 : -1); } else if (onMap && e.deltaY && !e.shiftKey) { e.currentTarget.scrollLeft += e.deltaY; e.preventDefault(); } },
+      onscroll: onGridScroll }));
+  const el = main.querySelector(".grid");
+  gridSize.disconnect();
+  grid.extra = [items.length ? null : h("div.none", {}, t(state.items.length ? "emptyFilter" : "emptyFolder")), state.onlineOnly > 0 ? h("div.none", {}, t("onlineOnly", { n: state.onlineOnly })) : null].filter(Boolean);
+  fillGrid(el, items, onMap);
+  gridSize.observe(el);
+  if (wasMap === onMap) { el[onMap ? "scrollLeft" : "scrollTop"] = at; drawWindow(true); }
   main.classList.toggle("on-map", onMap);
   if (onMap) startBigMap();
 }
@@ -876,34 +1051,41 @@ function renderChips() {
   if (!chips) return;
   search.placeholder = t("nameSearch");
   search.setAttribute("aria-label", t("findName"));
-  // Counts follow the filters, so a chip says what it would show.
-  const base = state.items.filter(viewMatch);
+  const counts = chipCounts();
   chips.replaceChildren(
     ...chipsOf[mode].filter((f) => !rare.includes(f) || state.filter === f).map((f) => h("button.chip", { "aria-pressed": String(state.filter === f), onclick: () => {
       state.filter = f;
       renderMain();
       update();
-    } }, t("f_" + f) + " ", h("b", {}, state.facts.size || f === "all" ? num(base.filter(filters[f]).length) : "…"))),
+    } }, t("f_" + f) + " ", h("b", {}, state.facts.size || f === "all" ? num(counts[f]) : "…"))),
     h("span.chip-gap"),
     ...filterPills(),
     h("button.link", { title: "Ctrl+A", disabled: !visible().length, onclick: () => select(everything() ? [] : visible()) }, t(everything() ? "clear" : "selectAll")));
 }
+// Counts follow the filters, so a chip says what it would show.
+const chipCounts = memo(() => {
+  const base = state.items.filter(viewMatch);
+  return Object.fromEntries(chipsOf[mode].map((f) => [f, base.filter(filters[f]).length]));
+}, () => [...basis(), vfKey(), mode]);
 const everything = () => { const v = visible(); return v.length > 0 && v.every((i) => state.selected.has(i)); };
+
+/** Shows the selection, marks and state of one photo in its cell. */
+function paint(item, el) {
+  el.setAttribute("aria-selected", String(state.selected.has(item)));
+  el.classList.toggle("rejected", mode === "view" && markOf(item).flag < 0);
+  el.querySelector(".mark")?.remove();
+  if (mode === "view") {
+    const m = markOf(item), fresh = item.files.some((f) => state.marks.has(f));
+    if (m.rating || m.flag) el.firstChild.append(h("span.mark" + (fresh ? ".add" : "") + (m.flag < 0 ? ".no" : ""), { title: markText(m) }, m.flag > 0 ? icon("flag") : m.flag < 0 ? icon("cross") : "", m.rating ? h("span", {}, stars(m.rating)) : ""));
+  }
+  el.lastChild.replaceChildren(...cellState(item).filter(Boolean));
+  el.querySelector(".clock").textContent = localTime(item)?.slice(11, 16) ?? "";
+}
 
 /** Refreshes everything that depends on the plan or the selection, without building the grid again. */
 function update() {
   renderChips();
-  for (const [item, el] of cells) {
-    el.setAttribute("aria-selected", String(state.selected.has(item)));
-    el.classList.toggle("rejected", mode === "view" && markOf(item).flag < 0);
-    el.querySelector(".mark")?.remove();
-    if (mode === "view") {
-      const m = markOf(item), fresh = item.files.some((f) => state.marks.has(f));
-      if (m.rating || m.flag) el.firstChild.append(h("span.mark" + (fresh ? ".add" : "") + (m.flag < 0 ? ".no" : ""), { title: markText(m) }, m.flag > 0 ? icon("flag") : m.flag < 0 ? icon("cross") : "", m.rating ? h("span", {}, stars(m.rating)) : ""));
-    }
-    el.lastChild.replaceChildren(...cellState(item).filter(Boolean));
-    el.querySelector(".clock").textContent = localTime(item)?.slice(11, 16) ?? "";
-  }
+  for (const [item, el] of cells) paint(item, el);
   renderPanel();
   renderPins();
   renderBigPins();
@@ -1011,7 +1193,7 @@ addEventListener("keydown", (e) => {
     const to = from >= 0 && typeof step === "string" ? above(list, from, step === "up" ? -1 : 1) : list[Math.min(list.length - 1, Math.max(0, from < 0 ? 0 : from + step))];
     if (e.shiftKey) state.selected.add(to), select(state.selected, to);
     else select([to], to);
-    cells.get(to)?.scrollIntoView({ block: "nearest" });
+    reveal(to);
   } else if (ctrl && key === "a") select(list);
   else if (ctrl && key === "s") review();
   else if (ctrl && (key === "y" || (key === "z" && e.shiftKey))) travel(future, past);
@@ -1039,16 +1221,12 @@ addEventListener("keydown", (e) => {
 });
 /** The photo in the next row that is closest to the one below or above; days make rows of uneven length. */
 function above(list, from, way) {
-  const at = cells.get(list[from]);
-  let row = null, best = list[from], gap = Infinity;
-  for (let i = from + way; list[i]; i += way) {
-    const el = cells.get(list[i]);
-    if (el.offsetTop === at.offsetTop) continue;
-    row ??= el.offsetTop;
-    if (el.offsetTop !== row) break;
-    if (Math.abs(el.offsetLeft - at.offsetLeft) < gap) [best, gap] = [list[i], Math.abs(el.offsetLeft - at.offsetLeft)];
-  }
-  return best;
+  if (grid.strip) return list[from];
+  const rows = grid.rows.filter((r) => r.items);
+  const k = rows.findIndex((r) => r.items.includes(list[from]));
+  const next = rows[k + way];
+  if (k < 0 || !next) return list[from];
+  return next.items[Math.min(rows[k].items.indexOf(list[from]), next.items.length - 1)];
 }
 
 /* ---------- menu and large pictures ---------- */
@@ -1120,14 +1298,14 @@ function forgetSelected() {
 
 /** Shows a photo of the grid; moving on moves the selection too. */
 function preview(item) {
-  const list = visible().includes(item) ? visible() : [...cells.keys()];
+  const list = visible().includes(item) ? visible() : grid.items;
   loupe(list.map((i) => ({
     path: i.files[0], name: i.name, video: i.kind.startsWith("video"),
     text: () => {
       const time = localTime(i), z = plansOf(i).map((p) => p.zone).find((x) => x.offset), p = pointOf(i);
       return [time ? when(time) + " " + (z?.offset ?? "") : t("zs_noDate"), p ? place(p) : t("noPoint")];
     },
-  })), Math.max(0, list.indexOf(item)), (at) => { select([list[at]], list[at]); cells.get(list[at])?.scrollIntoView({ block: "nearest" }); });
+  })), Math.max(0, list.indexOf(item)), (at) => { select([list[at]], list[at]); reveal(list[at]); });
 }
 
 function loupe(list, at, moved) {
@@ -1357,31 +1535,48 @@ async function toZone() {
   if (c) theMap.setView([c.lat, c.lon], 7);
 }
 
+/** Shows on pins which photos are selected, without making the pins again. */
+function markPins(shown) {
+  for (const { marker, items, zi } of shown) {
+    const on = items.some((i) => state.selected.has(i));
+    marker.getElement()?.firstChild?.classList.toggle("on", on);
+    marker.setZIndexOffset(on ? 1000 : zi);
+  }
+}
+
 /** Photos closer than a pin on the screen share one pin. */
+let pinsMade = null, pinsShown = [];
 function renderPins() {
   if (!theMap) return;
+  const list = mode === "view" ? visible() : state.items, zoom = theMap.getZoom();
+  const key = [list, zoom, ...basis()];
+  if (pinsMade && key.every((x, i) => x === pinsMade[i])) return markPins(pinsShown);
+  pinsMade = key;
   const groups = new Map();
-  for (const i of mode === "view" ? visible() : state.items) {
+  for (const i of list) {
     const p = pointOf(i);
     if (!p) continue;
-    const xy = theMap.project([p.lat, p.lon]).divideBy(30).round();
+    const xy = theMap.project([p.lat, p.lon], zoom).divideBy(30).round();
     const fresh = i.files.some((f) => state.positions.has(f));
     const key = `${xy.x} ${xy.y} ${fresh}`;
     if (!groups.has(key)) groups.set(key, { p, fresh, items: [] });
     groups.get(key).items.push(i);
   }
   pins.clearLayers();
+  pinsShown = [];
   for (const g of groups.values()) {
     const on = g.items.some((i) => state.selected.has(i));
     const html = h("div.pin" + (g.fresh ? ".new" : "") + (on ? ".on" : ""), {}, num(g.items.length));
     const names = g.items.slice(0, 8).map((i) => i.name).join("\n") + (g.items.length > 8 ? "\n" + t("more", { n: g.items.length - 8 }) : "");
-    L.marker([g.p.lat, g.p.lon], { icon: L.divIcon({ html, className: "", iconSize: null, iconAnchor: [13, 13] }), title: names, zIndexOffset: on ? 1000 : g.fresh ? 500 : 0 })
+    const zi = g.fresh ? 500 : 0;
+    const marker = L.marker([g.p.lat, g.p.lon], { icon: L.divIcon({ html, className: "", iconSize: null, iconAnchor: [13, 13] }), title: names, zIndexOffset: on ? 1000 : zi })
       .on("click", () => {
         select(g.items, g.items[0]);
-        cells.get(g.items[0])?.scrollIntoView({ block: "nearest" });
+        reveal(g.items[0]);
       })
       .on("contextmenu", mapMenu)
       .addTo(pins);
+    pinsShown.push({ marker, items: g.items, zi });
   }
 }
 
@@ -1428,13 +1623,17 @@ function startBigMap() {
 }
 
 /** Photos close to each other on the screen share a pin; a click selects them. */
+let bigMade = null, bigShown = [];
 function renderBigPins() {
   if (!bigMap || !bigMapBox.isConnected) return;
-  const groups = new Map(), list = visible();
+  const list = visible(), zoom = bigMap.getZoom(), key = [list, zoom, ...basis()];
+  if (bigMade && key.every((x, i) => x === bigMade[i])) return markPins(bigShown);
+  bigMade = key;
+  const groups = new Map();
   for (const i of list) {
     const p = pointOf(i);
     if (!p) continue;
-    const xy = bigMap.project([p.lat, p.lon]).divideBy(44).round();
+    const xy = bigMap.project([p.lat, p.lon], zoom).divideBy(44).round();
     const key = xy.x + " " + xy.y;
     if (!groups.has(key)) groups.set(key, { lat: 0, lon: 0, items: [] });
     const g = groups.get(key);
@@ -1443,14 +1642,16 @@ function renderBigPins() {
     g.lon += p.lon;
   }
   bigPins.clearLayers();
+  bigShown = [];
   for (const g of groups.values()) {
     const on = g.items.some((i) => state.selected.has(i));
     const html = h("div.pin.lib-pin" + (on ? ".on" : ""), {}, num(g.items.length));
     const names = g.items.slice(0, 8).map((i) => i.name).join("\n") + (g.items.length > 8 ? "\n" + t("more", { n: g.items.length - 8 }) : "");
-    L.marker([g.lat / g.items.length, g.lon / g.items.length], { icon: L.divIcon({ html, className: "", iconSize: null, iconAnchor: [15, 15] }), title: names, zIndexOffset: on ? 1000 : 0 })
-      .on("click", () => { select(g.items, g.items[0]); cells.get(g.items[0])?.scrollIntoView({ block: "nearest", inline: "start" }); })
+    const marker = L.marker([g.lat / g.items.length, g.lon / g.items.length], { icon: L.divIcon({ html, className: "", iconSize: null, iconAnchor: [15, 15] }), title: names, zIndexOffset: on ? 1000 : 0 })
+      .on("click", () => { select(g.items, g.items[0]); reveal(g.items[0], "start"); })
       .on("dblclick", () => bigMap.fitBounds(L.latLngBounds(g.items.map(pointOf).map((p) => [p.lat, p.lon])), { padding: [60, 60], maxZoom: 17 }))
       .addTo(bigPins);
+    bigShown.push({ marker, items: g.items, zi: 0 });
   }
   const without = list.filter((i) => pointOf(i) === null).length;
   bigHint.hidden = groups.size > 0 || !state.facts.size;
@@ -2231,14 +2432,20 @@ function counts(items) {
   return { n: all.length, zones: some((p) => p.zone.state === "add"), fixes: some((p) => p.zone.state === "fix"), points: some(changesPoint), keywords: some(changesKeywords), marks: some(changesMark) };
 }
 
-/** The tabs at the top; time and position say what is left, saving is with them in every tab. */
-function renderTabs() {
-  const bar = $("tabs");
-  const all = counts(state.items), read = state.facts.size > 0 && !!state.folder;
-  const text = all.n ? [all.fixes && t("getFix", { n: num(all.fixes) }), all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) }), all.keywords && t("getKeywords", { n: num(all.keywords) }), all.marks && t("getMarks", { n: num(all.marks) })].filter(Boolean).join(", ") : read ? t("nothingToSave") : "";
+/** What is left to do in the whole folder; the same until the plan or an edit changes. */
+const tabCounts = memo(() => {
+  const read = state.facts.size > 0 && !!state.folder;
   // A photo still lacks a zone when it has none and none is coming.
   const noZone = read ? state.items.filter((i) => filters.zone(i) && i.files.some((f) => state.facts.get(f)?.taken) && !plansOf(i).some((p) => p.zone.state === "add" || p.zone.state === "fix")).length : 0;
   const wrong = read ? wrongZones().length : 0, noPoint = read ? state.items.filter((i) => pointOf(i) === null).length : 0;
+  return { all: counts(state.items), noZone, wrong, noPoint };
+}, () => [...basis(), state.folder, state.zone, settings.zones]);
+
+/** The tabs at the top; time and position say what is left, saving is with them in every tab. */
+function renderTabs() {
+  const bar = $("tabs");
+  const read = state.facts.size > 0 && !!state.folder, { all, noZone, wrong, noPoint } = tabCounts();
+  const text = all.n ? [all.fixes && t("getFix", { n: num(all.fixes) }), all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) }), all.keywords && t("getKeywords", { n: num(all.keywords) }), all.marks && t("getMarks", { n: num(all.marks) })].filter(Boolean).join(", ") : read ? t("nothingToSave") : "";
   const timeLeft = wrong ? t("st_wrong", { n: wrong }) : noZone ? t("st_noZone", { n: noZone }) : all.zones + all.fixes ? t("st_zoneComing", { n: all.zones + all.fixes }) : t("st_timeOk");
   const pointLeft = noPoint ? t("st_noPoint", { n: noPoint }) : all.points ? t("st_pointComing", { n: all.points }) : t("st_pointOk");
   const now = mode;

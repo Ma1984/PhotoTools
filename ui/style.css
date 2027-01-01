@@ -213,6 +213,10 @@ input[type="checkbox"] { margin: 0; }
 .photo .clock { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .day { grid-column: 1 / -1; font-weight: 600; padding: 12px 6px 2px; }
 .day:first-child { padding-top: 0; }
+/* With many photos only the rows near the view exist; empty space stands for the others. */
+.grid .space { grid-column: 1 / -1; flex: none; }
+.grid.virtual .day:first-child { padding-top: 12px; }
+.grid.virtual .photo { content-visibility: visible; }
 .day .dim { font-weight: 400; font-size: 12.5px; margin-left: 6px; }
 .bar-row { align-items: flex-start !important; }
 .sort .seg button { padding: 2px 10px; font-size: 13px; }
