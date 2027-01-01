@@ -5,15 +5,15 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering::Relaxed;
-use std::time::UNIX_EPOCH;
 
+use crate::cache::{self, Cache};
 use crate::exiftool::ExifTool;
 use crate::facts::{self, Facts};
 use crate::folder::{self, sidecar, Kind};
-use crate::{Error, Point, Result, Stamp};
+use crate::{Error, Point, Result};
 
 /// Grows when the index stores something new; an older index is then read again.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 /// The index is stored after this many files, so that an interrupted scan goes on where it stopped.
 const STEP: usize = 3000;
 
@@ -22,7 +22,7 @@ const STEP: usize = 3000;
 pub struct Entry {
     path: PathBuf,
     /// Size and time of the file and of its sidecar.
-    state: (u64, u64, u64, u64),
+    state: States,
     taken: Option<String>,
     zone: bool,
     point: Option<Point>,
@@ -72,17 +72,15 @@ pub struct Scan {
     pub cancelled: bool,
 }
 
-fn state(path: &Path) -> (u64, u64, u64, u64) {
-    let of = |p: &Path| {
-        let s = Stamp::of(p);
-        (s.map_or(0, |s| s.size), s.and_then(|s| s.time?.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as u64))
-    };
-    let (a, b) = of(path);
-    let (c, d) = if folder::kind(path) == Some(Kind::Raw) { of(&sidecar(path)) } else { (0, 0) };
-    (a, b, c, d)
+/// The file and its sidecar as they were when read.
+type States = (cache::State, cache::State);
+
+fn state(path: &Path) -> States {
+    let side = if folder::kind(path) == Some(Kind::Raw) { cache::state(&sidecar(path)) } else { None };
+    (cache::state(path), side)
 }
 
-fn entry(f: Facts, state: (u64, u64, u64, u64)) -> Entry {
+fn entry(f: Facts, state: States) -> Entry {
     Entry {
         state,
         taken: f.taken,
@@ -112,7 +110,7 @@ impl Library {
     }
 
     /// Finds the photos and reads those that are new or changed.
-    pub fn scan(&mut self, tool: &ExifTool, roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) -> Result<Scan> {
+    pub fn scan(&mut self, tool: &ExifTool, cache: Option<&Cache>, roots: &[PathBuf], progress: &(dyn Fn(usize, usize) + Sync)) -> Result<Scan> {
         let mut out = Scan::default();
         let mut listed: Vec<Vec<PathBuf>> = vec![];
         let mut seen = HashSet::new();
@@ -146,7 +144,7 @@ impl Library {
         let mut failed = None;
         for (i, step) in new.chunks(STEP).enumerate() {
             let names: Vec<PathBuf> = step.iter().map(|s| s.0.clone()).collect();
-            match facts::read(tool, &names, &|done| progress(old + i * STEP + done, total)) {
+            match facts::read(tool, cache, &names, &|done| progress(old + i * STEP + done, total)) {
                 Ok(facts) => {
                     out.read += facts.len();
                     known.extend(facts.into_iter().zip(step).map(|(f, s)| (f.path.clone(), entry(f, s.1))));

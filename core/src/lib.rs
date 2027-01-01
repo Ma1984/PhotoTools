@@ -7,6 +7,7 @@
 //!   stored in the backups, and only then does the copy take its place. See `save`.
 
 pub mod backup;
+pub mod cache;
 pub mod cities;
 pub mod exiftool;
 pub mod facts;
@@ -74,8 +75,8 @@ pub struct Stamp {
 
 impl Stamp {
     pub fn of(path: &std::path::Path) -> Option<Stamp> {
-        let m = std::fs::metadata(path).ok()?;
-        Some(Stamp { size: m.len(), time: m.modified().ok() })
+        let (size, nanos, _) = cache::state(path)?;
+        Some(Stamp { size, time: Some(std::time::UNIX_EPOCH + std::time::Duration::from_nanos(nanos)) })
     }
 }
 

@@ -3,6 +3,7 @@
 mod pictures;
 
 use photo_core::backup::{Backups, Set, Undone};
+use photo_core::cache::Cache;
 use photo_core::cities::{self, City};
 use photo_core::exiftool::{locate, ExifTool};
 use photo_core::facts::{self, Facts, Fix};
@@ -52,6 +53,9 @@ struct App {
     /// Stops the scan of the library.
     scanning: Mutex<Option<Arc<AtomicBool>>>,
     library_file: PathBuf,
+    /// What ExifTool said about files, on disk; made again when another ExifTool is chosen.
+    answers: Mutex<Option<Arc<Cache>>>,
+    answers_dir: PathBuf,
     /// Stops the reading or saving in progress.
     reading: Mutex<Arc<AtomicBool>>,
     saving: Mutex<Option<Arc<AtomicBool>>>,
@@ -81,6 +85,16 @@ impl App {
         ExifTool::new(locate(&self.settings.lock().unwrap().exiftool))
     }
 
+    /// The answers of this ExifTool that are kept.
+    fn answers(&self, tool: &ExifTool) -> Arc<Cache> {
+        let mut a = self.answers.lock().unwrap();
+        let fresh = Cache::new(&self.answers_dir, facts::tags(), &tool.path);
+        match &*a {
+            Some(c) if c.same(&fresh) => c.clone(),
+            _ => a.insert(Arc::new(fresh)).clone(),
+        }
+    }
+
     /// Asks the scan of the library to stop; false when there is none.
     fn stop_scan(&self) -> bool {
         let scanning = self.scanning.lock().unwrap();
@@ -105,7 +119,8 @@ impl App {
             files.iter().filter(|f| !known.get(*f).is_some_and(|k| k.error.is_none() && k.unchanged())).cloned().collect()
         };
         let last = Mutex::new(Instant::now());
-        let found = facts::read(tool, &new, &|done| {
+        let cache = self.answers(tool);
+        let found = facts::read(tool, Some(&cache), &new, &|done| {
             let mut last = last.lock().unwrap();
             if last.elapsed().as_millis() > 100 {
                 *last = Instant::now();
@@ -268,10 +283,14 @@ fn open_folder(app: State<App>, path: PathBuf, subfolders: bool) -> Result<Opene
 
 /// Reads the files of the open folder.
 #[tauri::command(async)]
-fn read_folder(window: AppHandle, app: State<App>) -> Result<Vec<Facts>, Fail> {
+fn read_folder(window: AppHandle, app: State<App>, fresh: Option<bool>) -> Result<Vec<Facts>, Fail> {
     let tool = app.exiftool();
     *app.reading.lock().unwrap() = tool.cancel.clone();
     let files = app.open.lock().unwrap().clone();
+    // Reloading reads everything again, also files that another program changed without changing their time.
+    if fresh == Some(true) {
+        forget(&app, files.iter());
+    }
     app.read(&window, &tool, &files, "read")
 }
 
@@ -333,9 +352,15 @@ fn save(window: AppHandle, app: State<App>) -> Result<Summary, Fail> {
 }
 
 fn forget<'a>(app: &App, files: impl Iterator<Item = &'a PathBuf>) {
-    let mut known = app.known.lock().unwrap();
-    for f in files {
-        known.remove(f);
+    let files: Vec<&PathBuf> = files.collect();
+    {
+        let mut known = app.known.lock().unwrap();
+        for f in &files {
+            known.remove(*f);
+        }
+    }
+    if let Some(c) = app.answers.lock().unwrap().clone() {
+        c.forget(files);
     }
 }
 
@@ -599,7 +624,8 @@ fn scan(window: &AppHandle, app: &App, roots: &[PathBuf]) -> Result<Scan, Fail> 
     // The map stays usable meanwhile, so the scan works on its own copy.
     let mut library = Library::load(&app.library_file);
     let last = Mutex::new(Instant::now());
-    let result = library.scan(&tool, roots, &|done, total| {
+    let cache = app.answers(&tool);
+    let result = library.scan(&tool, Some(&cache), roots, &|done, total| {
         let mut last = last.lock().unwrap();
         if last.elapsed().as_millis() > 100 {
             *last = Instant::now();
@@ -637,6 +663,9 @@ fn undo(window: AppHandle, app: State<App>, id: String) -> Result<Undone, Fail> 
         let _ = window.emit("progress", json!({ "phase": "undo", "done": done, "total": total }));
     });
     app.known.lock().unwrap().clear();
+    if let Ok(u) = &r {
+        forget(&app, u.paths.iter());
+    }
     *app.saving.lock().unwrap() = None;
     r.map_err(fail)
 }
@@ -705,7 +734,8 @@ fn learn_from_folder(window: AppHandle, app: State<App>, start: Option<String>) 
     let files: Vec<PathBuf> = l.items.into_iter().flat_map(|i| i.files).collect();
     let tool = app.exiftool();
     let last = Mutex::new(Instant::now());
-    let found = facts::read(&tool, &files, &|done| {
+    let cache = app.answers(&tool);
+    let found = facts::read(&tool, Some(&cache), &files, &|done| {
         let mut last = last.lock().unwrap();
         if last.elapsed().as_millis() > 100 {
             *last = Instant::now();
@@ -811,6 +841,8 @@ fn main() {
                 saving: Default::default(),
                 library: Mutex::new(Library::load(&data.join("library.json"))),
                 library_file: data.join("library.json"),
+                answers: Default::default(),
+                answers_dir: data.join("cache").join("facts"),
                 scanning: Default::default(),
                 unsaved: Default::default(),
                 moved: Default::default(),

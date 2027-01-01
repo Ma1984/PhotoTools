@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 
+use crate::cache::{self, Answer, Cache};
 use crate::exiftool::{arg, ExifTool};
 use crate::folder::{kind, sidecar, Kind};
 use crate::zone::{self, Local, TwiceHour, VideoTime};
@@ -90,11 +91,24 @@ const TAGS: &[&str] = &[
 ];
 const BATCH: usize = 60;
 
-/// Reads files, several at a time. `progress` gets the number of files finished.
-pub fn read(tool: &ExifTool, files: &[PathBuf], progress: &(dyn Fn(usize) + Sync)) -> Result<Vec<Facts>> {
-    let batches: Vec<&[PathBuf]> = files.chunks(BATCH).collect();
-    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
-    let results: Mutex<Vec<Option<Result<Vec<Facts>>>>> = Mutex::new((0..batches.len()).map(|_| None).collect());
+/// The arguments that files are read with; answers read with others are not used again.
+pub fn tags() -> &'static [&'static str] {
+    TAGS
+}
+
+/// Reads files, several at a time. `progress` gets the number of files finished. With a cache, files that did
+/// not change since they were read are not read again, and what is read is kept there.
+pub fn read(tool: &ExifTool, cache: Option<&Cache>, files: &[PathBuf], progress: &(dyn Fn(usize) + Sync)) -> Result<Vec<Facts>> {
+    let raw_side = |f: &Path| (kind(f) == Some(Kind::Raw)).then(|| sidecar(f));
+    let mut known = cache.map(|c| c.find(files, raw_side)).unwrap_or_default();
+    let todo: Vec<PathBuf> = files.iter().filter(|f| !known.contains_key(*f)).cloned().collect();
+    let cached = files.len() - todo.len();
+    if cached > 0 {
+        progress(cached);
+    }
+    let batches: Vec<&[PathBuf]> = todo.chunks(BATCH).collect();
+    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(cached));
+    let results: Mutex<Vec<Option<Result<Vec<(PathBuf, Answer)>>>>> = Mutex::new((0..batches.len()).map(|_| None).collect());
     let workers = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 4).min(batches.len());
     std::thread::scope(|s| {
         for _ in 0..workers {
@@ -110,46 +124,71 @@ pub fn read(tool: &ExifTool, files: &[PathBuf], progress: &(dyn Fn(usize) + Sync
             });
         }
     });
-    let results = results.into_inner().unwrap();
-    let mut out = Vec::with_capacity(files.len());
-    let mut missing = false;
-    for r in results {
+    let mut failed = None;
+    let mut new = vec![];
+    for r in results.into_inner().unwrap().into_iter().flatten() {
         match r {
-            Some(r) => out.extend(r?),
-            None => missing = true,
+            Ok(r) => new.extend(r),
+            Err(e) => failed = failed.or(Some(e)),
         }
     }
-    debug_assert!(!missing, "a skipped batch follows a failed one");
-    Ok(out)
+    // What was read before a failure or a cancel is kept all the same.
+    if let Some(c) = cache {
+        c.put(new.iter().filter(|(_, a)| a.file.is_some() && !a.main.is_empty()).cloned().collect());
+    }
+    if let Some(e) = failed {
+        return Err(e);
+    }
+    known.extend(new);
+    Ok(files.iter().map(|f| known.get(f).map_or_else(|| unread(f), |a| build(f, a))).collect())
 }
 
-fn read_batch(tool: &ExifTool, files: &[PathBuf]) -> Result<Vec<Facts>> {
-    // Stamps are taken first: a change while reading is then noticed before writing.
-    let stamps: Vec<_> = files
+fn unread(path: &Path) -> Facts {
+    Facts { path: path.into(), kind: kind(path), error: Some("cannot be read".into()), ..Default::default() }
+}
+
+/// The facts of a file from what ExifTool said about it.
+pub fn build(path: &Path, a: &Answer) -> Facts {
+    let stamp = |s: &crate::cache::State| {
+        s.map(|(size, nanos, _)| Stamp { size, time: Some(std::time::UNIX_EPOCH + std::time::Duration::from_nanos(nanos)) })
+    };
+    let mut f = Facts { path: path.into(), kind: kind(path), stamp: stamp(&a.file), sidecar: stamp(&a.side), ..Default::default() };
+    if a.main.is_empty() {
+        f.error = Some("cannot be read".into());
+    } else {
+        fill(&mut f, &a.main);
+    }
+    if let Some(m) = &a.sidecar {
+        overlay(&mut f, m);
+    }
+    f
+}
+
+fn read_batch(tool: &ExifTool, files: &[PathBuf]) -> Result<Vec<(PathBuf, Answer)>> {
+    // States are taken first: a change while reading is then noticed before writing.
+    let states: Vec<_> = files
         .iter()
         .map(|f| {
             let side = (kind(f) == Some(Kind::Raw)).then(|| sidecar(f)).filter(|s| s.exists());
-            (Stamp::of(f), side.as_deref().and_then(Stamp::of), side)
+            (cache::state(f), side.as_deref().and_then(cache::state), side)
         })
         .collect();
     let mut names: Vec<String> = files.iter().map(|f| arg(f)).collect();
-    names.extend(stamps.iter().filter_map(|s| s.2.as_deref()).map(arg));
-    let found: HashMap<String, Map<String, Value>> =
+    names.extend(states.iter().filter_map(|s| s.2.as_deref()).map(arg));
+    let mut found: HashMap<String, Map<String, Value>> =
         tool.json(TAGS, &names, None)?.into_iter().filter_map(|m| Some((m.get("SourceFile")?.as_str()?.to_string(), m))).collect();
-    let get = |p: &Path| found.get(&arg(p).replace('\\', if cfg!(windows) { "/" } else { "\\" }));
+    let mut take = |p: &Path| {
+        let mut m = found.remove(&arg(p).replace('\\', if cfg!(windows) { "/" } else { "\\" }))?;
+        m.remove("SourceFile");
+        Some(m)
+    };
     Ok(files
         .iter()
-        .zip(stamps)
-        .map(|(path, (stamp, side_stamp, side))| {
-            let mut f = Facts { path: path.clone(), kind: kind(path), stamp, sidecar: side_stamp, ..Default::default() };
-            match get(path) {
-                Some(m) => fill(&mut f, m),
-                None => f.error = Some("cannot be read".into()),
-            }
-            if let Some(m) = side.as_deref().and_then(get) {
-                overlay(&mut f, m);
-            }
-            f
+        .zip(states)
+        .map(|(path, (file, side_state, side))| {
+            let main = take(path).unwrap_or_default();
+            let sidecar = side.as_deref().and_then(&mut take);
+            (path.clone(), Answer { file, side: side_state, main, sidecar })
         })
         .collect())
 }
