@@ -312,8 +312,140 @@ fn lightroom_pick_zero_is_no_flag() {
     let s = d.save(&plan);
     assert_eq!(s.issues.len(), 0, "{:?}", s.issues);
     assert_eq!(d.tag("-XMP-xmp:Rating", "a.jpg"), "3");
-    assert_ne!(d.tag("-XMP-xmpDM:Pick", "a.jpg"), "1", "stars do not make a pick");
+    assert_eq!(d.tag("-XMP-xmpDM:Pick", "a.jpg"), "0", "stars leave Lightroom's flag as it was");
     assert!(d.read().iter().all(|f| f.flag == 0));
+}
+
+/// A sidecar as Lightroom Classic 13.2+ writes it with "Automatically write changes into XMP".
+fn lightroom_sidecar(attrs: &str) -> String {
+    format!(
+        r#"<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 7.0-c000 1.000000, 0000/00/00-00:00:00        ">
+ <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+  <rdf:Description rdf:about=""
+    xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+    xmlns:xmpDM="http://ns.adobe.com/xmp/1.0/DynamicMedia/"
+    xmlns:dc="http://purl.org/dc/elements/1.1/"
+    xmlns:lr="http://ns.adobe.com/lightroom/1.0/"
+    xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
+   xmp:ModifyDate="2026-07-20T18:02:11+02:00"
+   xmp:MetadataDate="2026-07-20T18:02:11+02:00"
+   {attrs}
+   crs:Version="16.5"
+   crs:ProcessVersion="15.4"
+   crs:WhiteBalance="As Shot"
+   crs:Exposure2012="+0.35"
+   crs:Shadows2012="+22"
+   crs:HasSettings="True">
+   <dc:subject>
+    <rdf:Bag>
+     <rdf:li>Jan</rdf:li>
+    </rdf:Bag>
+   </dc:subject>
+   <lr:hierarchicalSubject>
+    <rdf:Bag>
+     <rdf:li>Rodina|Jan</rdf:li>
+    </rdf:Bag>
+   </lr:hierarchicalSubject>
+  </rdf:Description>
+ </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>"#
+    )
+}
+
+/// Every tag of a file with its value, without the ones about the file itself.
+fn all_tags(d: &Desk, name: &str) -> BTreeMap<String, String> {
+    let p = d.path(name);
+    let out = d.tool.run(&["-charset", "filename=utf8", "-j", "-G1", "-a", "-n", p.to_str().unwrap()], None).unwrap();
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    v[0].as_object()
+        .unwrap()
+        .iter()
+        .filter(|(k, _)| !(k.starts_with("System:") || k.starts_with("ExifTool:") || k.starts_with("File:") || *k == "SourceFile"))
+        .map(|(k, v)| (k.clone(), v.to_string()))
+        .collect()
+}
+
+/// What differs between two dumps: tag → (before, after).
+fn changed(a: &BTreeMap<String, String>, b: &BTreeMap<String, String>) -> BTreeMap<String, (String, String)> {
+    let keys: std::collections::BTreeSet<_> = a.keys().chain(b.keys()).collect();
+    keys.into_iter()
+        .filter(|k| a.get(*k) != b.get(*k))
+        .map(|k| (k.clone(), (a.get(k).cloned().unwrap_or_default(), b.get(k).cloned().unwrap_or_default())))
+        .collect()
+}
+
+/// Stars, flags and labels as Lightroom Classic writes them are read as Lightroom shows them, and one change
+/// in PhotoTools writes that change alone: the develop settings, keywords and the rest of the sidecar stay.
+#[test]
+fn lightroom_sidecars_read_right_and_only_the_change_is_written() {
+    // (what Lightroom wrote, what Lightroom shows: stars, flag, label)
+    let cases: [(&str, (u8, i8, &str)); 7] = [
+        (r#"xmp:Rating="0" xmpDM:pick="0""#, (0, 0, "")),
+        (r#"xmp:Rating="3" xmp:Label="Red" xmpDM:pick="0""#, (3, 0, "Red")),
+        (r#"xmp:Rating="5" xmpDM:pick="1" xmpDM:good="true""#, (5, 1, "")),
+        (r#"xmp:Rating="2" xmp:Label="Blue" xmpDM:pick="-1" xmpDM:good="false""#, (2, -1, "Blue")),
+        // Lightroom before 13.2 wrote no flags at all.
+        (r#"xmp:Rating="4" xmp:Label="Green""#, (4, 0, "Green")),
+        // Bridge rejects with -1 stars.
+        (r#"xmp:Rating="-1""#, (0, -1, "")),
+        (r#"xmp:Label="Yellow""#, (0, 0, "Yellow")),
+    ];
+    // (the change, the tags it may change)
+    type Change = fn(&mut Mark);
+    let changes: [(&str, Change, &[&str]); 5] = [
+        ("stars", |m| m.rating = if m.rating == 4 { 1 } else { 4 }, &["XMP-xmp:Rating"]),
+        ("label", |m| m.label = if m.label == "Purple" { "Red".into() } else { "Purple".into() }, &["XMP-xmp:Label"]),
+        ("pick", |m| m.flag = if m.flag == 1 { 0 } else { 1 }, &["XMP-xmpDM:Pick", "XMP-xmpDM:Good", "XMP-xmp:Rating"]),
+        ("reject", |m| m.flag = if m.flag == -1 { 0 } else { -1 }, &["XMP-xmpDM:Pick", "XMP-xmpDM:Good", "XMP-xmp:Rating"]),
+        ("nothing", |_| {}, &[]),
+    ];
+    let allowed_always = ["XMP-xmp:MetadataDate", "XMP-x:XMPToolkit"];
+    for (attrs, want) in cases {
+        for (what, change, may) in changes {
+            let d = Desk::new(&[("tiny.orf", "b.ORF"), ("tiny.jpg", "a.jpg")]);
+            std::fs::write(d.path("b.xmp"), lightroom_sidecar(attrs)).unwrap();
+            // The same in a JPG, as Lightroom saves it into the file. ExifTool reads % in the name of a source
+            // as a format code, so the copy comes from outside the folder.
+            let source = d.photos.parent().unwrap().join("lightroom.xmp");
+            std::fs::write(&source, lightroom_sidecar(attrs)).unwrap();
+            d.exif(&["-tagsFromFile", source.to_str().unwrap(), "-XMP:all"], "a.jpg");
+            assert!(!all_tags(&d, "a.jpg").is_empty() && all_tags(&d, "a.jpg").contains_key("XMP-crs:Version"));
+            let raw_before = std::fs::read(d.path("b.ORF")).unwrap();
+            let before = [all_tags(&d, "b.xmp"), all_tags(&d, "a.jpg")];
+            let facts = d.read();
+            let mut marks = HashMap::new();
+            for f in &facts {
+                assert_eq!((f.rating, f.flag, f.label.as_str()), want, "{attrs}: {}", f.path.display());
+                let mut m = Mark { rating: f.rating, flag: f.flag, label: f.label.clone() };
+                change(&mut m);
+                marks.insert(f.path.clone(), m);
+            }
+            let zones = BTreeMap::new();
+            let wished = marks.clone();
+            let plan = plan::make(&facts, &Wishes { marks, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+            let s = d.save(&plan);
+            assert!(s.issues.is_empty(), "{attrs} {what}: {:?}", s.issues);
+            assert_eq!(std::fs::read(d.path("b.ORF")).unwrap(), raw_before, "the raw file is never written");
+            for (i, name) in ["b.xmp", "a.jpg"].iter().enumerate() {
+                let diff = changed(&before[i], &all_tags(&d, name));
+                for k in diff.keys() {
+                    // Stars replace the -1 of Bridge, so its rejection moves into the flag.
+                    let bridge = what == "stars" && attrs.contains(r#"Rating="-1""#) && k.starts_with("XMP-xmpDM:");
+                    assert!(may.contains(&k.as_str()) || allowed_always.contains(&k.as_str()) || bridge, "{attrs} {what} {name}: {k} changed: {diff:?}");
+                }
+                if what == "nothing" {
+                    assert!(diff.is_empty(), "{attrs} {name}: {diff:?}");
+                }
+            }
+            // And it reads back as what was wished.
+            for f in d.read() {
+                let w = &wished[&f.path];
+                assert_eq!((f.rating, f.flag, f.label.as_str()), (w.rating, w.flag, w.label.as_str()), "{attrs} {what}: {}", f.path.display());
+            }
+        }
+    }
 }
 
 /// What Martin's Olympus and iPhone give: raw with a sidecar, HEIC and DNG with everything in the file.
