@@ -64,6 +64,8 @@ pub struct Facts {
     pub rating: u8,
     /// 1 picked, -1 rejected, 0 neither: the flags of Lightroom, `xmpDM:pick`.
     pub flag: i8,
+    /// The text of the color label, `xmp:Label`, such as `Red`; empty without one.
+    pub label: String,
     /// The file has IPTC keywords, which have to agree with the others.
     #[serde(skip)]
     pub iptc_keywords: bool,
@@ -86,7 +88,7 @@ const TAGS: &[&str] = &[
     "-GPSLatitude#", "-GPSLatitudeRef#", "-GPSLongitude#", "-GPSLongitudeRef#", "-GPSAltitude#", "-GPSCoordinates#", "-GPSPosition#",
     "-DateCreated", "-TimeCreated", "-DigitalCreationDate", "-DigitalCreationTime", "-IPTCDigest",
     "-SubSecTimeOriginal", "-Artist", "-Creator", "-By-line", "-Subject", "-HierarchicalSubject", "-Keywords", "-CodedCharacterSet#",
-    "-XMP:Rating#", "-EXIF:Rating#", "-XMP:Pick#", "-XMP:Good#",
+    "-XMP:Rating#", "-EXIF:Rating#", "-XMP:Pick#", "-XMP:Good#", "-XMP:Label",
 ];
 const BATCH: usize = 60;
 
@@ -261,6 +263,11 @@ fn marks(m: &Map<String, Value>) -> Option<(u8, i8)> {
     Some((r.clamp(0.0, 5.0).round() as u8, flag))
 }
 
+/// The color label as Lightroom and Bridge write it: the name of the label in their set, not a color.
+fn label(m: &Map<String, Value>) -> Option<String> {
+    text(m, "XMP", "Label").map(|l| l.trim().to_string())
+}
+
 fn exif_point(m: &Map<String, Value>) -> Option<Point> {
     let signed = |tag: &str, negative: &str| {
         let v = number(m, "EXIF", tag)?;
@@ -321,6 +328,7 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
     f.author = author(m);
     f.keywords = keywords(m).unwrap_or_default();
     (f.rating, f.flag) = marks(m).unwrap_or_default();
+    f.label = label(m).unwrap_or_default();
     f.iptc_keywords = m.contains_key("IPTC:Keywords");
     // ExifTool writes 0x1b 0x25 0x47 as the text `\x1b%G`.
     f.iptc_utf8 = m.get("IPTC:CodedCharacterSet").and_then(Value::as_str).is_some_and(|c| c.contains("%G"));
@@ -370,6 +378,9 @@ fn overlay(f: &mut Facts, m: &Map<String, Value>) {
     }
     if let Some((r, flag)) = marks(m) {
         (f.rating, f.flag) = (r, flag);
+    }
+    if let Some(l) = label(m) {
+        f.label = l;
     }
     if let Some(d) = f.dates.iter().find(|d| d.tag == "XMP-exif:DateTimeOriginal" || d.tag == "XMP-photoshop:DateCreated") {
         f.fraction = d.fraction.clone();
@@ -514,6 +525,12 @@ mod tests {
         let mut f = facts("a.orf", json!({ "EXIF:Rating": 1 }));
         overlay(&mut f, json!({ "XMP:Rating": 5, "XMP:Pick": 1 }).as_object().unwrap());
         assert_eq!((f.rating, f.flag), (5, 1));
+        let mut f = facts("a.orf", json!({ "XMP:Label": "Red" }));
+        assert_eq!(f.label, "Red");
+        overlay(&mut f, json!({ "XMP:Label": " Modrá " }).as_object().unwrap());
+        assert_eq!(f.label, "Modrá");
+        overlay(&mut f, json!({ "XMP:Rating": 1 }).as_object().unwrap());
+        assert_eq!(f.label, "Modrá", "a sidecar without a label keeps it");
     }
 
     #[test]

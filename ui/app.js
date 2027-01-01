@@ -226,7 +226,7 @@ const visible = () => inOrder(state.items.filter((i) => filters[state.filter](i)
 /* ---------- filters, the same in every tab ---------- */
 
 /** What the photos are filtered by; an empty value lets everything through. */
-const vf = { name: "", dayFrom: "", dayTo: "", kind: "", camera: "", lens: "", isoMin: "", isoMax: "", aperture: "", focal: "", shutter: "", stars: "", keyword: "", point: "" };
+const vf = { name: "", dayFrom: "", dayTo: "", kind: "", camera: "", lens: "", isoMin: "", isoMax: "", aperture: "", focal: "", shutter: "", stars: "", label: "", keyword: "", point: "" };
 const clearView = () => Object.keys(vf).forEach((k) => (vf[k] = ""));
 const factOf = (item, k) => item.files.map((f) => state.facts.get(f)).find((x) => x?.[k] != null)?.[k];
 const isVideo = (item) => item.kind.startsWith("video");
@@ -255,6 +255,7 @@ function viewMatch(i) {
   if (vf.focal && String(factOf(i, "focal")) !== vf.focal) return false;
   if (vf.shutter && factOf(i, "shutter") !== vf.shutter) return false;
   if (vf.stars && (vf.stars === "0" ? markOf(i).rating > 0 : markOf(i).rating < +vf.stars)) return false;
+  if (vf.label && colorOf(markOf(i).label) !== vf.label) return false;
   if (vf.keyword) {
     const k = keywordsOf(i);
     if (vf.keyword === "-" ? k.size : !k.has(lower(vf.keyword))) return false;
@@ -297,6 +298,8 @@ function filterList() {
     { keys: ["shutter"], label: t("d_shutter"), options: valuesOf("shutter").map((v) => [v, v + " s"]) },
     { keys: ["focal"], label: t("d_focal"), options: valuesOf("focal").map((v) => [String(v), focalText(v)]) },
     { keys: ["stars"], label: t("rating"), options: [["0", t("vf_noStars")], ...[1, 2, 3, 4, 5].map((n) => [String(n), stars(n) + (n < 5 ? " " + t("vf_orMore") : "")])], always: true },
+    // Only where some photo has a label; every color is offered then, as in Lightroom.
+    { keys: ["label"], label: t("label"), options: !state.items.some((i) => markOf(i).label) ? [] : [...LABELS.map(([name, c]) => [c, t("c_" + c)]), ...(state.items.some((i) => colorOf(markOf(i).label) === "other") ? [["other", t("c_other")]] : []), ["-", t("vf_noLabel")]] },
     { keys: ["keyword"], label: t("keywords"), options: words.length ? [["-", t("vf_noKeywords")], ...words.map((k) => [k, keyText(k)])] : [] },
     { keys: ["point"], label: t("position"), options: points.some(Boolean) && points.some((p) => p === null) ? [["yes", t("vf_withPoint")], ["no", t("vf_noPoint")]] : [] },
   ];
@@ -753,10 +756,19 @@ const seen = new IntersectionObserver((list) => {
   for (const e of list) {
     if (!e.isIntersecting) continue;
     seen.unobserve(e.target);
-    const img = h("img", { alt: "", draggable: false, onerror: () => img.remove(), src: thumb(e.target.dataset.path) });
+    const path = e.target.dataset.path;
+    const img = h("img", { alt: "", draggable: false, onerror: () => { img.remove(); if (/\.(heic|heif|hif)$/i.test(path)) heifMissing(); }, src: thumb(path) });
     e.target.prepend(img);
   }
 }, { rootMargin: "300px" });
+
+/** HEIC pictures need a decoder of the system; once a session it says where to get one. */
+let heifTold = false;
+function heifMissing() {
+  if (heifTold) return;
+  heifTold = true;
+  note(t(/Windows/.test(navigator.userAgent) ? "heifWindows" : "heifLinux"));
+}
 
 function cell(item) {
   const pic = h("div.pic", {}, h("span.badge", {}, item.badge));
@@ -899,7 +911,7 @@ function update() {
     el.querySelector(".mark")?.remove();
     if (mode === "view") {
       const m = markOf(item), fresh = item.files.some((f) => state.marks.has(f));
-      if (m.rating || m.flag) el.firstChild.append(h("span.mark" + (fresh ? ".add" : "") + (m.flag < 0 ? ".no" : ""), { title: markText(m) }, m.flag > 0 ? icon("flag") : m.flag < 0 ? icon("cross") : "", m.rating ? h("span", {}, stars(m.rating)) : ""));
+      if (m.rating || m.flag || m.label) el.firstChild.append(h("span.mark" + (fresh ? ".add" : "") + (m.flag < 0 ? ".no" : ""), { title: markText(m) }, m.label ? h("i.dot.c-" + colorOf(m.label)) : "", m.flag > 0 ? icon("flag") : m.flag < 0 ? icon("cross") : "", m.rating ? h("span", {}, stars(m.rating)) : ""));
     }
     el.lastChild.replaceChildren(...cellState(item).filter(Boolean));
     el.querySelector(".clock").textContent = localTime(item)?.slice(11, 16) ?? "";
@@ -1028,6 +1040,7 @@ addEventListener("keydown", (e) => {
   else if (e.key === "Delete" && mode !== "place" && state.selected.size) deletePhotos();
   else if (mode === "view" && !ctrl && !e.altKey && /^[0-5]$/.test(e.key) && state.selected.size) markSelected({ rating: +e.key });
   else if (mode === "view" && !ctrl && !e.altKey && ["p", "x", "u"].includes(key) && state.selected.size) markSelected({ flag: { p: 1, x: -1, u: 0 }[key] });
+  else if (mode === "view" && !ctrl && !e.altKey && /^[6-9]$/.test(e.key) && state.selected.size) labelSelected(LABELS[e.key - 6][0]);
   else if (mode === "view" && !ctrl && !e.altKey && (key === "g" || key === "m") && state.folder && !!settings.viewMap !== (key === "m")) setViewMap(key === "m");
   else if (e.key === "F5") reload();
   else if (e.key === "F1") showKeys();
@@ -1096,7 +1109,10 @@ function photoMenu(e, item) {
     ...(mode === "view" ? [["-"],
       [t("pick"), () => markSelected({ flag: 1 }), "P"],
       [t("reject"), () => markSelected({ flag: -1 }), "X"],
-      [t("unflag"), () => markSelected({ flag: 0 }), "U", ![...state.selected].some((i) => markOf(i).flag)]] : []),
+      [t("unflag"), () => markSelected({ flag: 0 }), "U", ![...state.selected].some((i) => markOf(i).flag)],
+      ["-"],
+      ...LABELS.map(([name, c], n) => [t("c_" + c), () => labelSelected(name), n < 4 ? String(n + 6) : ""]),
+      [t("labelNone"), () => labelSelected(""), "", ![...state.selected].some((i) => markOf(i).label)]] : []),
     ...(mode === "time" ? [["-"], [t("fixTitle"), () => fixDialog()]] : []),
     ["-"],
     [t("moveTo", { n: state.selected.size }) + "…", moveSelected],
@@ -2066,14 +2082,43 @@ function renderKeywords() {
 
 /* ---------- stars and flags ---------- */
 
-/** The stars and the flag an item will have: `{ rating, flag }`; flag 1 picked, -1 rejected. */
+/** The stars, the flag and the color label an item will have: `{ rating, flag, label }`; flag 1 picked, -1 rejected. */
 function markOf(item) {
   for (const f of item.files) if (state.marks.has(f)) return state.marks.get(f);
   const facts = item.files.map((f) => state.facts.get(f)).filter(Boolean);
-  return { rating: Math.max(0, ...facts.map((x) => x.rating ?? 0)), flag: facts.find((x) => x.flag)?.flag ?? 0 };
+  return { rating: Math.max(0, ...facts.map((x) => x.rating ?? 0)), flag: facts.find((x) => x.flag)?.flag ?? 0, label: facts.find((x) => x.label)?.label ?? "" };
 }
 const stars = (n) => "★".repeat(n);
-const markText = (m) => [m.rating ? stars(m.rating) : "", m.flag > 0 ? t("picked") : m.flag < 0 ? t("rejected") : ""].filter(Boolean).join(" · ");
+const markText = (m) => [m.label ? labelText(m.label) : "", m.rating ? stars(m.rating) : "", m.flag > 0 ? t("picked") : m.flag < 0 ? t("rejected") : ""].filter(Boolean).join(" · ");
+
+/**
+ * Color labels as Lightroom Classic in English writes them, with keys 6–9 as there.
+ * Lightroom knows a label by its text in its label set; other texts it shows as a white label.
+ */
+const LABELS = [["Red", "red"], ["Yellow", "yellow"], ["Green", "green"], ["Blue", "blue"], ["Purple", "purple"]];
+/** Names that other programs and languages give the same colors: Bridge, Czech and German Lightroom. */
+const LABEL_NAMES = {
+  red: ["red", "select", "červená", "rot"],
+  yellow: ["yellow", "second", "žlutá", "gelb"],
+  green: ["green", "approved", "zelená", "grün"],
+  blue: ["blue", "review", "modrá", "blau"],
+  purple: ["purple", "to do", "fialová", "lila"],
+};
+/** `red` … `purple`, `other` for a label of another set, "-" for none. */
+function colorOf(label) {
+  if (!label) return "-";
+  const l = label.trim().toLowerCase();
+  return Object.keys(LABEL_NAMES).find((c) => LABEL_NAMES[c].includes(l)) ?? "other";
+}
+const labelText = (label) => { const c = colorOf(label); return c === "other" ? `${t("c_other")}: ${label}` : t("c_" + c); };
+
+/** Gives the selected photos a color label; the same label again takes it away, as 6–9 do in Lightroom. */
+function labelSelected(name) {
+  const items = markable();
+  if (!items.length) return;
+  if (name && items.every((i) => colorOf(markOf(i).label) === colorOf(name))) name = "";
+  markSelected({ label: name });
+}
 const markable = () => [...state.selected].filter((i) => i.files.some((f) => state.facts.has(f) && !state.facts.get(f).error));
 
 /** Gives the selected photos stars or a flag, as in Lightroom: 0–5, P, X, U. */
@@ -2087,13 +2132,14 @@ function markSelected(change) {
     for (const f of i.files) {
       const x = state.facts.get(f);
       if (!x || x.error) continue;
-      if ((x.rating ?? 0) === m.rating && (x.flag ?? 0) === m.flag) state.marks.delete(f);
+      if ((x.rating ?? 0) === m.rating && (x.flag ?? 0) === m.flag && (x.label ?? "") === m.label) state.marks.delete(f);
       else state.marks.set(f, m);
     }
   }));
   replan();
   const n = items.length;
-  note("rating" in change ? (change.rating ? t("ratedN", { n, stars: stars(change.rating) }) : t("unratedN", { n })) : t(change.flag > 0 ? "pickedN" : change.flag < 0 ? "rejectedN" : "unflaggedN", { n }));
+  if ("label" in change) note(change.label ? t("labeledN", { n, label: labelText(change.label) }) : t("unlabeledN", { n }));
+  else note("rating" in change ? (change.rating ? t("ratedN", { n, stars: stars(change.rating) }) : t("unratedN", { n })) : t(change.flag > 0 ? "pickedN" : change.flag < 0 ? "rejectedN" : "unflaggedN", { n }));
 }
 
 const markTitle = h("h2"), markRow = h("div.marks");
@@ -2105,12 +2151,16 @@ function renderMarks() {
   if (!items.length) return;
   const all = items.map(markOf), same = (k) => all.every((m) => m[k] === all[0][k]);
   const rating = same("rating") ? all[0].rating : -1, flag = same("flag") ? all[0].flag : null;
+  const color = all.every((m) => colorOf(m.label) === colorOf(all[0].label)) ? colorOf(all[0].label) : null;
   markRow.replaceChildren(
     h("div.stars", { role: "group", "aria-label": t("rating") }, [1, 2, 3, 4, 5].map((n) => h("button.star" + (n <= rating ? ".on" : ""), { type: "button", title: t("starsN", { n }) + ` (${n})`, "aria-label": t("starsN", { n }), "aria-pressed": String(n === rating), onclick: () => markSelected({ rating: n === rating ? 0 : n }) }, "★")),
       rating === -1 ? h("small.dim", {}, t("markMixed")) : ""),
     h("div.flags", {},
       h("button.btn.small.with-icon.flag-pick" + (flag === 1 ? ".on" : ""), { type: "button", title: t("pickTip") + " (P)", "aria-pressed": String(flag === 1), onclick: () => markSelected({ flag: 1 }) }, icon("flag"), t("pick")),
-      h("button.btn.small.with-icon.flag-reject" + (flag === -1 ? ".on" : ""), { type: "button", title: t("rejectTip") + " (X)", "aria-pressed": String(flag === -1), onclick: () => markSelected({ flag: -1 }) }, icon("cross"), t("reject"))));
+      h("button.btn.small.with-icon.flag-reject" + (flag === -1 ? ".on" : ""), { type: "button", title: t("rejectTip") + " (X)", "aria-pressed": String(flag === -1), onclick: () => markSelected({ flag: -1 }) }, icon("cross"), t("reject"))),
+    h("div.labels", { role: "group", "aria-label": t("label") },
+      LABELS.map(([name, c], n) => h("button.swatch.c-" + c + (color === c ? ".on" : ""), { type: "button", title: t("c_" + c) + (n < 4 ? ` (${n + 6})` : ""), "aria-label": t("c_" + c), "aria-pressed": String(color === c), onclick: () => labelSelected(name) })),
+      color === "other" ? h("small.dim", { title: all[0].label }, labelText(all[0].label)) : color === null ? h("small.dim", {}, t("markMixed")) : ""));
 }
 
 /* ---------- a keyword in all photos of the folder ---------- */
@@ -2480,7 +2530,7 @@ async function openSettings() {
 /* ---------- help and the first start ---------- */
 
 const KEYS = [["Ctrl+S", "k_save"], ["Ctrl+Z · Ctrl+Y", "k_undo"], ["Ctrl+A · Esc", "k_select"], ["Ctrl / Shift + click", "k_more"], ["←  →  ↑  ↓", "k_move"],
-  ["Space", "k_large"], ["0 … 5", "k_rate"], ["P · X · U", "k_flag"], ["G · M", "k_grid"], ["Del", "k_delete"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Ctrl+Shift+C · V", "k_kwCopy"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["Alt+← →", "k_tabs"], ["F5", "k_reload"], ["F1", "k_keys"]];
+  ["Space", "k_large"], ["0 … 5", "k_rate"], ["P · X · U", "k_flag"], ["6 … 9", "k_label"], ["G · M", "k_grid"], ["Del", "k_delete"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Ctrl+Shift+C · V", "k_kwCopy"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["Alt+← →", "k_tabs"], ["F5", "k_reload"], ["F1", "k_keys"]];
 function showKeys() {
   if (document.querySelector("dialog") || tour.on) return;
   dialog(".keys", h("h2", {}, t("help")),

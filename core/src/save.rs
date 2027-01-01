@@ -363,7 +363,7 @@ fn intended(f: &FilePlan, key: &str) -> bool {
             "IPTCDigest" => f.facts.iptc_digest && f.iptc_keywords(),
             _ => false,
         };
-    let mark = f.marks() && matches!(key, "XMP-xmp:Rating" | "XMP-xmpDM:Pick" | "XMP-xmpDM:Good");
+    let mark = f.marks() && matches!(key, "XMP-xmp:Rating" | "XMP-xmpDM:Pick" | "XMP-xmpDM:Good" | "XMP-xmp:Label");
     zone || fix || keywords || mark || f.moves() && tag.starts_with("GPS")
 }
 

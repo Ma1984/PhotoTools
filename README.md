@@ -57,11 +57,21 @@ Select photos and the panel shows their keywords; one that only some of them hav
 
 Photos get each keyword as a path in `lr:hierarchicalSubject`, which Lightroom Classic reads, and every name on the path in `dc:subject`, which Lightroom with local folders and other programs read. IPTC `Keywords` are rewritten only where a file already has them.
 
+## Stars, flags and color labels
+
+In *View*, 0 to 5 give stars, P, X and U pick, reject or take the flag away, and 6 to 9 give the color labels red, yellow, green and blue, as in Lightroom; purple is in the panel. The same key again takes a label away. Filters find photos by stars and by label.
+
+They are written as Lightroom Classic writes them: `xmp:Rating`, `xmpDM:pick` and `xmpDM:good`, and the label as its English name in `xmp:Label` (`Red`, `Yellow`, `Green`, `Blue`, `Purple`). Lightroom knows a label only by that text, so a Lightroom in another language shows it as a white label. Labels of Bridge and of a Czech or German Lightroom are read as their colors, and are kept until you change them.
+
+## Phones and cameras
+
+Photos of an iPhone (HEIC, HEIF, DNG) keep everything in the file, as Lightroom Classic does with them. Olympus raw files (ORF) get a sidecar. HEIC previews need the system decoder: on Windows the *HEIF Image Extensions* and *HEVC Video Extensions* from the Microsoft Store, on Linux libheif (`heif-dec`). Without them a HEIC photo has no preview, but everything else works.
+
 ## What is written
 
 | Files | Time zone | Position |
 |---|---|---|
-| JPEG, HEIC, TIFF, DNG, PNG | EXIF `OffsetTime`, `OffsetTimeOriginal`, `OffsetTimeDigitized` | EXIF GPS; XMP only if it is already there |
+| JPEG, HEIC, HEIF, TIFF, DNG, PNG | EXIF `OffsetTime`, `OffsetTimeOriginal`, `OffsetTimeDigitized` | EXIF GPS; XMP only if it is already there |
 | MP4, MOV, M4V, 3GP | QuickTime `CreationDate` and XMP `DateTimeOriginal` | XMP, QuickTime `GPSCoordinates` |
 | Raw files (ORF, CR3, NEF, ARW, …) | XMP `DateTimeOriginal`, `DateCreated` in the sidecar `NAME.xmp` | XMP in the sidecar |
 
