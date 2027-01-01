@@ -20,7 +20,7 @@ pub enum Kind {
 pub fn kind(path: &Path) -> Option<Kind> {
     let ext = path.extension()?.to_str()?.to_ascii_lowercase();
     Some(match ext.as_str() {
-        "jpg" | "jpeg" | "dng" | "tif" | "tiff" | "heic" | "heif" | "png" => Kind::Photo,
+        "jpg" | "jpeg" | "dng" | "tif" | "tiff" | "heic" | "heif" | "hif" | "png" => Kind::Photo,
         "orf" | "ori" | "cr2" | "cr3" | "crw" | "nef" | "nrw" | "arw" | "srf" | "sr2" | "rw2" | "rwl" | "raf" | "pef" | "srw" | "erf"
         | "3fr" | "iiq" | "x3f" | "mos" | "mrw" => Kind::Raw,
         "mp4" | "mov" | "m4v" | "3gp" | "3g2" => Kind::Video,

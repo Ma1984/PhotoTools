@@ -1,6 +1,7 @@
 //! Serves pictures to the window: thumbnails of photos and tiles of the map.
 
 use photo_core::exiftool::ExifTool;
+use photo_core::folder::Kind;
 use photo_core::thumbs::{self, Found, Thumbs};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex};
@@ -33,6 +34,7 @@ type Wanted = (usize, PathBuf, UriSchemeResponder);
 pub struct Pictures {
     photos: Arc<Stack<Job>>,
     tiles: Arc<Stack<Job>>,
+    videos: Arc<Stack<Job>>,
     embedded: Arc<Stack<Wanted>>,
     /// Small pictures and large ones.
     thumbs: [Arc<Thumbs>; 2],
@@ -83,7 +85,29 @@ impl Pictures {
             });
         }
         let cores = std::thread::available_parallelism().map_or(2, |n| n.get());
-        Pictures { photos: pool(cores.clamp(2, 6)), tiles: pool(4), embedded, thumbs, tile_dir: cache.join("tiles"), http: config.into() }
+        Pictures { photos: pool(cores.clamp(2, 6)), tiles: pool(4), videos: pool(3), embedded, thumbs, tile_dir: cache.join("tiles"), http: config.into() }
+    }
+
+    /// A part of a video for the player, which asks for one part after another.
+    pub fn video(&self, file: PathBuf, range: Option<String>, to: UriSchemeResponder) {
+        if !matches!(photo_core::folder::kind(&file), Some(Kind::Video | Kind::VideoReadOnly)) {
+            return respond(to, None);
+        }
+        self.videos.push(Box::new(move || {
+            let r = read_part(&file, range.as_deref()).map(|(data, from, to, total)| {
+                Response::builder()
+                    .status(206)
+                    .header(header::CONTENT_TYPE, video_type(&file))
+                    .header(header::ACCEPT_RANGES, "bytes")
+                    .header(header::CONTENT_RANGE, format!("bytes {from}-{to}/{total}"))
+                    .header(header::CONTENT_LENGTH, data.len())
+                    .body(data)
+            });
+            match r {
+                Ok(r) => to.respond(r.unwrap()),
+                Err(status) => to.respond(Response::builder().status(status).header(header::CONTENT_RANGE, "bytes */0").body(vec![]).unwrap()),
+            }
+        }));
     }
 
     /// `path` of the address, already decoded: `thumb/<file>`, `view/<file>` or `tile/<map>/<z>/<x>/<y>`.
@@ -108,6 +132,45 @@ impl Pictures {
         } else {
             respond(to, None);
         }
+    }
+}
+
+/// The most that one answer carries; the player asks again for the rest.
+const PART: u64 = 8 << 20;
+
+/// `bytes=10-`, `bytes=10-20` or `bytes=-500` as first and last byte, at most `PART` long.
+fn part(range: Option<&str>, total: u64) -> Option<(u64, u64)> {
+    if total == 0 {
+        return None;
+    }
+    let (a, b) = match range {
+        None => ("0", ""),
+        Some(r) => r.trim().strip_prefix("bytes=")?.split(',').next()?.trim().split_once('-')?,
+    };
+    let (from, to) = match (a.trim(), b.trim()) {
+        ("", n) => (total.saturating_sub(n.parse().ok()?), total - 1),
+        (a, "") => (a.parse().ok()?, total - 1),
+        (a, b) => (a.parse().ok()?, b.parse::<u64>().ok()?.min(total - 1)),
+    };
+    (from <= to && from < total).then(|| (from, to.min(from + PART - 1)))
+}
+
+fn read_part(file: &Path, range: Option<&str>) -> Result<(Vec<u8>, u64, u64, u64), u16> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut f = std::fs::File::open(file).map_err(|_| 404u16)?;
+    let total = f.metadata().map_err(|_| 404u16)?.len();
+    let (from, to) = part(range, total).ok_or(416u16)?;
+    let mut data = vec![0; (to - from + 1) as usize];
+    f.seek(SeekFrom::Start(from)).and_then(|_| f.read_exact(&mut data)).map_err(|_| 500u16)?;
+    Ok((data, from, to, total))
+}
+
+/// The engines look inside the file; the type only has to be one that they play.
+fn video_type(file: &Path) -> &'static str {
+    match file.extension().unwrap_or_default().to_string_lossy().to_lowercase().as_str() {
+        "mts" | "m2ts" => "video/mp2t",
+        "avi" => "video/x-msvideo",
+        _ => "video/mp4",
     }
 }
 
@@ -161,6 +224,34 @@ fn respond(to: UriSchemeResponder, data: Option<Vec<u8>>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parts_of_a_video() {
+        assert_eq!(part(None, 100), Some((0, 99)));
+        assert_eq!(part(Some("bytes=0-"), 100), Some((0, 99)));
+        assert_eq!(part(Some("bytes=10-19"), 100), Some((10, 19)));
+        assert_eq!(part(Some("bytes=90-500"), 100), Some((90, 99)));
+        assert_eq!(part(Some("bytes=-30"), 100), Some((70, 99)));
+        assert_eq!(part(Some("bytes=-300"), 100), Some((0, 99)));
+        assert_eq!(part(Some("bytes=0-"), 3 * PART), Some((0, PART - 1)), "a long video comes in parts");
+        for bad in ["bytes=100-", "bytes=20-10", "items=0-1", "bytes=a-", "bytes=5"] {
+            assert_eq!(part(Some(bad), 100), None, "{bad}");
+        }
+        assert_eq!(part(None, 0), None);
+    }
+
+    #[test]
+    fn a_part_from_the_disk() {
+        let dir = std::env::temp_dir().join(format!("pt-part-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("a.mp4");
+        std::fs::write(&file, b"0123456789").unwrap();
+        assert_eq!(read_part(&file, Some("bytes=2-4")), Ok((b"234".to_vec(), 2, 4, 10)));
+        assert_eq!(read_part(&file, Some("bytes=20-")), Err(416));
+        assert_eq!(read_part(&dir.join("none.mp4"), None), Err(404));
+        assert_eq!(video_type(&file), "video/mp4");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn tile_addresses() {

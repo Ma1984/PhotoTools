@@ -2,6 +2,7 @@
 //! PHOTOTOOLS_SAMPLES can name a folder with photos of many cameras; all of them are then saved and taken back.
 
 use photo_core::backup::Backups;
+use photo_core::cache::Cache;
 use photo_core::exiftool::{locate, ExifTool};
 use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder;
@@ -29,6 +30,8 @@ struct Desk {
     backups: Backups,
     backup_dir: PathBuf,
     tool: ExifTool,
+    /// Every test reads through the kept answers, so that they never hide a change.
+    cache: Cache,
 }
 
 fn data(name: &str) -> PathBuf {
@@ -41,7 +44,9 @@ impl Desk {
         let photos = temp.path().join("Léto 50%d 写真");
         std::fs::create_dir(&photos).unwrap();
         let backup_dir = temp.path().join("backups");
-        let d = Desk { photos, backups: Backups::new(&backup_dir), backup_dir, tool: exiftool(), _temp: temp };
+        let tool = exiftool();
+        let cache = Cache::new(temp.path().join("cache"), facts::tags(), &tool.path);
+        let d = Desk { photos, backups: Backups::new(&backup_dir), backup_dir, tool, cache, _temp: temp };
         for (from, to) in files {
             std::fs::copy(data(from), d.path(to)).unwrap();
         }
@@ -65,7 +70,7 @@ impl Desk {
     }
     fn read(&self) -> Vec<Facts> {
         let files: Vec<PathBuf> = folder::list(&self.photos, true).unwrap().items.into_iter().flat_map(|i| i.files).collect();
-        facts::read(&self.tool, &files, &|_| {}).unwrap()
+        facts::read(&self.tool, Some(&self.cache), &files, &|_| {}).unwrap()
     }
     /// Plans a zone for everything and a position for the named files (`*` for all).
     fn plan(&self, positions: &[(&str, Option<Point>)]) -> Plan {
@@ -82,7 +87,10 @@ impl Desk {
         plan::make(&facts, &Wishes { positions: at, add_zones: true, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc })
     }
     fn save(&self, plan: &Plan) -> Summary {
-        save::run(&self.tool, &plan.files, &self.backups, &Options { keep_time: true }, &|_, _| {}).unwrap()
+        let s = save::run(&self.tool, &plan.files, &self.backups, &Options { keep_time: true }, &|_, _| {}).unwrap();
+        // As the application does: a saved file can keep its size and time, and on Windows even its creation time.
+        self.cache.forget(plan.files.iter().map(|f| &f.path));
+        s
     }
     fn snapshot(&self) -> BTreeMap<String, (Vec<u8>, std::time::SystemTime)> {
         std::fs::read_dir(&self.photos)
@@ -95,6 +103,7 @@ impl Desk {
     }
     fn undo(&self, s: &Summary) -> save::Problem {
         let u = self.backups.undo(s.backup.as_ref().unwrap(), &|_, _| {}).unwrap();
+        self.cache.forget(&u.paths);
         u.issues.into_iter().next().map_or(Problem::Failed { text: "none".into() }, |i| i.problem)
     }
 }
@@ -259,7 +268,7 @@ fn stars_and_flags_are_written_as_lightroom_classic_does() {
     let before = d.snapshot();
     let set = |d: &Desk, rating: u8, flag: i8| {
         let facts = d.read();
-        let marks = facts.iter().filter(|f| !f.path.ends_with("undated.jpg")).map(|f| (f.path.clone(), Mark { rating, flag })).collect();
+        let marks = facts.iter().filter(|f| !f.path.ends_with("undated.jpg")).map(|f| (f.path.clone(), Mark { rating, flag, label: String::new() })).collect();
         let zones = BTreeMap::new();
         let plan = plan::make(&facts, &Wishes { marks, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
         d.save(&plan)
@@ -281,6 +290,51 @@ fn stars_and_flags_are_written_as_lightroom_classic_does() {
     assert_eq!(d.tag("-XMP-xmpDM:Pick", "a.jpg"), "", "no flag leaves nothing behind");
     d.undo(&s3);
     d.undo(&s2);
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
+}
+
+/// What Martin's Olympus and iPhone give: raw with a sidecar, HEIC and DNG with everything in the file.
+#[test]
+fn olympus_and_iphone_files() {
+    let d = Desk::new(&[("tiny.orf", "P1.ORF"), ("tiny.jpg", "P1.JPG"), ("tiny.heic", "IMG_1.HEIC"), ("tiny.heic", "IMG_2.heif"), ("tiny.dng", "IMG_3.DNG")]);
+    // Some phones leave the zone out; the other copy keeps its own.
+    d.exif(&["-ExifIFD:OffsetTimeOriginal="], "IMG_1.HEIC");
+    let before = d.snapshot();
+    let facts = d.read();
+    let heic = facts.iter().find(|f| f.path.ends_with("IMG_2.heif")).unwrap();
+    assert_eq!((heic.camera.as_deref(), heic.iso, heic.offset.as_deref()), (Some("Apple iPhone 17 Pro"), Some(64), Some("+02:00")));
+    assert_eq!(facts.iter().find(|f| f.path.ends_with("IMG_3.DNG")).unwrap().camera.as_deref(), Some("Apple iPhone 17 Pro"));
+
+    let mut wishes = Wishes { add_zones: true, ..Default::default() };
+    for f in &facts {
+        wishes.positions.insert(f.path.clone(), Some(PRAGUE));
+        wishes.keywords.insert(f.path.clone(), vec!["Cesty|Praha".into()]);
+        wishes.marks.insert(f.path.clone(), Mark { rating: 3, flag: 1, label: "Red".into() });
+    }
+    let zones = BTreeMap::new();
+    let plan = plan::make(&facts, &wishes, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+    let s = d.save(&plan);
+    assert_eq!(s.issues, []);
+    assert_eq!(s.saved.len(), 5);
+    let after = d.snapshot();
+    assert_eq!(after["P1.ORF"], before["P1.ORF"], "the raw file is never written");
+    assert!(after.contains_key("P1.xmp"));
+    assert_eq!(d.tag("-ExifIFD:OffsetTimeOriginal", "IMG_1.HEIC"), "+02:00");
+    assert_eq!(d.tag("-XMP-xmp:Label", "IMG_3.DNG"), "Red");
+    assert_eq!(d.tag("-XMP-lr:HierarchicalSubject", "IMG_2.heif"), "Cesty|Praha");
+    for f in d.read() {
+        let name = f.path.file_name().unwrap().to_string_lossy().to_string();
+        assert!(f.point.unwrap().same(&PRAGUE), "{name}");
+        assert_eq!((f.rating, f.flag, f.label.as_str(), f.keywords.clone()), (3, 1, "Red", vec!["Cesty|Praha".to_string()]), "{name}");
+        assert!(f.offset.is_some(), "{name}");
+    }
+    // The picture of the HEIC still opens, where a decoder is at hand.
+    if let Ok(out) = std::process::Command::new("heif-convert").arg(d.path("IMG_1.HEIC")).arg(d._temp.path().join("check.png")).output() {
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    }
+    let again = plan::make(&d.read(), &wishes, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+    assert!(again.files.iter().all(|f| !f.writes()), "nothing left to write: {:?}", again.files.iter().filter(|f| f.writes()).map(|f| f.args()).collect::<Vec<_>>());
     d.undo(&s);
     assert_eq!(d.snapshot(), before);
 }
@@ -501,7 +555,7 @@ fn killed_child() {
     let Some(root) = std::env::var_os("PHOTOTOOLS_KILL").map(PathBuf::from) else { return };
     let tool = exiftool();
     let files: Vec<PathBuf> = folder::list(&root.join("photos"), false).unwrap().items.into_iter().flat_map(|i| i.files).collect();
-    let facts = facts::read(&tool, &files, &|_| {}).unwrap();
+    let facts = facts::read(&tool, None, &files, &|_| {}).unwrap();
     let zones = BTreeMap::new();
     let plan = plan::make(&facts, &Wishes { add_zones: true, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
     std::fs::write(root.join("started"), "").unwrap();
@@ -547,7 +601,7 @@ fn killing_the_program_harms_nothing() {
             assert_eq!(std::fs::read(photos.join(format!("{i:03}r.orf"))).unwrap(), raw);
             if std::fs::read(&p).unwrap() != original {
                 new += 1;
-                let f = &facts::read(&tool, &[p], &|_| {}).unwrap()[0];
+                let f = &facts::read(&tool, None, &[p], &|_| {}).unwrap()[0];
                 assert_eq!((f.offset.as_deref(), &f.error), (Some("+02:00"), &None), "neither old nor new");
             }
         }
@@ -637,7 +691,7 @@ fn the_library_only_reads() {
     // One root inside the other: nothing counts twice.
     let roots = [d.photos.clone(), sub.clone()];
     let mut l = Library::load(&index);
-    let s = l.scan(&d.tool, &roots, &|_, _| {}).unwrap();
+    let s = l.scan(&d.tool, Some(&d.cache), &roots, &|_, _| {}).unwrap();
     assert_eq!((s.photos, s.read, s.missing.len(), s.cancelled), (6, 7, 0, false));
     let o = l.overview(&roots);
     let sum: Vec<_> = o.folders.iter().map(|f| (f.photos, f.position, f.zone, f.date)).collect();
@@ -651,29 +705,29 @@ fn the_library_only_reads() {
 
     // The map of one folder reads only that folder and forgets nothing about the others.
     let only = [sub.clone()];
-    let s = l.scan(&d.tool, &only, &|_, _| {}).unwrap();
+    let s = l.scan(&d.tool, Some(&d.cache), &only, &|_, _| {}).unwrap();
     assert_eq!((s.photos, s.read), (1, 0));
     assert_eq!(l.overview(&only).folders.len(), 1);
     assert_eq!(l.overview(&roots).points.len(), 1, "the other folders are still known");
 
     // The next time only what changed is read.
     let mut l = Library::load(&index);
-    assert_eq!(l.scan(&d.tool, &roots, &|_, _| {}).unwrap().read, 0);
+    assert_eq!(l.scan(&d.tool, Some(&d.cache), &roots, &|_, _| {}).unwrap().read, 0);
     d.exif(&["-Artist=Somebody"], "undated.jpg");
     std::fs::remove_file(d.path("a.jpg")).unwrap();
-    let s = l.scan(&d.tool, &roots, &|_, _| {}).unwrap();
+    let s = l.scan(&d.tool, Some(&d.cache), &roots, &|_, _| {}).unwrap();
     assert_eq!((s.photos, s.read), (5, 1));
     assert!(l.overview(&roots).points.is_empty());
 
     // A disk that is not connected does not empty the library, and a cancelled scan keeps what is known.
     let moved = d.photos.with_file_name("away");
     std::fs::rename(&d.photos, &moved).unwrap();
-    let s = l.scan(&d.tool, &roots, &|_, _| {}).unwrap();
+    let s = l.scan(&d.tool, Some(&d.cache), &roots, &|_, _| {}).unwrap();
     assert_eq!((s.missing.len(), s.photos, s.read), (2, 5, 0));
     std::fs::rename(&moved, &d.photos).unwrap();
     let tool = exiftool();
     tool.cancel.store(true, Relaxed);
-    assert!(l.scan(&tool, &roots, &|_, _| {}).unwrap().cancelled);
+    assert!(l.scan(&tool, None, &roots, &|_, _| {}).unwrap().cancelled);
     assert_eq!(l.overview(&roots).folders.len(), 2);
 
     let after = (files(&d.photos), files(&sub));
@@ -683,4 +737,66 @@ fn the_library_only_reads() {
     }
     std::fs::write(&index, "{ broken").unwrap();
     assert!(!Library::load(&index).has());
+}
+
+#[test]
+fn kept_answers_are_the_same_and_notice_changes() {
+    let d = Desk::new(&[("tiny.jpg", "a.jpg"), ("tiny.orf", "b.orf"), ("tiny.mp4", "c.mp4"), ("tiny.mov", "d.mov"), ("tiny.jpg", "e.jpg")]);
+    d.exif(&["-XMP:Subject=Dovolená", "-XMP:Rating=3", "-GPSLatitude=50.1", "-GPSLatitudeRef=N", "-GPSLongitude=14.4", "-GPSLongitudeRef=E"], "e.jpg");
+    std::fs::write(d.path("b.xmp"), r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+<rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="2"/></rdf:RDF></x:xmpmeta>"#).unwrap();
+    let files: Vec<PathBuf> = folder::list(&d.photos, false).unwrap().items.into_iter().flat_map(|i| i.files).collect();
+    let plain = facts::read(&d.tool, None, &files, &|_| {}).unwrap();
+    let first = d.read();
+    // The second time nothing is read: ExifTool is not even there.
+    let gone = ExifTool::new(d.photos.join("no-exiftool"));
+    let kept = facts::read(&gone, Some(&d.cache), &files, &|_| {}).unwrap();
+    assert_eq!(plain, first);
+    assert_eq!(plain, kept);
+    assert!(kept.iter().any(|f| f.rating == 2 && f.path.ends_with("b.orf")));
+    assert!(kept.iter().all(Facts::unchanged), "a kept answer can be saved");
+
+    // Lightroom changes the sidecar; a photo is edited; the next reading notices both.
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    std::fs::write(d.path("b.xmp"), std::fs::read_to_string(d.path("b.xmp")).unwrap().replace("xmp:Rating=\"2\"", "xmp:Rating=\"5\"")).unwrap();
+    d.exif(&["-XMP:Rating=1"], "e.jpg");
+    assert!(matches!(facts::read(&gone, Some(&d.cache), &files, &|_| {}), Err(Error::ExifToolMissing { .. })));
+    let again = d.read();
+    let stars = |name: &str| again.iter().find(|f| f.path.ends_with(name)).unwrap().rating;
+    assert_eq!((stars("b.orf"), stars("e.jpg")), (5, 1));
+    let s = d.save(&d.plan(&[("*", Some(PRAGUE))]));
+    assert!(s.issues.is_empty(), "{:?}", s.issues);
+    assert!(d.read().iter().filter(|f| f.kind != Some(folder::Kind::VideoReadOnly)).all(|f| f.point.is_some_and(|p| p.same(&PRAGUE))));
+}
+
+#[test]
+fn the_archive_counts_gaps_and_keywords() {
+    let d = Desk::new(&[("tiny.jpg", "a.jpg"), ("tiny.jpg", "b.jpg"), ("tiny.orf", "c.orf")]);
+    let sub = d.path("2019-07");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::copy(data("tiny.jpg"), sub.join("r.jpg")).unwrap();
+    d.exif(&["-XMP:HierarchicalSubject=Rodina|Děti", "-XMP:Subject=Rodina", "-XMP:Subject=Děti"], "a.jpg");
+    d.exif(&["-XMP:HierarchicalSubject=rodina|děti"], "2019-07/r.jpg");
+    d.exif(&["-XMP:Subject=Hory"], "b.jpg");
+    let mut l = Library::load(&d.backup_dir.join("library.json"));
+    l.scan(&d.tool, Some(&d.cache), &[d.photos.clone()], &|_, _| {}).unwrap();
+    let a = l.archive(&[d.photos.clone()]);
+    let words: Vec<_> = a.keywords.iter().map(|k| (k.keyword.to_lowercase(), k.photos, k.root == d.photos)).collect();
+    assert_eq!(words, [("hory".into(), 1, true), ("rodina|děti".into(), 2, true)]);
+    assert_eq!(a.folders.iter().map(|f| (f.path.clone(), f.photos)).collect::<Vec<_>>(), [(d.photos.clone(), 3), (sub.clone(), 1)]);
+    // The nearest root of the archive is the one that holds them.
+    assert!(l.archive(&[d.photos.clone(), sub.clone()]).keywords.iter().any(|k| k.keyword.to_lowercase() == "rodina|děti" && k.root == d.photos));
+    assert!(l.archive(&[sub.clone()]).keywords.iter().all(|k| k.root == sub && k.photos == 1));
+}
+
+#[test]
+fn video_details_from_real_files() {
+    let d = Desk::new(&[("tiny.mp4", "camera.mp4"), ("hevc.mov", "IMG_0001.MOV"), ("tiny.jpg", "a.jpg")]);
+    let facts = d.read();
+    let of = |name: &str| facts.iter().find(|f| f.path == d.path(name)).unwrap().video.clone();
+    let v = of("camera.mp4").unwrap();
+    assert_eq!((v.seconds, v.width, v.height, v.fps, v.codec.as_deref(), v.hdr), (Some(1.0), Some(64), Some(48), Some(5.0), Some("H.264"), false));
+    let v = of("IMG_0001.MOV").unwrap();
+    assert_eq!((v.fps, v.codec.as_deref(), v.hdr), (Some(60.0), Some("HEVC"), true), "as an iPhone records in HDR");
+    assert_eq!(of("a.jpg"), None);
 }

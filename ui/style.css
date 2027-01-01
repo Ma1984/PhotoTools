@@ -213,6 +213,10 @@ input[type="checkbox"] { margin: 0; }
 .photo .clock { font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums; }
 .day { grid-column: 1 / -1; font-weight: 600; padding: 12px 6px 2px; }
 .day:first-child { padding-top: 0; }
+/* With many photos only the rows near the view exist; empty space stands for the others. */
+.grid .space { grid-column: 1 / -1; flex: none; }
+.grid.virtual .day:first-child { padding-top: 12px; }
+.grid.virtual .photo { content-visibility: visible; }
 .day .dim { font-weight: 400; font-size: 12.5px; margin-left: 6px; }
 .bar-row { align-items: flex-start !important; }
 .sort .seg button { padding: 2px 10px; font-size: 13px; }
@@ -513,3 +517,74 @@ dialog.new-folder .error { color: var(--delete); min-height: 1.2em; margin: 6px 
 .bar-tools .size input { width: 80px; }
 .subs-check input { margin: 0; }
 .big-note { position: absolute; z-index: 800; left: 50%; bottom: 10px; transform: translateX(-50%); background: var(--card); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 4px 14px; font-size: 13px; color: var(--dim); white-space: nowrap; }
+
+/* The overview of the whole archive. */
+.archive-btn { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); text-align: left; }
+.archive-btn:hover { border-color: var(--accent); }
+.archive-btn svg { width: 15px; height: 15px; color: var(--dim); flex: none; }
+dialog.archive { width: 720px; height: min(80vh, 720px); padding: 18px 22px 14px; }
+dialog.archive[open] { display: flex; flex-direction: column; gap: 10px; }
+.archive-title h2 { margin: 0; }
+.archive-head { display: grid; gap: 10px; }
+.archive-sum .warn-n { color: var(--warn); }
+.archive .gap, .filter-pop .gap { flex: 1; }
+.archive-find { flex: 1; max-width: 320px; }
+.archive-find input { width: 100%; padding-left: 30px; }
+.archive-body { flex: 1; overflow: auto; border-top: 1px solid var(--line); }
+.archive-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.archive-table th { position: sticky; top: 0; background: var(--card); font-size: 12px; font-weight: 550; color: var(--dim); text-align: left; padding: 8px 6px 6px; border-bottom: 1px solid var(--line); }
+.archive-table td { padding: 3px 6px; border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.archive-table .n { text-align: right; width: 110px; white-space: nowrap; }
+.archive-table tr:hover td { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.archive-name { display: flex; align-items: center; padding-left: calc(var(--depth) * 18px + 2px) !important; }
+.archive-name .twist { width: 22px; height: 22px; flex: none; border: 0; background: none; color: var(--dim); display: grid; place-items: center; padding: 0; }
+.archive-name .twist svg { width: 12px; height: 12px; transition: transform .12s; }
+.archive-name .twist[aria-expanded="true"] svg { transform: rotate(90deg); }
+.archive-table .folder-link { color: var(--ink); text-align: left; }
+.archive-table .folder-link:hover { color: var(--accent); }
+.archive-table button.n { color: var(--warn); font-weight: 600; width: auto; }
+.archive-table .ok-n { color: var(--ok, var(--accent)); display: inline-grid; }
+.archive-table .ok-n svg { width: 14px; height: 14px; }
+.archive-empty { display: grid; place-items: center; align-content: center; gap: 8px; height: 100%; min-height: 160px; color: var(--dim); text-align: center; }
+.archive-empty > svg { width: 28px; height: 28px; color: var(--accent); }
+.archive-words { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 14px; padding: 10px 2px; }
+.archive-word { display: flex; justify-content: space-between; gap: 10px; font-variant-numeric: tabular-nums; border: 0; background: none; color: var(--ink); text-align: left; padding: 5px 8px; border-radius: 6px; }
+.archive-word:hover { background: var(--accent-soft); }
+.archive-word > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Saved filters in the box of filters. */
+.saved-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 2px; }
+.chip.pill.saved { background: var(--card); border-color: var(--line); padding-left: 4px; }
+.chip.pill.saved > button:first-child { border: 0; background: none; color: inherit; padding: 0 2px 0 7px; }
+.chip.pill.saved.on { background: var(--accent-soft); border-color: var(--accent); }
+/* A newer version, under the name of the app */
+.update { display: flex; align-items: center; gap: 2px; margin: -4px 2px 10px 4px; }
+.update-open { flex: 1; display: flex; align-items: center; gap: 6px; min-width: 0; border: 0; border-radius: 7px; padding: 5px 8px; font: inherit; font-size: 12.5px; font-weight: 550; cursor: pointer; background: var(--accent-soft); color: var(--accent); text-align: left; }
+.update-open:hover { filter: brightness(0.97); }
+.update-open svg { width: 14px; height: 14px; flex: none; }
+.update .x { flex: none; border: 0; background: none; color: var(--dim); display: grid; padding: 4px; border-radius: 7px; cursor: pointer; }
+.update .x:hover { color: var(--ink); }
+.update .x svg { width: 14px; height: 14px; }
+/* Color labels, as Lightroom shows them. */
+.c-red { --label: #e0443e; }
+.c-yellow { --label: #e9c031; }
+.c-green { --label: #4bb04f; }
+.c-blue { --label: #3f7fe0; }
+.c-purple { --label: #9a5ad0; }
+.c-other { --label: #f4f4f4; }
+.pic .mark .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--label); box-shadow: 0 0 0 1px rgb(255 255 255 / 55%); }
+.labels { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 18%); background: var(--label); padding: 0; cursor: pointer; }
+.swatch:hover { transform: scale(1.12); }
+.swatch.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink, currentColor); }
+/* Videos: length on the thumbnail, running through by the mouse, playing in the loupe. */
+.photo .vlen { position: absolute; z-index: 2; right: 5px; bottom: 5px; display: inline-flex; align-items: center; gap: 3px; background: rgb(0 0 0 / 58%); color: #fff; font-size: 11px; line-height: 1; padding: 3px 5px; border-radius: 4px; font-variant-numeric: tabular-nums; }
+.photo .vlen svg { width: 9px; height: 9px; fill: currentColor; stroke-width: 1; }
+.photo .vlen span:empty { display: none; }
+.pic video.scrub { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; pointer-events: none; background: transparent; }
+.pic video.scrub.on { opacity: 1; }
+.pic .scrub-bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--accent); z-index: 3; pointer-events: none; }
+.loupe-pic video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.loupe-pic .no-play { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 20px; }
+.loupe-pic .no-play p { max-width: 460px; margin: 0; line-height: 1.5; }
+.loupe-pic .no-play .row { justify-content: center; }

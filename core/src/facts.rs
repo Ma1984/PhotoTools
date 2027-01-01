@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::Mutex;
 
+use crate::cache::{self, Answer, Cache};
 use crate::exiftool::{arg, ExifTool};
 use crate::folder::{kind, sidecar, Kind};
 use crate::zone::{self, Local, TwiceHour, VideoTime};
@@ -58,18 +59,37 @@ pub struct Facts {
     pub shutter: Option<String>,
     pub dimensions: Option<String>,
     pub duration: Option<String>,
+    /// What a video is, for its details and filters.
+    pub video: Option<Video>,
     /// Paths of keywords, see `keywords`.
     pub keywords: Vec<String>,
     /// Stars from 0 to 5, as `xmp:Rating`.
     pub rating: u8,
     /// 1 picked, -1 rejected, 0 neither: the flags of Lightroom, `xmpDM:pick`.
     pub flag: i8,
+    /// The text of the color label, `xmp:Label`, such as `Red`; empty without one.
+    pub label: String,
     /// The file has IPTC keywords, which have to agree with the others.
     #[serde(skip)]
     pub iptc_keywords: bool,
     /// Text in the IPTC block is UTF-8, so any keyword can be written there.
     #[serde(skip)]
     pub iptc_utf8: bool,
+}
+
+/// How a video was recorded.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Video {
+    pub seconds: Option<f64>,
+    /// Width and height as the video is shown, turned as the phone was held.
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub fps: Option<f64>,
+    /// `HEVC`, `H.264`, `ProRes`, `AV1`, or what the file says.
+    pub codec: Option<String>,
+    /// Recorded in HDR (HLG or PQ), as iPhones do by default.
+    pub hdr: bool,
 }
 
 /// A date in a file: the tag that ExifTool writes, its time, and fractions of a second such as `.25`.
@@ -86,15 +106,29 @@ const TAGS: &[&str] = &[
     "-GPSLatitude#", "-GPSLatitudeRef#", "-GPSLongitude#", "-GPSLongitudeRef#", "-GPSAltitude#", "-GPSCoordinates#", "-GPSPosition#",
     "-DateCreated", "-TimeCreated", "-DigitalCreationDate", "-DigitalCreationTime", "-IPTCDigest",
     "-SubSecTimeOriginal", "-Artist", "-Creator", "-By-line", "-Subject", "-HierarchicalSubject", "-Keywords", "-CodedCharacterSet#",
-    "-XMP:Rating#", "-EXIF:Rating#", "-XMP:Pick#", "-XMP:Good#",
+    "-XMP:Rating#", "-EXIF:Rating#", "-XMP:Pick#", "-XMP:Good#", "-XMP:Label",
+    "-VideoFrameRate#", "-CompressorID", "-VideoCodec", "-VideoStreamType", "-TransferCharacteristics#", "-Rotation#",
 ];
 const BATCH: usize = 60;
 
-/// Reads files, several at a time. `progress` gets the number of files finished.
-pub fn read(tool: &ExifTool, files: &[PathBuf], progress: &(dyn Fn(usize) + Sync)) -> Result<Vec<Facts>> {
-    let batches: Vec<&[PathBuf]> = files.chunks(BATCH).collect();
-    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
-    let results: Mutex<Vec<Option<Result<Vec<Facts>>>>> = Mutex::new((0..batches.len()).map(|_| None).collect());
+/// The arguments that files are read with; answers read with others are not used again.
+pub fn tags() -> &'static [&'static str] {
+    TAGS
+}
+
+/// Reads files, several at a time. `progress` gets the number of files finished. With a cache, files that did
+/// not change since they were read are not read again, and what is read is kept there.
+pub fn read(tool: &ExifTool, cache: Option<&Cache>, files: &[PathBuf], progress: &(dyn Fn(usize) + Sync)) -> Result<Vec<Facts>> {
+    let raw_side = |f: &Path| (kind(f) == Some(Kind::Raw)).then(|| sidecar(f));
+    let mut known = cache.map(|c| c.find(files, raw_side)).unwrap_or_default();
+    let todo: Vec<PathBuf> = files.iter().filter(|f| !known.contains_key(*f)).cloned().collect();
+    let cached = files.len() - todo.len();
+    if cached > 0 {
+        progress(cached);
+    }
+    let batches: Vec<&[PathBuf]> = todo.chunks(BATCH).collect();
+    let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(cached));
+    let results: Mutex<Vec<Option<Result<Vec<(PathBuf, Answer)>>>>> = Mutex::new((0..batches.len()).map(|_| None).collect());
     let workers = std::thread::available_parallelism().map_or(2, |n| n.get()).clamp(1, 4).min(batches.len());
     std::thread::scope(|s| {
         for _ in 0..workers {
@@ -110,46 +144,71 @@ pub fn read(tool: &ExifTool, files: &[PathBuf], progress: &(dyn Fn(usize) + Sync
             });
         }
     });
-    let results = results.into_inner().unwrap();
-    let mut out = Vec::with_capacity(files.len());
-    let mut missing = false;
-    for r in results {
+    let mut failed = None;
+    let mut new = vec![];
+    for r in results.into_inner().unwrap().into_iter().flatten() {
         match r {
-            Some(r) => out.extend(r?),
-            None => missing = true,
+            Ok(r) => new.extend(r),
+            Err(e) => failed = failed.or(Some(e)),
         }
     }
-    debug_assert!(!missing, "a skipped batch follows a failed one");
-    Ok(out)
+    // What was read before a failure or a cancel is kept all the same.
+    if let Some(c) = cache {
+        c.put(new.iter().filter(|(_, a)| a.file.is_some() && !a.main.is_empty()).cloned().collect());
+    }
+    if let Some(e) = failed {
+        return Err(e);
+    }
+    known.extend(new);
+    Ok(files.iter().map(|f| known.get(f).map_or_else(|| unread(f), |a| build(f, a))).collect())
 }
 
-fn read_batch(tool: &ExifTool, files: &[PathBuf]) -> Result<Vec<Facts>> {
-    // Stamps are taken first: a change while reading is then noticed before writing.
-    let stamps: Vec<_> = files
+fn unread(path: &Path) -> Facts {
+    Facts { path: path.into(), kind: kind(path), error: Some("cannot be read".into()), ..Default::default() }
+}
+
+/// The facts of a file from what ExifTool said about it.
+pub fn build(path: &Path, a: &Answer) -> Facts {
+    let stamp = |s: &crate::cache::State| {
+        s.map(|(size, nanos, _)| Stamp { size, time: Some(std::time::UNIX_EPOCH + std::time::Duration::from_nanos(nanos)) })
+    };
+    let mut f = Facts { path: path.into(), kind: kind(path), stamp: stamp(&a.file), sidecar: stamp(&a.side), ..Default::default() };
+    if a.main.is_empty() {
+        f.error = Some("cannot be read".into());
+    } else {
+        fill(&mut f, &a.main);
+    }
+    if let Some(m) = &a.sidecar {
+        overlay(&mut f, m);
+    }
+    f
+}
+
+fn read_batch(tool: &ExifTool, files: &[PathBuf]) -> Result<Vec<(PathBuf, Answer)>> {
+    // States are taken first: a change while reading is then noticed before writing.
+    let states: Vec<_> = files
         .iter()
         .map(|f| {
             let side = (kind(f) == Some(Kind::Raw)).then(|| sidecar(f)).filter(|s| s.exists());
-            (Stamp::of(f), side.as_deref().and_then(Stamp::of), side)
+            (cache::state(f), side.as_deref().and_then(cache::state), side)
         })
         .collect();
     let mut names: Vec<String> = files.iter().map(|f| arg(f)).collect();
-    names.extend(stamps.iter().filter_map(|s| s.2.as_deref()).map(arg));
-    let found: HashMap<String, Map<String, Value>> =
+    names.extend(states.iter().filter_map(|s| s.2.as_deref()).map(arg));
+    let mut found: HashMap<String, Map<String, Value>> =
         tool.json(TAGS, &names, None)?.into_iter().filter_map(|m| Some((m.get("SourceFile")?.as_str()?.to_string(), m))).collect();
-    let get = |p: &Path| found.get(&arg(p).replace('\\', if cfg!(windows) { "/" } else { "\\" }));
+    let mut take = |p: &Path| {
+        let mut m = found.remove(&arg(p).replace('\\', if cfg!(windows) { "/" } else { "\\" }))?;
+        m.remove("SourceFile");
+        Some(m)
+    };
     Ok(files
         .iter()
-        .zip(stamps)
-        .map(|(path, (stamp, side_stamp, side))| {
-            let mut f = Facts { path: path.clone(), kind: kind(path), stamp, sidecar: side_stamp, ..Default::default() };
-            match get(path) {
-                Some(m) => fill(&mut f, m),
-                None => f.error = Some("cannot be read".into()),
-            }
-            if let Some(m) = side.as_deref().and_then(get) {
-                overlay(&mut f, m);
-            }
-            f
+        .zip(states)
+        .map(|(path, (file, side_state, side))| {
+            let main = take(path).unwrap_or_default();
+            let sidecar = side.as_deref().and_then(&mut take);
+            (path.clone(), Answer { file, side: side_state, main, sidecar })
         })
         .collect())
 }
@@ -261,6 +320,11 @@ fn marks(m: &Map<String, Value>) -> Option<(u8, i8)> {
     Some((r.clamp(0.0, 5.0).round() as u8, flag))
 }
 
+/// The color label as Lightroom and Bridge write it: the name of the label in their set, not a color.
+fn label(m: &Map<String, Value>) -> Option<String> {
+    text(m, "XMP", "Label").map(|l| l.trim().to_string())
+}
+
 fn exif_point(m: &Map<String, Value>) -> Option<Point> {
     let signed = |tag: &str, negative: &str| {
         let v = number(m, "EXIF", tag)?;
@@ -303,6 +367,7 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
             f.taken = Some(t.to_string());
         }
         f.duration = any(m, "Duration");
+        f.video = Some(video(m));
         f.point = video_point(m).or_else(|| xmp_point(m)).or_else(|| exif_point(m));
     } else {
         let when = any(m, "DateTimeOriginal").and_then(|s| date(&s)).or_else(|| any(m, "CreateDate").and_then(|s| date(&s)));
@@ -321,6 +386,7 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
     f.author = author(m);
     f.keywords = keywords(m).unwrap_or_default();
     (f.rating, f.flag) = marks(m).unwrap_or_default();
+    f.label = label(m).unwrap_or_default();
     f.iptc_keywords = m.contains_key("IPTC:Keywords");
     // ExifTool writes 0x1b 0x25 0x47 as the text `\x1b%G`.
     f.iptc_utf8 = m.get("IPTC:CodedCharacterSet").and_then(Value::as_str).is_some_and(|c| c.contains("%G"));
@@ -353,6 +419,54 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
     f.exposure = (!parts.is_empty()).then(|| parts.join(" · "));
 }
 
+fn video(m: &Map<String, Value>) -> Video {
+    let size = any(m, "ImageSize").and_then(|s| {
+        let (w, h) = s.split_once(['x', ' '])?;
+        Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?))
+    });
+    let turned = number(m, "Composite", "Rotation").is_some_and(|r| (r.round() as i64).rem_euclid(180) == 90);
+    let size = size.map(|(w, h)| if turned { (h, w) } else { (w, h) });
+    Video {
+        seconds: any(m, "Duration").as_deref().and_then(seconds),
+        width: size.map(|s| s.0),
+        height: size.map(|s| s.1),
+        fps: any(m, "VideoFrameRate").and_then(|s| lead(&s)).filter(|v| *v > 0.0 && *v < 10_000.0).map(|v| (v * 100.0).round() / 100.0),
+        codec: ["CompressorID", "VideoCodec", "VideoStreamType"].iter().find_map(|t| any(m, t)).and_then(|c| codec(&c)),
+        // 16 is PQ, 18 is HLG.
+        hdr: number(m, "QuickTime", "TransferCharacteristics").is_some_and(|t| t == 16.0 || t == 18.0),
+    }
+}
+
+/// Seconds from what ExifTool prints: `2.50 s`, `0:01:15` or `1:02:03 (approx)`.
+fn seconds(s: &str) -> Option<f64> {
+    let s = s.trim_end_matches("(approx)").trim();
+    if let Some(n) = s.strip_suffix('s') {
+        return n.trim().parse().ok().filter(|v: &f64| v.is_finite() && *v >= 0.0);
+    }
+    let parts: Vec<f64> = s.split(':').map(|p| p.trim().parse().ok()).collect::<Option<_>>()?;
+    (2..=3).contains(&parts.len()).then(|| parts.iter().fold(0.0, |all, p| all * 60.0 + p)).filter(|v| v.is_finite())
+}
+
+/// A name that people know for the codes that files store.
+fn codec(code: &str) -> Option<String> {
+    let c = code.trim().trim_matches('\0');
+    let lower = c.to_lowercase();
+    let known = match lower.as_str() {
+        "hvc1" | "hev1" | "dvh1" | "dvhe" | "hevc" | "h265" | "x265" => "HEVC",
+        "avc1" | "avc3" | "dva1" | "dvav" | "h264" | "x264" => "H.264",
+        "ap4h" | "ap4x" | "apch" | "apcn" | "apcs" | "apco" | "aprh" | "aprn" => "ProRes",
+        "av01" => "AV1",
+        "vp09" | "vp90" => "VP9",
+        "mp4v" | "xvid" | "divx" | "dx50" => "MPEG-4",
+        "mjpg" | "mjpa" | "mjpb" | "jpeg" => "Motion JPEG",
+        _ if lower.contains("hevc") || lower.contains("h.265") => "HEVC",
+        _ if lower.contains("avc") || lower.contains("h.264") => "H.264",
+        _ if lower.contains("mpeg-2") || lower.contains("mpeg2") => "MPEG-2",
+        _ => return (!c.is_empty()).then(|| c.to_string()),
+    };
+    Some(known.into())
+}
+
 /// What a sidecar says wins over the raw file, as in photo editors.
 fn overlay(f: &mut Facts, m: &Map<String, Value>) {
     if let Some(e) = m.get("ExifTool:Error").and_then(Value::as_str) {
@@ -370,6 +484,9 @@ fn overlay(f: &mut Facts, m: &Map<String, Value>) {
     }
     if let Some((r, flag)) = marks(m) {
         (f.rating, f.flag) = (r, flag);
+    }
+    if let Some(l) = label(m) {
+        f.label = l;
     }
     if let Some(d) = f.dates.iter().find(|d| d.tag == "XMP-exif:DateTimeOriginal" || d.tag == "XMP-photoshop:DateCreated") {
         f.fraction = d.fraction.clone();
@@ -514,6 +631,12 @@ mod tests {
         let mut f = facts("a.orf", json!({ "EXIF:Rating": 1 }));
         overlay(&mut f, json!({ "XMP:Rating": 5, "XMP:Pick": 1 }).as_object().unwrap());
         assert_eq!((f.rating, f.flag), (5, 1));
+        let mut f = facts("a.orf", json!({ "XMP:Label": "Red" }));
+        assert_eq!(f.label, "Red");
+        overlay(&mut f, json!({ "XMP:Label": " Modrá " }).as_object().unwrap());
+        assert_eq!(f.label, "Modrá");
+        overlay(&mut f, json!({ "XMP:Rating": 1 }).as_object().unwrap());
+        assert_eq!(f.label, "Modrá", "a sidecar without a label keeps it");
     }
 
     #[test]
@@ -547,6 +670,25 @@ mod tests {
         let f = facts("a.mov", json!({ "QuickTime:CreateDate": "2026:07:15 10:00:00", "QuickTime:CreationDate": "2026:07:15 12:00:00+02:00" }));
         assert_eq!((f.video_clock, f.offset.as_deref()), (false, Some("+02:00")));
         assert_eq!(facts("a.jpg", json!({ "EXIF:GPSLatitude": 0, "EXIF:GPSLongitude": 0 })).point, None);
+    }
+
+    #[test]
+    fn video_details() {
+        let f = facts("IMG_1.MOV", json!({ "QuickTime:Duration": "0:01:15", "Composite:ImageSize": "3840x2160", "Composite:Rotation": 90,
+            "QuickTime:VideoFrameRate": 59.94, "QuickTime:CompressorID": "hvc1", "QuickTime:TransferCharacteristics": 18 }));
+        let v = f.video.unwrap();
+        assert_eq!((v.seconds, v.width, v.height, v.fps, v.codec.as_deref(), v.hdr), (Some(75.0), Some(2160), Some(3840), Some(59.94), Some("HEVC"), true));
+        let v = facts("P1.MOV", json!({ "QuickTime:Duration": "12.50 s", "Composite:ImageSize": "1920x1080", "QuickTime:VideoFrameRate": 25,
+            "QuickTime:CompressorID": "avc1", "QuickTime:TransferCharacteristics": 1 })).video.unwrap();
+        assert_eq!((v.seconds, v.width, v.fps, v.codec.as_deref(), v.hdr), (Some(12.5), Some(1920), Some(25.0), Some("H.264"), false));
+        assert_eq!(facts("a.mov", json!({ "QuickTime:CompressorID": "apch" })).video.unwrap().codec.as_deref(), Some("ProRes"));
+        assert_eq!(facts("a.mts", json!({ "M2TS:VideoStreamType": "H.264 (AVC) Video" })).video.unwrap().codec.as_deref(), Some("H.264"));
+        assert_eq!(facts("a.avi", json!({ "RIFF:VideoCodec": "cvid" })).video.unwrap().codec.as_deref(), Some("cvid"));
+        assert_eq!(facts("a.mp4", json!({})).video, Some(Video::default()));
+        assert_eq!(facts("a.jpg", json!({ "QuickTime:Duration": "1 s" })).video, None);
+        for (s, want) in [("1:02:03 (approx)", Some(3723.0)), ("0.5 s", Some(0.5)), ("", None), ("a:b", None), ("5", None)] {
+            assert_eq!(seconds(s), want, "{s}");
+        }
     }
 
     #[test]

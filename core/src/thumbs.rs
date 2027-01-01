@@ -64,7 +64,12 @@ impl Thumbs {
             _ => None,
         };
         let video = matches!(kind(path), Some(Kind::Video | Kind::VideoReadOnly));
-        let img = direct.or_else(|| if video || ext.starts_with("hei") { from_system(path, self.size) } else { None }).or_else(|| if video { from_ffmpeg(path, self.size) } else { None });
+        let heif = ext.starts_with("hei") || ext == "hif";
+        let img = direct
+            .or_else(|| if video || heif { from_system(path, self.size) } else { None })
+            // Without the HEIF codec of the system, a decoder of libheif or FFmpeg can help if one is installed.
+            .or_else(|| if heif { from_heif_tool(path, self.size) } else { None })
+            .or_else(|| if video || heif { from_ffmpeg(path, self.size) } else { None });
         match img.and_then(|i| self.keep(path, i)) {
             Some(data) => Found::Ready(data),
             None if video => Found::Nothing,
@@ -155,6 +160,27 @@ fn decode<R: std::io::BufRead + std::io::Seek>(reader: Option<ImageReader<R>>, o
     Some(img)
 }
 
+/// `heif-dec` of libheif, called `heif-convert` in older versions; it turns the picture the right way up.
+fn from_heif_tool(path: &Path, size: u32) -> Option<DynamicImage> {
+    let temp = std::env::temp_dir().join(format!("phototools-{}-{:?}.jpg", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
+    let ok = ["heif-dec", "heif-convert"].iter().any(|name| {
+        let tool = crate::exiftool::locate(name);
+        if !tool.is_file() {
+            return false;
+        }
+        let mut c = std::process::Command::new(tool);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            c.creation_flags(0x0800_0000);
+        }
+        c.args(["-q", "90"]).arg(path).arg(&temp).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success())
+    });
+    let img = ok.then(|| decode(ImageReader::open(&temp).ok(), Some(1), size)).flatten();
+    let _ = std::fs::remove_file(&temp);
+    img
+}
+
 fn from_ffmpeg(path: &Path, size: u32) -> Option<DynamicImage> {
     let tool = crate::exiftool::locate("ffmpeg");
     let mut c = std::process::Command::new(tool);
@@ -231,6 +257,20 @@ mod tests {
         assert_eq!(std::fs::read(&cached).unwrap(), a);
         tidy(dir.path(), 0);
         assert!(!cached.exists());
+    }
+
+    /// Where the system has no HEIF codec, an installed libheif gives the picture.
+    #[test]
+    fn heic_of_an_iphone() {
+        if cfg!(windows) || !crate::exiftool::locate("heif-dec").is_file() && !crate::exiftool::locate("heif-convert").is_file() {
+            eprintln!("SKIPPED: no heif-dec");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let photo = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/tiny.heic");
+        let Found::Ready(a) = Thumbs::new(dir.path(), SMALL).get(&photo) else { panic!("no picture") };
+        let img = image::load_from_memory(&a).unwrap();
+        assert_eq!((img.width(), img.height()), (64, 48));
     }
 
     #[test]

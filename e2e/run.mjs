@@ -1,6 +1,7 @@
 // Drives the real application window.
 // Usage: node e2e/run.mjs <path to the executable>
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -65,11 +66,33 @@ put("thumb.jpg", cull, "a.jpg", at(0));
 put("thumb.jpg", cull, "b.jpg", at(1));
 put("thumb.jpg", cull, "c.jpg", at(2));
 put("tiny.orf", cull, "c.ORF");
+// An archive of years and months, with one month too large to be drawn at once.
+const archive = path.join(dir, "Archive"), july = path.join(archive, "2019", "2019-07"), august = path.join(archive, "2019", "2019-08"), y2020 = path.join(archive, "2020", "2020-01");
+for (const d of [july, august, y2020]) fs.mkdirSync(d, { recursive: true });
+put("thumb.jpg", july, "base.jpg", "-DateTimeOriginal=2019:07:10 09:00:00", "-OffsetTimeOriginal=+02:00");
+for (let i = 0; i < 450; i++) fs.copyFileSync(path.join(july, "base.jpg"), path.join(july, `IMG_${String(i).padStart(4, "0")}.jpg`));
+fs.rmSync(path.join(july, "base.jpg"));
+put("thumb.jpg", july, "IMG_9999.jpg", "-DateTimeOriginal=2019:07:11 09:00:00", "-OffsetTimeOriginal=+02:00", "-GPSLatitude=50.08", "-GPSLatitudeRef=N", "-GPSLongitude=14.42", "-GPSLongitudeRef=E");
+for (const name of ["a.jpg", "b.jpg"]) put("thumb.jpg", august, name, "-DateTimeOriginal=2019:08:01 09:00:00", "-OffsetTimeOriginal=+02:00", "-GPSLatitude=50.08", "-GPSLatitudeRef=N", "-GPSLongitude=14.42", "-GPSLongitudeRef=E");
+for (const name of ["hory1.jpg", "hory2.jpg"]) put("thumb.jpg", y2020, name, "-DateTimeOriginal=2020:01:05 10:00:00", "-XMP-dc:Subject=Hory", "-XMP-lr:HierarchicalSubject=Hory");
+put("thumb.jpg", y2020, "plain.jpg", "-DateTimeOriginal=2020:01:05 11:00:00");
+// Videos from a camera and from an iPhone (HEVC in HDR).
+const films = path.join(dir, "Films");
+fs.mkdirSync(films);
+put("tiny.mp4", films, "camera.mp4");
+put("hevc.mov", films, "IMG_0001.MOV");
 const snapshot = (d) => Object.fromEntries(fs.readdirSync(d).sort().map((f) => [f, fs.readFileSync(path.join(d, f)).toString("base64")]));
 const before = JSON.stringify(snapshot(trip));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const env = { ...process.env, PHOTOTOOLS_DIR: path.join(dir, "config") };
+// GitHub as the app sees it: which release is the latest.
+let latestTag = "v99.0.0";
+const github = http.createServer((q, r) => {
+  r.setHeader("Content-Type", "application/json");
+  r.end(JSON.stringify({ tag_name: latestTag, html_url: `https://github.com/Ma1984/phototools/releases/tag/${latestTag}`, draft: false, prerelease: false }));
+});
+await new Promise((ok) => github.listen(0, "127.0.0.1", ok));
+const env = { ...process.env, PHOTOTOOLS_DIR: path.join(dir, "config"), PHOTOTOOLS_UPDATE_URL: `http://127.0.0.1:${github.address().port}/latest` };
 const win = process.platform === "win32";
 
 // Linux: WebDriver through tauri-driver.
@@ -191,7 +214,14 @@ const key = (k, props = {}) => js("(document.querySelector('dialog') ?? document
 const look = (selector, what) => js("const i = document.querySelector(arguments[0]); i.focus(); i.value = arguments[1]; i.dispatchEvent(new Event('input'))", selector, what);
 const names = () => js("return [...document.querySelectorAll('.photo .name')].map((e) => e.innerText)");
 // The first photo whose name starts like this.
-const mark = (name) => js("document.querySelectorAll('.marked').forEach((e) => e.classList.remove('marked')); [...document.querySelectorAll('.photo')].find((p) => p.querySelector('.name').innerText.startsWith(arguments[0])).classList.add('marked')", name);
+// The grid can still be drawn again just after a change, so the photo is looked for a few times.
+async function mark(name) {
+  for (const end = Date.now() + 10000; ; await sleep(100)) {
+    const found = await js("document.querySelectorAll('.marked').forEach((e) => e.classList.remove('marked')); const p = [...document.querySelectorAll('.photo')].find((p) => p.querySelector('.name').textContent.startsWith(arguments[0])); p?.classList.add('marked'); return !!p", name);
+    if (found) return;
+    if (Date.now() > end) throw Error(`no photo ${name}: ${JSON.stringify(await names())}`);
+  }
+}
 
 try {
   page = await (win ? devtools() : webdriver());
@@ -218,6 +248,17 @@ try {
   await until("version ");
   await click("Close");
   await until("Every photo with its time zone");
+  // A newer version is pointed at quietly, under the name of the app.
+  await expect("a newer version is pointed at", () => js("return document.querySelector('.update')?.innerText.trim()"), "New version 99.0.0", 20000);
+  await shot("update");
+  await js("document.querySelector('.update .x').click()");
+  await expect("it can be hidden until the next version", async () => [await count(".update"), (await command("set_settings", { change: {} })).ok?.skipVersion], [0, "99.0.0"]);
+  latestTag = "v" + (await command("start")).ok.version;
+  await settings();
+  await js("document.querySelector('#update-check').click()");
+  await until("This is the latest version.");
+  check((await count(".update")) === 0, "the latest version needs no notice");
+  await click("Close");
   await shot("welcome");
   check(await count(".fav-hint") === 1, "without favorite folders the tree says how to add one");
   await key("F1");
@@ -817,6 +858,8 @@ try {
   await key("p");
   await expect("a photo gets stars and a flag", () => js("return document.querySelector('.marked .mark')?.innerText.trim()"), "★★★★");
   await expect("the panel shows them", () => js("return [document.querySelectorAll('.star.on').length, !!document.querySelector('.flag-pick.on')]"), [4, true]);
+  await key("6");
+  await expect("6 gives a red label, as in Lightroom", () => js("return [!!document.querySelector('.marked .mark .dot.c-red'), document.querySelector('.swatch.on')?.getAttribute('aria-label')]"), [true, "Červená"]);
   await mark("b.jpg");
   await press(".marked");
   await key("x");
@@ -825,9 +868,14 @@ try {
   await mark("c");
   await press(".marked");
   await key("2");
+  await js("document.querySelector('.swatch.c-green').click()");
+  await expect("a label from the panel", () => count(".photo .mark .dot.c-green"), 1);
   await js("document.querySelector('.filter-btn').click()");
   await js("const s = document.querySelector('[data-filter=stars]'); s.value = '3'; s.dispatchEvent(new Event('change'))");
   await expect("a filter finds photos with enough stars", () => names(), ["a.jpg"]);
+  await js("document.querySelector('.pill .x').click()");
+  await js("const s = document.querySelector('[data-filter=label]'); s.value = 'green'; s.dispatchEvent(new Event('change'))");
+  await expect("a filter finds photos by their label", () => names(), ["c"]);
   await js("document.querySelector('.pill .x').click()");
   await key("Escape");
   await shot("rating");
@@ -838,6 +886,7 @@ try {
   await expect("the stars are in the file", () => own("-XMP-xmp:Rating", "a.jpg", cull), "4");
   await expect("the flag is in the file, as Lightroom Classic writes it", () => [own("-XMP-xmpDM:Pick", "a.jpg", cull), own("-XMP-xmpDM:Pick", "b.jpg", cull), own("-XMP-xmpDM:Good", "b.jpg", cull)], ["1", "-1", "False"]);
   await expect("a raw file gets them in its sidecar", () => fs.existsSync(path.join(cull, "c.xmp")) && own("-XMP-xmp:Rating", "c.xmp", cull), "2");
+  await expect("labels are written in English, as Lightroom in English reads them", () => [own("-XMP-xmp:Label", "a.jpg", cull), own("-XMP-xmp:Label", "c.xmp", cull), own("-XMP-xmp:Label", "b.jpg", cull)], ["Red", "Green", ""]);
   await expect("and they are read back", async () => [await chip("Označené"), await chip("Zamítnuté")], ["1", "1"]);
   // Rejected photos go to the trash.
   await js("[...document.querySelectorAll('.chip')].find((c) => c.innerText.startsWith('Zamítnuté')).click()");
@@ -867,6 +916,8 @@ try {
   await until("Uložit 2 fotky");
   await click("Uložit 2 fotky");
   await expect("the new name is written", () => own("-XMP-lr:HierarchicalSubject", "a.jpg", cull), "Místa|Hlavní město");
+  // The file can be written before the save has finished with the other files.
+  await expect("the save is over", async () => (await text()).includes("Ukládám"), false, 60000);
   // Folders get another name, or go to the trash.
   await js(`${folderRow(cull)}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
   await click("Přejmenovat složku…");
@@ -882,11 +933,114 @@ try {
   await click("Přesunout do koše");
   await expect("the folder is in the trash", () => [fs.existsSync(renamed), fs.existsSync(path.join(bin, "Výběr 2026"))], [false, true]);
   await expect("and not a favorite anymore", async () => (await command("set_settings", { change: {} })).ok.favorites.includes(renamed), false);
+
+  // The overview of the archive: what is missing in each year and month, a click away.
+  await command("set_settings", { change: { favorites: [archive], subfolders: false } });
+  await js("location.reload()");
+  await sleep(500);
+  await expect("the overview is in the sidebar", () => count(".archive-btn"), 1);
+  await until("Přehled archivu");
+  await js("document.querySelector('.archive-btn').click()");
+  await until("Aktuální", 60000);
+  const rows = () => js("return [...document.querySelectorAll('.archive-table tbody tr')].map((r) => [...r.cells].map((c) => c.innerText.trim() || (c.querySelector('.ok-n') ? '✓' : '')).join(' | '))");
+  await expect("the overview sums years and hides complete months", rows, ["Archive | 456 | 453 | 3", "2019 | 453 | 450 | ✓", "2020 | 3 | 3 | 3"]);
+  await js("document.querySelector('.archive-table .twist[aria-expanded=false]').click()");
+  await expect("a year unfolds into its months", rows, ["Archive | 456 | 453 | 3", "2019 | 453 | 450 | ✓", "2019-07 | 451 | 450 | ✓", "2020 | 3 | 3 | 3"]);
+  await js("document.querySelector('.archive input[type=checkbox]').click()");
+  await expect("complete months can be shown too", async () => (await rows()).some((r) => r.startsWith("2019-08 | 2 | ✓ | ✓")), true);
+  await shot("archive");
+  await js("[...document.querySelectorAll('.archive-table tr')].find((r) => r.cells[0].innerText.trim() === '2019-07').querySelector('button.n').click()");
+  await expect("a click opens the month with its photos without a position", async () => [await count("dialog"), await js("return document.querySelector('#main h1').innerText"), await js("return document.querySelector('.tab[aria-selected=true]').dataset.tab"), await chip("Bez polohy")], [0, "2019-07", "place", "450"]);
+  // Only the rows near the view are made; scrolling and keys still reach every photo.
+  const made = await count(".photo");
+  check(made > 0 && made < 300, `a large folder makes only the photos in view (${made} of 450)`);
+  await js("const g = document.querySelector('.grid'); g.scrollTop = g.scrollHeight");
+  await expect("the last photo appears at the end", () => js("return [...document.querySelectorAll('.photo .name')].some((n) => n.innerText === 'IMG_0449.jpg')"), true);
+  await js("const g = document.querySelector('.grid'); g.scrollTop = 0");
+  await expect("and the first at the start", () => js("return document.querySelector('.photo .name').innerText"), "IMG_0000.jpg");
+  await press(".photo");
+  for (let i = 0; i < 40; i++) await key("ArrowDown");
+  await expect("arrow keys go past the rows that were made", () => js("const s = document.querySelector('.photo[aria-selected=true]'); const g = document.querySelector('.grid').getBoundingClientRect(), r = s?.getBoundingClientRect(); return !!s && r.top >= g.top - 1 && r.bottom <= g.bottom + 1 && s.querySelector('.name').innerText >= 'IMG_0040'"), true);
+  await key("a", { ctrlKey: true });
+  await expect("Ctrl+A selects all of them", () => js("return document.querySelector('#panel').innerText.includes('450')"), true);
+  await shot("large-folder");
+  await key("Escape");
+  // A keyword of the archive shows all its photos.
+  await js("document.querySelector('.archive-btn').click()");
+  await until("Klíčová slova");
+  await js("[...document.querySelectorAll('dialog.archive .seg button')].find((b) => b.innerText === 'Klíčová slova').click()");
+  await expect("the archive lists its keywords", () => js("return [...document.querySelectorAll('.archive-word')].map((w) => w.innerText.replace(/\\s+/g, ' ').trim())"), ["Hory 2"]);
+  await js("document.querySelector('.archive-word').click()");
+  await expect("a keyword opens the archive with its photos", async () => [await js("return document.querySelector('#main h1').innerText"), (await names()).sort(), await js("return [...document.querySelectorAll('.pill')].map((p) => p.innerText.trim())")], ["Archive", ["hory1.jpg", "hory2.jpg"], ["Klíčová slova: Hory"]]);
+  // A filter saved under a name comes back with a click.
+  await js("document.querySelector('.pill .x').click()");
+  await js("document.querySelector('.filter-btn').click()");
+  await js("const s = document.querySelector('[data-filter=point]'); s.value = 'yes'; s.dispatchEvent(new Event('change'))");
+  await click("Uložit filtr");
+  await look("dialog.new-folder input", "S polohou");
+  await js("document.querySelector('dialog.new-folder form').requestSubmit()");
+  await expect("the filter is saved", async () => (await command("set_settings", { change: {} })).ok.savedFilters?.map((f) => [f.name, f.values.point]), [["S polohou", "yes"]]);
+  await js("document.querySelector('.filter-pop') || document.querySelector('.filter-btn').click()");
+  await click("Zrušit filtry");
+  await expect("without it all photos are back", () => chip("Vše"), "456");
+  await js("[...document.querySelectorAll('.saved-filters button')].find((b) => b.innerText === 'S polohou').click()");
+  await expect("a click on the saved filter puts it back", () => js("return [...document.querySelectorAll('.chips .pill')].map((p) => p.innerText.trim())"), ["Poloha: S polohou"]);
+  await shot("saved-filter");
+  await key("Escape");
+  check(fs.readdirSync(path.join(dir, "config", "cache", "facts")).some((f) => f.endsWith(".json")), "what was read is kept for the next start");
+  // Videos: their length on the thumbnail, details, filters, running through by the mouse and playing.
+  await command("open_folder", { path: films, subfolders: false });
+  await js("location.reload()");
+  await until("IMG_0001");
+  await tab("view");
+  await expect("a video shows its length on the thumbnail", () => js("return [...document.querySelectorAll('.photo .vlen span')].map((e) => e.innerText).sort()"), ["0:01", "0:01"]);
+  await js("document.querySelector('.filter-btn').click()");
+  await expect("videos can be filtered by frame rate, codec and HDR", () => js("const l = [...document.querySelectorAll('.filter-pop .vf > span')].map((s) => s.innerText); return ['Snímky za sekundu', 'Kodek', 'HDR'].every((k) => l.includes(k))"), true);
+  await js("const s = document.querySelector('[data-filter=codec]'); s.value = 'HEVC'; s.dispatchEvent(new Event('change'))");
+  await expect("the codec filter finds the iPhone video", () => names(), ["IMG_0001.MOV"]);
+  await key("Escape");
+  await press(".photo");
+  const detail = (k) => js("const d = [...document.querySelectorAll('.details dt')].find((d) => d.innerText === arguments[0]); return d?.nextElementSibling.innerText", k);
+  await expect("the details tell codec, HDR and frame rate", async () => [await detail("Kodek"), await detail("Snímky za sekundu"), await detail("Délka")], ["HEVC · HDR", "60 fps", "1 s (0:01)"]);
+  await js("document.querySelector('.pill .x').click()");
+  await expect("without the filter both are back", () => count(".photo"), 2);
+  // Playing needs a decoder of the system: the window plays the video or says why it cannot.
+  const played = async () => {
+    for (const end = Date.now() + 15000; Date.now() < end; await sleep(200)) {
+      const r = await js("const v = document.querySelector('.loupe-pic video'), n = document.querySelector('.loupe-pic .no-play'); return n ? 'no: ' + n.innerText.replace(/\\s+/g, ' ') : v?.videoWidth > 0 ? 'plays ' + v.videoWidth + 'x' + v.videoHeight + ' ' + Math.round(v.duration) + ' s' : ''");
+      if (r) return r;
+    }
+    return "";
+  };
+  for (const name of ["camera", "IMG_0001"]) {
+    await mark(name);
+    await press(".marked");
+    await key(" ");
+    const r = await played();
+    console.log(`      ${name}: ${r}`);
+    check(r.startsWith("plays 64x48 1 s") || (r.startsWith("no: ") && r.includes("Otevřít v přehrávači")), `the loupe plays ${name} or says why not`);
+    if (name === "IMG_0001" && r.startsWith("no: ") && win) check(r.includes("Získat rozšíření HEVC"), "on Windows it offers the HEVC extension");
+    await shot("video-" + name);
+    await key(" ");
+  }
+  // The mouse over a video runs through it; a video that cannot play is left alone after the first try.
+  await mark("camera");
+  const enter = () => js(`const p = document.querySelector('.marked .pic'), r = p.getBoundingClientRect();
+    p.dispatchEvent(new PointerEvent('pointerenter', { clientX: r.x + r.width * 0.8, clientY: r.y + 10 }));`);
+  await enter();
+  const scrubState = () => js("const v = document.querySelector('.marked .pic video.scrub'); return v ? (v.classList.contains('on') ? 'frames at ' + v.currentTime.toFixed(2) : 'loading') : 'gave up'");
+  let scrub = "loading";
+  for (const end = Date.now() + 15000; scrub === "loading" && Date.now() < end; await sleep(200)) scrub = await scrubState();
+  console.log("      running through:", scrub);
+  check(scrub.startsWith("frames at 0.") || scrub === "gave up", "the mouse runs through a video, or it stays a picture");
+  await js("document.querySelector('.marked .pic').dispatchEvent(new PointerEvent('pointerleave'))");
+  await expect("and goes away with it", () => count(".marked .pic video"), 0);
 } catch (e) {
   check(false, e.message);
   if (page) await shot("error").catch(() => {});
 } finally {
   await page?.close();
+  github.close();
   await sleep(1000);
   try {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });

@@ -61,11 +61,13 @@ pub enum KeywordChange {
     Unreadable,
 }
 
-/// Stars from 0 to 5 and the flag: 1 picked, -1 rejected, 0 none.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+/// Stars from 0 to 5, the flag: 1 picked, -1 rejected, 0 none, and the text of the color label.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct Mark {
     pub rating: u8,
     pub flag: i8,
+    #[serde(default)]
+    pub label: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -201,10 +203,16 @@ impl FilePlan {
             if to.rating != from.rating || from.flag == -1 {
                 a.push(format!("-XMP-xmp:Rating={}", to.rating.min(5)));
             }
-            match to.flag.signum() {
-                1 => a.extend(["-XMP-xmpDM:Pick=1".into(), "-XMP-xmpDM:Good=True".into()]),
-                -1 => a.extend(["-XMP-xmpDM:Pick=-1".into(), "-XMP-xmpDM:Good=False".into()]),
-                _ => a.extend(["-XMP-xmpDM:Pick=".into(), "-XMP-xmpDM:Good=".into()]),
+            if to.flag != from.flag || to.rating != from.rating {
+                match to.flag.signum() {
+                    1 => a.extend(["-XMP-xmpDM:Pick=1".into(), "-XMP-xmpDM:Good=True".into()]),
+                    -1 => a.extend(["-XMP-xmpDM:Pick=-1".into(), "-XMP-xmpDM:Good=False".into()]),
+                    _ => a.extend(["-XMP-xmpDM:Pick=".into(), "-XMP-xmpDM:Good=".into()]),
+                }
+            }
+            // Lightroom knows a label by its text in the label set it uses.
+            if to.label != from.label {
+                a.push(format!("-XMP-xmp:Label={}", to.label));
             }
         }
         if self.facts.iptc_digest && (self.fixes() && self.dates.iter().any(|(d, _)| d.tag.starts_with("IPTC")) || self.iptc_keywords()) {
@@ -381,8 +389,8 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             Some(_) if f.error.is_some() => MarkChange::Unreadable,
             Some(_) if read_only => MarkChange::ReadOnly,
             Some(to) => {
-                let to = Mark { rating: to.rating.min(5), flag: to.flag.signum() };
-                let from = Mark { rating: f.rating, flag: f.flag };
+                let to = Mark { rating: to.rating.min(5), flag: to.flag.signum(), label: to.label.trim().to_string() };
+                let from = Mark { rating: f.rating, flag: f.flag, label: f.label.clone() };
                 if to == from { MarkChange::Keep } else { MarkChange::Set { to, from } }
             }
         };
@@ -722,7 +730,7 @@ mod tests {
         let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
         let one = |name: &str, rating: u8, flag: i8| Facts { rating, flag, ..facts(name, "2026-07-15T12:00:00") };
         let all = [one("a.jpg", 0, 0), one("b.jpg", 3, 1), one("c.orf", 0, 0), one("d.jpg", 2, -1), one("e.mts", 0, 0), Facts { error: Some("bad".into()), ..one("f.jpg", 0, 0) }];
-        let m = |name: &str, rating: u8, flag: i8| (PathBuf::from("/p").join(name), Mark { rating, flag });
+        let m = |name: &str, rating: u8, flag: i8| (PathBuf::from("/p").join(name), Mark { rating, flag, label: String::new() });
         let marks = [m("a.jpg", 4, 1), m("b.jpg", 3, 1), m("c.orf", 9, -5), m("d.jpg", 2, 0), m("e.mts", 1, 0), m("f.jpg", 1, 0)];
         let p = make(&all, &Wishes { marks: marks.into_iter().collect(), ..Default::default() }, &rules);
         let get = |n: &str| p.files.iter().find(|f| f.path.ends_with(n)).unwrap();
@@ -737,5 +745,23 @@ mod tests {
         assert_eq!(get("d.jpg").args(), ["-XMP-xmp:Rating=2", "-XMP-xmpDM:Pick=", "-XMP-xmpDM:Good="]);
         assert_eq!(get("e.mts").mark, MarkChange::ReadOnly);
         assert_eq!(get("f.jpg").mark, MarkChange::Unreadable);
+    }
+
+    #[test]
+    fn color_labels() {
+        let zones = BTreeMap::new();
+        let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
+        let one = |name: &str, rating: u8, label: &str| Facts { rating, label: label.into(), ..facts(name, "2026-07-15T12:00:00") };
+        let all = [one("a.jpg", 0, ""), one("b.jpg", 3, "Red"), one("c.orf", 2, "Červená"), one("d.jpg", 1, "Green")];
+        let m = |name: &str, rating: u8, label: &str| (PathBuf::from("/p").join(name), Mark { rating, flag: 0, label: label.into() });
+        let marks = [m("a.jpg", 0, "Red"), m("b.jpg", 3, " Red "), m("c.orf", 2, ""), m("d.jpg", 4, "Blue")];
+        let p = make(&all, &Wishes { marks: marks.into_iter().collect(), ..Default::default() }, &rules);
+        let get = |n: &str| p.files.iter().find(|f| f.path.ends_with(n)).unwrap();
+        // Only the label, without touching stars and flags.
+        assert_eq!(get("a.jpg").args(), ["-XMP-xmp:Label=Red"]);
+        assert_eq!(get("b.jpg").mark, MarkChange::Keep, "the same text");
+        assert_eq!(get("c.orf").args(), ["-XMP-xmp:Label="]);
+        assert!(get("c.orf").new_sidecar);
+        assert_eq!(get("d.jpg").args(), ["-XMP-xmp:Rating=4", "-XMP-xmpDM:Pick=", "-XMP-xmpDM:Good=", "-XMP-xmp:Label=Blue"]);
     }
 }

@@ -3,17 +3,19 @@
 mod pictures;
 
 use photo_core::backup::{Backups, Set, Undone};
+use photo_core::cache::Cache;
 use photo_core::cities::{self, City};
 use photo_core::exiftool::{locate, ExifTool};
 use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder::{self, Dir, Item};
 use photo_core::keywords;
-use photo_core::library::{Library, Overview, Scan};
+use photo_core::library::{Archive, Library, Overview, Scan};
 use photo_core::moving::{self, Moved};
 use photo_core::nearby::{self, Suggestion};
 use photo_core::plan::{self, Mark, Plan, Rules, Wishes};
 use photo_core::save::{self, Options, Summary};
 use photo_core::settings::{Settings, Store};
+use photo_core::update;
 use photo_core::zone::{self, FolderZone};
 use photo_core::{Error, Point};
 use pictures::Pictures;
@@ -52,6 +54,9 @@ struct App {
     /// Stops the scan of the library.
     scanning: Mutex<Option<Arc<AtomicBool>>>,
     library_file: PathBuf,
+    /// What ExifTool said about files, on disk; made again when another ExifTool is chosen.
+    answers: Mutex<Option<Arc<Cache>>>,
+    answers_dir: PathBuf,
     /// Stops the reading or saving in progress.
     reading: Mutex<Arc<AtomicBool>>,
     saving: Mutex<Option<Arc<AtomicBool>>>,
@@ -81,6 +86,16 @@ impl App {
         ExifTool::new(locate(&self.settings.lock().unwrap().exiftool))
     }
 
+    /// The answers of this ExifTool that are kept.
+    fn answers(&self, tool: &ExifTool) -> Arc<Cache> {
+        let mut a = self.answers.lock().unwrap();
+        let fresh = Cache::new(&self.answers_dir, facts::tags(), &tool.path);
+        match &*a {
+            Some(c) if c.same(&fresh) => c.clone(),
+            _ => a.insert(Arc::new(fresh)).clone(),
+        }
+    }
+
     /// Asks the scan of the library to stop; false when there is none.
     fn stop_scan(&self) -> bool {
         let scanning = self.scanning.lock().unwrap();
@@ -105,7 +120,8 @@ impl App {
             files.iter().filter(|f| !known.get(*f).is_some_and(|k| k.error.is_none() && k.unchanged())).cloned().collect()
         };
         let last = Mutex::new(Instant::now());
-        let found = facts::read(tool, &new, &|done| {
+        let cache = self.answers(tool);
+        let found = facts::read(tool, Some(&cache), &new, &|done| {
             let mut last = last.lock().unwrap();
             if last.elapsed().as_millis() > 100 {
                 *last = Instant::now();
@@ -268,10 +284,14 @@ fn open_folder(app: State<App>, path: PathBuf, subfolders: bool) -> Result<Opene
 
 /// Reads the files of the open folder.
 #[tauri::command(async)]
-fn read_folder(window: AppHandle, app: State<App>) -> Result<Vec<Facts>, Fail> {
+fn read_folder(window: AppHandle, app: State<App>, fresh: Option<bool>) -> Result<Vec<Facts>, Fail> {
     let tool = app.exiftool();
     *app.reading.lock().unwrap() = tool.cancel.clone();
     let files = app.open.lock().unwrap().clone();
+    // Reloading reads everything again, also files that another program changed without changing their time.
+    if fresh == Some(true) {
+        forget(&app, files.iter());
+    }
     app.read(&window, &tool, &files, "read")
 }
 
@@ -333,9 +353,15 @@ fn save(window: AppHandle, app: State<App>) -> Result<Summary, Fail> {
 }
 
 fn forget<'a>(app: &App, files: impl Iterator<Item = &'a PathBuf>) {
-    let mut known = app.known.lock().unwrap();
-    for f in files {
-        known.remove(f);
+    let files: Vec<&PathBuf> = files.collect();
+    {
+        let mut known = app.known.lock().unwrap();
+        for f in &files {
+            known.remove(*f);
+        }
+    }
+    if let Some(c) = app.answers.lock().unwrap().clone() {
+        c.forget(files);
     }
 }
 
@@ -580,6 +606,12 @@ fn library(app: State<App>, folder: Option<PathBuf>) -> Overview {
     app.library.lock().unwrap().overview(&map_roots(&app, folder))
 }
 
+/// The whole archive, that is the favorite folders: what is missing in each folder, and all keywords.
+#[tauri::command(async)]
+fn archive(app: State<App>) -> Archive {
+    app.library.lock().unwrap().archive(&roots(&app))
+}
+
 /// Looks for new and changed photos in a folder and its subfolders, or in the favorite folders.
 #[tauri::command(async)]
 fn scan_library(window: AppHandle, app: State<App>, folder: Option<PathBuf>) -> Result<Scan, Fail> {
@@ -599,7 +631,8 @@ fn scan(window: &AppHandle, app: &App, roots: &[PathBuf]) -> Result<Scan, Fail> 
     // The map stays usable meanwhile, so the scan works on its own copy.
     let mut library = Library::load(&app.library_file);
     let last = Mutex::new(Instant::now());
-    let result = library.scan(&tool, roots, &|done, total| {
+    let cache = app.answers(&tool);
+    let result = library.scan(&tool, Some(&cache), roots, &|done, total| {
         let mut last = last.lock().unwrap();
         if last.elapsed().as_millis() > 100 {
             *last = Instant::now();
@@ -637,6 +670,9 @@ fn undo(window: AppHandle, app: State<App>, id: String) -> Result<Undone, Fail> 
         let _ = window.emit("progress", json!({ "phase": "undo", "done": done, "total": total }));
     });
     app.known.lock().unwrap().clear();
+    if let Ok(u) = &r {
+        forget(&app, u.paths.iter());
+    }
     *app.saving.lock().unwrap() = None;
     r.map_err(fail)
 }
@@ -705,7 +741,8 @@ fn learn_from_folder(window: AppHandle, app: State<App>, start: Option<String>) 
     let files: Vec<PathBuf> = l.items.into_iter().flat_map(|i| i.files).collect();
     let tool = app.exiftool();
     let last = Mutex::new(Instant::now());
-    let found = facts::read(&tool, &files, &|done| {
+    let cache = app.answers(&tool);
+    let found = facts::read(&tool, Some(&cache), &files, &|done| {
         let mut last = last.lock().unwrap();
         if last.elapsed().as_millis() > 100 {
             *last = Instant::now();
@@ -739,6 +776,15 @@ fn open_file(app: State<App>, path: PathBuf) -> Result<(), Fail> {
     folder::show(&path).map_err(internal)
 }
 
+/// Opens the Microsoft Store at the extension that lets Windows play HEVC videos from phones.
+#[tauri::command(async)]
+fn get_hevc() -> Result<(), Fail> {
+    if !cfg!(windows) {
+        return Err(internal("only on Windows"));
+    }
+    folder::show(Path::new("ms-windows-store://pdp/?ProductId=9N4WGH0Z6VHQ")).map_err(internal)
+}
+
 /// Shows a photo in the file manager.
 #[tauri::command(async)]
 fn reveal_file(app: State<App>, path: PathBuf) -> Result<(), Fail> {
@@ -762,6 +808,29 @@ fn nearest_city(lat: f64, lon: f64) -> Option<String> {
 #[tauri::command(async)]
 fn set_unsaved(app: State<App>, unsaved: bool) {
     app.unsaved.store(unsaved, Relaxed);
+}
+
+/// Asks GitHub which release is the latest. Fails quietly without a connection; the UI then says nothing.
+#[tauri::command(async)]
+fn check_update() -> Result<update::Release, Fail> {
+    // Tests answer from a server of their own.
+    let url = std::env::var("PHOTOTOOLS_UPDATE_URL").unwrap_or_else(|_| update::LATEST.into());
+    let http: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(10)))
+        .user_agent(concat!("PhotoTools/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .into();
+    let answer = http.get(&url).header("Accept", "application/vnd.github+json").call().and_then(|mut r| r.body_mut().read_to_string()).map_err(internal)?;
+    update::latest(&answer, env!("CARGO_PKG_VERSION")).ok_or_else(|| internal("no release"))
+}
+
+/// Opens the page of a release in the browser; no other address is opened.
+#[tauri::command(async)]
+fn open_release(url: String) -> Result<(), Fail> {
+    if !update::is_release_page(&url) {
+        return Err(internal("not a page of a release"));
+    }
+    folder::show(Path::new(&url)).map_err(internal)
 }
 
 #[tauri::command]
@@ -788,7 +857,14 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol("pt", |ctx, request, responder| {
             let path = decode(request.uri().path().trim_start_matches('/')).unwrap_or_default();
-            ctx.app_handle().state::<App>().pictures.answer(&path, responder);
+            let pictures = &ctx.app_handle().state::<App>().pictures;
+            match path.strip_prefix("video/") {
+                Some(file) => {
+                    let range = request.headers().get(tauri::http::header::RANGE).and_then(|r| r.to_str().ok()).map(str::to_string);
+                    pictures.video(PathBuf::from(file), range, responder)
+                }
+                None => pictures.answer(&path, responder),
+            }
         })
         .setup(|app| {
             // Tests keep everything in a folder of their own.
@@ -811,6 +887,8 @@ fn main() {
                 saving: Default::default(),
                 library: Mutex::new(Library::load(&data.join("library.json"))),
                 library_file: data.join("library.json"),
+                answers: Default::default(),
+                answers_dir: data.join("cache").join("facts"),
                 scanning: Default::default(),
                 unsaved: Default::default(),
                 moved: Default::default(),
@@ -836,10 +914,10 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
-            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit,
+            start, archive, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
+            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, get_hevc, find_cities, nearest_city, set_unsaved, quit,
             learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
-            delete_photos, rename_folder, delete_folder, count_files, rename_keyword
+            delete_photos, rename_folder, delete_folder, count_files, rename_keyword, check_update, open_release
         ])
         .run(tauri::generate_context!())
         .expect("cannot start the application");

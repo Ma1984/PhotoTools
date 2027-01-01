@@ -41,6 +41,9 @@ pub struct Set {
 pub struct Undone {
     pub restored: usize,
     pub issues: Vec<Issue>,
+    /// Every file of the save, put back or not.
+    #[serde(skip)]
+    pub paths: Vec<PathBuf>,
 }
 
 pub(crate) struct Writer {
@@ -123,7 +126,7 @@ impl Backups {
             return Err(Error::Io { path: id.into(), text: "unknown backup".into() });
         }
         let entries = read_journal(&dir).map_err(|e| Error::io(&dir, e))?;
-        let mut out = Undone::default();
+        let mut out = Undone { paths: entries.iter().map(|e| e.path.clone()).collect(), ..Default::default() };
         let mut left = vec![];
         for (i, e) in entries.iter().enumerate().rev() {
             match restore(&dir, e) {
