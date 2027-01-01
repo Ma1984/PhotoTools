@@ -321,7 +321,7 @@ function dirRow(path, name, depth, id) {
   if (opened.has(key)) unfold(true);
   const fav = isFavorite(path);
   return h("div", {},
-    h("div.dir" + (shownDir() === path ? ".now" : ""), { style: `--depth:${depth}`, oncontextmenu: (e) => folderMenu(e, path) }, twist,
+    h("div.dir" + (shownDir() === path ? ".now" : ""), { style: `--depth:${depth}`, "data-path": path, oncontextmenu: (e) => folderMenu(e, path) }, twist,
       h("button.name", { type: "button", title: path, "aria-current": shownDir() === path ? "true" : null, onclick: () => pickDir(path) }, name),
       h("button.fav" + (fav ? ".on" : ""), { type: "button", tabIndex: -1, title: t(fav ? "removeFavorite" : "addFavorite"), "aria-label": t(fav ? "removeFavorite" : "addFavorite"), "aria-pressed": String(fav), onclick: () => toggleFavorite(path) }, icon("star"))),
     kids);
@@ -361,10 +361,97 @@ function folderMenu(e, path) {
   menu(e, [
     [t("open"), () => (inLibrary() ? goTo(path) : open(path))],
     [t(i >= 0 ? "removeFavorite" : "addFavorite"), () => toggleFavorite(path)],
+    ["-"],
+    [t("newFolder") + "…", () => newFolder(path)],
+    !inLibrary() && state.selected.size > 0 && [t("moveHere", { n: state.selected.size }), () => moveTo(path), null, !!state.busy || sameDir(path, state.folder ?? "")],
     i >= 0 && settings.favorites.length > 1 && ["-"],
     i >= 0 && settings.favorites.length > 1 && [t("moveUp"), () => moveFavorite(path, -1), null, i === 0],
     i >= 0 && settings.favorites.length > 1 && [t("moveDown"), () => moveFavorite(path, 1), null, i === settings.favorites.length - 1],
   ]);
+}
+
+/* ---------- moving photos and new folders ---------- */
+
+/** Asks for a name and makes a folder inside `parent`; returns its path. */
+async function newFolder(parent) {
+  const input = h("input", { type: "text", spellcheck: false, autofocus: true });
+  const error = h("p.dim.error", { role: "alert" });
+  let made = null;
+  await dialog(".new-folder", h("h2", {}, t("newFolder")), h("p.dim", {}, t("newFolderIn", { name: baseName(parent) })), (d) =>
+    h("form", {
+      method: "dialog",
+      onsubmit: async (e) => {
+        e.preventDefault();
+        try {
+          made = await invoke("make_folder", { parent, name: input.value.trim() });
+          d.close("yes");
+        } catch (x) {
+          error.textContent = errorText(x);
+          input.focus();
+        }
+      },
+    }, h("label", {}, t("folderName"), input), error, h("div.actions", {}, h("button.btn", { type: "button", onclick: () => d.close("no") }, t("cancel")), h("button.btn.primary", { type: "submit" }, t("create")))));
+  if (!made) return null;
+  children.delete(parent);
+  for (const id of ["f", "p"]) opened.add(id + parent);
+  renderSide();
+  note(t("folderMade", { name: baseName(made) }));
+  return made;
+}
+
+/** Moves the selected photos into another folder, after the user agrees. */
+async function moveTo(to) {
+  if (!to || state.busy || !state.selected.size) return;
+  const items = [...state.selected];
+  if (items.every((i) => sameDir(dirOf(i.files[0]), to))) return note(t("alreadyThere"));
+  const files = filesOf(items);
+  const pending = items.filter((i) => i.files.some((f) => state.positions.has(f) || state.fixes.has(f) || state.keywords.has(f))).length;
+  // Like in a file manager the photos move at once; only changes that would be lost are asked about.
+  if (pending && !(await ask(t("moveQ", { n: items.length, name: baseName(to) }), t("moveUnsaved", { n: pending }), t("move"), t("cancel"), true))) return;
+  if (pending) settle(() => files.forEach((f) => { state.positions.delete(f); state.fixes.delete(f); state.origin.delete(f); state.keywords.delete(f); }));
+  busy("move");
+  let r;
+  try {
+    r = await invoke("move_photos", { items: items.map((i) => i.files), to });
+  } catch (e) {
+    ended();
+    cover();
+    return failed(e);
+  }
+  if (ended()) return;
+  // Steps back could name files that are elsewhere now.
+  past.length = future.length = 0;
+  children.delete(to);
+  renderSide();
+  if (!r.issues.length && !r.cancelled) {
+    cover();
+    await open(state.folder, true);
+    return note(t("movedOk", { n: r.photos, name: baseName(to) }), [t("undo"), undoMove]);
+  }
+  result("issues", t(r.cancelled ? "res_cancelled" : r.photos ? "moveSome" : "moveNone"), t("moveIssues"), [["moved", r.photos]], r.issues,
+    r.photos > 0 && h("button.btn", { onclick: () => { cover(); open(to); } }, t("openTarget", { name: baseName(to) })));
+  open(state.folder, true);
+}
+
+/** Puts the photos of the last move back. */
+async function undoMove() {
+  if (state.busy) return;
+  let issues;
+  try {
+    issues = await invoke("undo_move");
+  } catch (e) {
+    return failed(e);
+  }
+  children.clear();
+  renderSide();
+  await open(state.folder, true);
+  if (issues.length) result("issues", t("moveBackPart"), t("moveIssues"), [], issues);
+  else note(t("movedBack"));
+}
+
+async function moveSelected() {
+  const to = await invoke("pick_folder", { start: state.folder });
+  if (to) moveTo(to);
 }
 
 function renderSide() {
@@ -686,7 +773,14 @@ function drag(e, get, click) {
   const items = get();
   let ghost = null;
   const map = $("panel").querySelector(".map");
+  let dir = null;
+  // A folder of the tree under the pointer, other than the one the photos are in.
+  const dirAt = (m) => {
+    const d = document.elementFromPoint(m.clientX, m.clientY)?.closest("#side .dir[data-path]");
+    return d && !items.every((i) => sameDir(dirOf(i.files[0]), d.dataset.path)) ? d : null;
+  };
   const over = (m) => {
+    if (!map) return false;
     const r = map.getBoundingClientRect();
     return m.clientX >= r.left && m.clientX <= r.right && m.clientY >= r.top && m.clientY <= r.bottom;
   };
@@ -696,16 +790,26 @@ function drag(e, get, click) {
     if (!ghost) document.body.append((ghost = h("div.ghost", {}, items.length === 1 ? items[0].name : t("photos", { n: items.length }))));
     ghost.style.left = m.clientX + "px";
     ghost.style.top = m.clientY + "px";
-    map.classList.toggle("drop", over(m));
+    map?.classList.toggle("drop", over(m));
+    const d = dirAt(m);
+    if (d !== dir) {
+      dir?.classList.remove("drop");
+      (dir = d)?.classList.add("drop");
+      ghost.textContent = (items.length === 1 ? items[0].name : t("photos", { n: items.length })) + (d ? " → " + baseName(d.dataset.path) : "");
+    }
   };
   const end = (m) => {
     for (const [n, f] of [["pointermove", move], ["pointerup", end], ["pointercancel", end], ["keydown", escape]]) removeEventListener(n, f);
-    map.classList.remove("drop");
+    map?.classList.remove("drop");
+    dir?.classList.remove("drop");
     ghost?.remove();
     if (!ghost && m.type === "pointerup") click();
     if (ghost && m.type === "pointerup" && over(m)) {
       select(items, items[0]);
       assign(theMap.mouseEventToLatLng(m));
+    } else if (ghost && m.type === "pointerup" && dir) {
+      select(items, items[0]);
+      moveTo(dir.dataset.path);
     }
   };
   const escape = (k) => k.key === "Escape" && end(k);
@@ -801,6 +905,8 @@ function photoMenu(e, item) {
       [t("kwCopy"), copyKeywords, "Ctrl+Shift+C", !taggable().some((i) => keywordsOf(i).size)],
       [state.copiedKeywords?.length ? t("kwPaste", { list: state.copiedKeywords.map(leafOf).join(", ") }) : t("kwPasteNone"), pasteKeywords, "Ctrl+Shift+V", !state.copiedKeywords?.length]] : []),
     ...(mode === "time" ? [["-"], [t("fixTitle"), () => fixDialog()]] : []),
+    ["-"],
+    [t("moveTo", { n: state.selected.size }) + "…", moveSelected],
     files.some((f) => state.positions.has(f) || state.fixes.has(f) || state.keywords.has(f)) && ["-"],
     files.some((f) => state.positions.has(f) || state.fixes.has(f) || state.keywords.has(f)) && [t("forgetAll"), forgetSelected],
   ]);
@@ -2051,16 +2157,16 @@ async function review(only = false) {
 function busy(phase) {
   state.busy = { phase };
   cover(h("div.center", {}, h("h1", {}, t("ph_" + phase)), h("div.percent", { id: "percent" }, "0\u00a0%"), h("div.bar", { id: "bar" }, h("i")), h("div.facts", { id: "count" })),
-    h("div.foot", {}, h("p"), h("div.actions", {}, phase === "save" && h("button.btn", { onclick: (e) => { e.target.disabled = true; e.target.textContent = t("stopping"); invoke("cancel"); } }, t("stop")))));
+    h("div.foot", {}, h("p"), h("div.actions", {}, (phase === "save" || phase === "move") && h("button.btn", { onclick: (e) => { e.target.disabled = true; e.target.textContent = t("stopping"); invoke("cancel"); } }, t("stop")))));
 }
 
 function progress(p) {
-  if (p.phase === "save" || p.phase === "undo") {
+  if (p.phase === "save" || p.phase === "undo" || p.phase === "move") {
     if (!state.busy || !$("percent")) return;
     const part = p.total ? p.done / p.total : 0;
     $("percent").textContent = Math.floor(part * 100) + "\u00a0%";
     $("bar").firstChild.style.width = part * 100 + "%";
-    $("count").textContent = t("filesOf", { done: num(p.done), total: num(p.total) });
+    $("count").textContent = t(p.phase === "move" ? "photosOf" : "filesOf", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "library") {
     if (lib.scanning) libStatus.textContent = t("reading", { done: num(p.done), total: num(p.total) });
     else if ($("phone")) $("phone").textContent = t("reading", { done: num(p.done), total: num(p.total) });

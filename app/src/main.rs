@@ -9,6 +9,7 @@ use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder::{self, Dir, Item};
 use photo_core::keywords;
 use photo_core::library::{Library, Overview, Scan};
+use photo_core::moving::{self, Moved};
 use photo_core::nearby::{self, Suggestion};
 use photo_core::plan::{self, Plan, Rules, Wishes};
 use photo_core::save::{self, Options, Summary};
@@ -56,6 +57,8 @@ struct App {
     saving: Mutex<Option<Arc<AtomicBool>>>,
     /// There are positions that were not saved.
     unsaved: AtomicBool,
+    /// Files of the last move, with their new paths, so that it can be taken back.
+    moved: Mutex<Vec<(PathBuf, PathBuf)>>,
 }
 
 impl App {
@@ -328,6 +331,60 @@ fn forget<'a>(app: &App, files: impl Iterator<Item = &'a PathBuf>) {
     for f in files {
         known.remove(f);
     }
+}
+
+/// Moves photos of the open folder, each given by its files, into another folder.
+#[tauri::command(async)]
+fn move_photos(window: AppHandle, app: State<App>, items: Vec<Vec<PathBuf>>, to: PathBuf) -> Result<Moved, Fail> {
+    {
+        let open = app.open.lock().unwrap();
+        if items.iter().flatten().any(|f| !open.contains(f)) {
+            return Err(internal("not in the folder"));
+        }
+    }
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let mut saving = app.saving.lock().unwrap();
+        if saving.is_some() {
+            return Err(internal("another operation is running"));
+        }
+        *saving = Some(stop.clone());
+    }
+    // Windows does not move a file that ExifTool is just reading.
+    app.reading.lock().unwrap().store(true, Relaxed);
+    app.quiet();
+    let result = moving::run(&items, &to, &|| stop.load(Relaxed), &|done, total| {
+        let _ = window.emit("progress", json!({ "phase": "move", "done": done, "total": total }));
+    });
+    forget(&app, items.iter().flatten());
+    *app.reviewed.lock().unwrap() = None;
+    *app.saving.lock().unwrap() = None;
+    if let Ok(r) = &result {
+        *app.moved.lock().unwrap() = r.files.clone();
+    }
+    result.map_err(fail)
+}
+
+/// Takes the last move back.
+#[tauri::command(async)]
+fn undo_move(app: State<App>) -> Result<Vec<photo_core::save::Issue>, Fail> {
+    if app.saving.lock().unwrap().is_some() {
+        return Err(internal("another operation is running"));
+    }
+    let files = std::mem::take(&mut *app.moved.lock().unwrap());
+    app.reading.lock().unwrap().store(true, Relaxed);
+    app.quiet();
+    forget(&app, files.iter().map(|f| &f.1));
+    Ok(moving::back(&files))
+}
+
+/// Makes a new folder and returns its path.
+#[tauri::command(async)]
+fn make_folder(parent: PathBuf, name: String) -> Result<PathBuf, Fail> {
+    if !moving::good_name(&name) {
+        return Err(json!({ "code": "badName" }));
+    }
+    moving::make_dir(&parent, &name).map_err(fail)
 }
 
 #[tauri::command(async)]
@@ -623,6 +680,7 @@ fn main() {
                 library_file: data.join("library.json"),
                 scanning: Default::default(),
                 unsaved: Default::default(),
+                moved: Default::default(),
             });
             let config = app.config().app.windows[0].clone();
             #[allow(unused_mut)]
@@ -646,7 +704,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
             stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit,
-            learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder
+            learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder
         ])
         .run(tauri::generate_context!())
         .expect("cannot start the application");

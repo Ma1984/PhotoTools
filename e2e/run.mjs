@@ -51,6 +51,13 @@ const birds = path.join(dir, "Birds");
 fs.mkdirSync(birds);
 put("thumb.jpg", birds, "kos.jpg", at(0), "-OffsetTimeOriginal=+02:00", "-XMP-dc:Subject=Zvířata", "-XMP-dc:Subject=Ptáci", "-XMP-dc:Subject=Kos", "-XMP-dc:Subject=Praha", "-XMP-lr:HierarchicalSubject=Zvířata|Ptáci|Kos", "-XMP-lr:HierarchicalSubject=Praha");
 put("thumb.jpg", birds, "sykora.jpg", at(1), "-OffsetTimeOriginal=+02:00");
+// Photos to move to another folder; a photo of the same name is there already.
+const moving = path.join(dir, "Sort");
+fs.mkdirSync(moving);
+put("thumb.jpg", moving, "x.jpg", at(0));
+put("tiny.orf", moving, "x.ORF");
+put("thumb.jpg", moving, "y.jpg", at(1));
+put("thumb.jpg", moving, "z.jpg", at(2));
 const snapshot = (d) => Object.fromEntries(fs.readdirSync(d).sort().map((f) => [f, fs.readFileSync(path.join(d, f)).toString("base64")]));
 const before = JSON.stringify(snapshot(trip));
 
@@ -736,6 +743,57 @@ try {
   await until("Hodina, která nastane dvakrát");
   await until("verze ");
   await shot("settings");
+  await click("Zavřít");
+
+  // Moving photos into a new folder.
+  await command("open_folder", { path: moving, subfolders: false });
+  await js("location.reload()");
+  await expect("the photos to move are open", () => count(".photo"), 3);
+  const folderRow = (p) => `document.querySelector('.dir[data-path="' + CSS.escape(${JSON.stringify(p)}) + '"]')`;
+  await command("set_settings", { change: { favorites: [trip, moving] } });
+  await js("location.reload()");
+  await expect("the folder is in the tree", () => js(`return !!${folderRow(moving)}`), true);
+  await js(`${folderRow(moving)}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
+  await click("Nová složka…");
+  await until("Název složky");
+  await look("dialog.new-folder input", "a/b");
+  await click("Vytvořit");
+  await until("Takový název složka mít nemůže.");
+  await look("dialog.new-folder input", "Výběr");
+  await click("Vytvořit");
+  const target = path.join(moving, "Výběr");
+  await expect("a new folder is made", () => fs.existsSync(target), true);
+  await expect("and shown in the tree", () => js(`return !!${folderRow(target)}`), true);
+  fs.copyFileSync(path.join(data, "thumb.jpg"), path.join(target, "z.jpg"));
+  await key("a", { ctrlKey: true });
+  await until("Vybrány 3");
+  await js(`${folderRow(target)}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
+  await click("Přesunout sem 3 vybrané fotky");
+  await until("Některé fotky zůstaly", 30000);
+  await until("v cílové složce už je soubor z.jpg");
+  await shot("move-result");
+  check(JSON.stringify(fs.readdirSync(target).sort()) === JSON.stringify(["x.ORF", "x.jpg", "y.jpg", "z.jpg"]), "a raw file moves with its JPEG");
+  check(JSON.stringify(fs.readdirSync(moving).sort()) === JSON.stringify(["Výběr", "z.jpg"]), "a photo whose name is taken stays");
+  await click("Hotovo");
+  await expect("the folder shows what stayed", () => count(".photo"), 1);
+  // Dragging onto a folder moves at once, and the move can be taken back.
+  fs.unlinkSync(path.join(target, "z.jpg"));
+  await press(".photo");
+  await js(`const from = document.querySelector('.photo').getBoundingClientRect(), to = ${folderRow(target)}.getBoundingClientRect();
+    const p = (x, y) => ({ bubbles: true, button: 0, clientX: x, clientY: y });
+    document.querySelector('.photo').dispatchEvent(new PointerEvent('pointerdown', p(from.x + 40, from.y + 40)));
+    window.dispatchEvent(new PointerEvent('pointermove', p(from.x + 60, from.y + 60)));
+    window.dispatchEvent(new PointerEvent('pointermove', p(to.x + 40, to.y + to.height / 2)));`);
+  await expect("a folder under the dragged photos is lit", () => count(".dir.drop"), 1);
+  await shot("move-drag");
+  await js(`const to = ${folderRow(target)}.getBoundingClientRect(); window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: to.x + 40, clientY: to.y + to.height / 2 }))`);
+  await until("Fotka je přesunutá do složky Výběr.");
+  check(!(await count("dialog")), "dropping asks nothing");
+  await expect("the dropped photo moved", () => fs.readdirSync(moving).sort(), ["Výběr"]);
+  await click("Vrátit");
+  await until("Fotky jsou zpátky, kde byly.");
+  await expect("and came back", () => fs.readdirSync(moving).sort(), ["Výběr", "z.jpg"]);
+  await expect("the folder shows it again", () => count(".photo"), 1);
 } catch (e) {
   check(false, e.message);
   if (page) await shot("error").catch(() => {});
