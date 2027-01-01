@@ -268,7 +268,7 @@ fn stars_and_flags_are_written_as_lightroom_classic_does() {
     let before = d.snapshot();
     let set = |d: &Desk, rating: u8, flag: i8| {
         let facts = d.read();
-        let marks = facts.iter().filter(|f| !f.path.ends_with("undated.jpg")).map(|f| (f.path.clone(), Mark { rating, flag })).collect();
+        let marks = facts.iter().filter(|f| !f.path.ends_with("undated.jpg")).map(|f| (f.path.clone(), Mark { rating, flag, label: String::new() })).collect();
         let zones = BTreeMap::new();
         let plan = plan::make(&facts, &Wishes { marks, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
         d.save(&plan)
@@ -290,6 +290,51 @@ fn stars_and_flags_are_written_as_lightroom_classic_does() {
     assert_eq!(d.tag("-XMP-xmpDM:Pick", "a.jpg"), "", "no flag leaves nothing behind");
     d.undo(&s3);
     d.undo(&s2);
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
+}
+
+/// What Martin's Olympus and iPhone give: raw with a sidecar, HEIC and DNG with everything in the file.
+#[test]
+fn olympus_and_iphone_files() {
+    let d = Desk::new(&[("tiny.orf", "P1.ORF"), ("tiny.jpg", "P1.JPG"), ("tiny.heic", "IMG_1.HEIC"), ("tiny.heic", "IMG_2.heif"), ("tiny.dng", "IMG_3.DNG")]);
+    // Some phones leave the zone out; the other copy keeps its own.
+    d.exif(&["-ExifIFD:OffsetTimeOriginal="], "IMG_1.HEIC");
+    let before = d.snapshot();
+    let facts = d.read();
+    let heic = facts.iter().find(|f| f.path.ends_with("IMG_2.heif")).unwrap();
+    assert_eq!((heic.camera.as_deref(), heic.iso, heic.offset.as_deref()), (Some("Apple iPhone 17 Pro"), Some(64), Some("+02:00")));
+    assert_eq!(facts.iter().find(|f| f.path.ends_with("IMG_3.DNG")).unwrap().camera.as_deref(), Some("Apple iPhone 17 Pro"));
+
+    let mut wishes = Wishes { add_zones: true, ..Default::default() };
+    for f in &facts {
+        wishes.positions.insert(f.path.clone(), Some(PRAGUE));
+        wishes.keywords.insert(f.path.clone(), vec!["Cesty|Praha".into()]);
+        wishes.marks.insert(f.path.clone(), Mark { rating: 3, flag: 1, label: "Red".into() });
+    }
+    let zones = BTreeMap::new();
+    let plan = plan::make(&facts, &wishes, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+    let s = d.save(&plan);
+    assert_eq!(s.issues, []);
+    assert_eq!(s.saved.len(), 5);
+    let after = d.snapshot();
+    assert_eq!(after["P1.ORF"], before["P1.ORF"], "the raw file is never written");
+    assert!(after.contains_key("P1.xmp"));
+    assert_eq!(d.tag("-ExifIFD:OffsetTimeOriginal", "IMG_1.HEIC"), "+02:00");
+    assert_eq!(d.tag("-XMP-xmp:Label", "IMG_3.DNG"), "Red");
+    assert_eq!(d.tag("-XMP-lr:HierarchicalSubject", "IMG_2.heif"), "Cesty|Praha");
+    for f in d.read() {
+        let name = f.path.file_name().unwrap().to_string_lossy().to_string();
+        assert!(f.point.unwrap().same(&PRAGUE), "{name}");
+        assert_eq!((f.rating, f.flag, f.label.as_str(), f.keywords.clone()), (3, 1, "Red", vec!["Cesty|Praha".to_string()]), "{name}");
+        assert!(f.offset.is_some(), "{name}");
+    }
+    // The picture of the HEIC still opens, where a decoder is at hand.
+    if let Ok(out) = std::process::Command::new("heif-convert").arg(d.path("IMG_1.HEIC")).arg(d._temp.path().join("check.png")).output() {
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    }
+    let again = plan::make(&d.read(), &wishes, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+    assert!(again.files.iter().all(|f| !f.writes()), "nothing left to write: {:?}", again.files.iter().filter(|f| f.writes()).map(|f| f.args()).collect::<Vec<_>>());
     d.undo(&s);
     assert_eq!(d.snapshot(), before);
 }

@@ -565,3 +565,15 @@ dialog.archive[open] { display: flex; flex-direction: column; gap: 10px; }
 .update .x { flex: none; border: 0; background: none; color: var(--dim); display: grid; padding: 4px; border-radius: 7px; cursor: pointer; }
 .update .x:hover { color: var(--ink); }
 .update .x svg { width: 14px; height: 14px; }
+/* Color labels, as Lightroom shows them. */
+.c-red { --label: #e0443e; }
+.c-yellow { --label: #e9c031; }
+.c-green { --label: #4bb04f; }
+.c-blue { --label: #3f7fe0; }
+.c-purple { --label: #9a5ad0; }
+.c-other { --label: #f4f4f4; }
+.pic .mark .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--label); box-shadow: 0 0 0 1px rgb(255 255 255 / 55%); }
+.labels { display: flex; align-items: center; gap: 6px; }
+.swatch { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgb(0 0 0 / 18%); background: var(--label); padding: 0; cursor: pointer; }
+.swatch:hover { transform: scale(1.12); }
+.swatch.on { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--ink, currentColor); }

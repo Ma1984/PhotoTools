@@ -846,6 +846,8 @@ try {
   await key("p");
   await expect("a photo gets stars and a flag", () => js("return document.querySelector('.marked .mark')?.innerText.trim()"), "★★★★");
   await expect("the panel shows them", () => js("return [document.querySelectorAll('.star.on').length, !!document.querySelector('.flag-pick.on')]"), [4, true]);
+  await key("6");
+  await expect("6 gives a red label, as in Lightroom", () => js("return [!!document.querySelector('.marked .mark .dot.c-red'), document.querySelector('.swatch.on')?.getAttribute('aria-label')]"), [true, "Červená"]);
   await mark("b.jpg");
   await press(".marked");
   await key("x");
@@ -854,9 +856,14 @@ try {
   await mark("c");
   await press(".marked");
   await key("2");
+  await js("document.querySelector('.swatch.c-green').click()");
+  await expect("a label from the panel", () => count(".photo .mark .dot.c-green"), 1);
   await js("document.querySelector('.filter-btn').click()");
   await js("const s = document.querySelector('[data-filter=stars]'); s.value = '3'; s.dispatchEvent(new Event('change'))");
   await expect("a filter finds photos with enough stars", () => names(), ["a.jpg"]);
+  await js("document.querySelector('.pill .x').click()");
+  await js("const s = document.querySelector('[data-filter=label]'); s.value = 'green'; s.dispatchEvent(new Event('change'))");
+  await expect("a filter finds photos by their label", () => names(), ["c"]);
   await js("document.querySelector('.pill .x').click()");
   await key("Escape");
   await shot("rating");
@@ -867,6 +874,7 @@ try {
   await expect("the stars are in the file", () => own("-XMP-xmp:Rating", "a.jpg", cull), "4");
   await expect("the flag is in the file, as Lightroom Classic writes it", () => [own("-XMP-xmpDM:Pick", "a.jpg", cull), own("-XMP-xmpDM:Pick", "b.jpg", cull), own("-XMP-xmpDM:Good", "b.jpg", cull)], ["1", "-1", "False"]);
   await expect("a raw file gets them in its sidecar", () => fs.existsSync(path.join(cull, "c.xmp")) && own("-XMP-xmp:Rating", "c.xmp", cull), "2");
+  await expect("labels are written in English, as Lightroom in English reads them", () => [own("-XMP-xmp:Label", "a.jpg", cull), own("-XMP-xmp:Label", "c.xmp", cull), own("-XMP-xmp:Label", "b.jpg", cull)], ["Red", "Green", ""]);
   await expect("and they are read back", async () => [await chip("Označené"), await chip("Zamítnuté")], ["1", "1"]);
   // Rejected photos go to the trash.
   await js("[...document.querySelectorAll('.chip')].find((c) => c.innerText.startsWith('Zamítnuté')).click()");
