@@ -72,6 +72,14 @@ pub struct Settings {
     pub closed_parts: Vec<String>,
     /// Lines of the metadata that the user does not want to see.
     pub hidden_details: Vec<String>,
+    /// Width of the folders and filters on the left, in pixels.
+    pub side_width: u32,
+    /// Share of the height on the left that the folders take; the filters get the rest.
+    pub side_split: f64,
+    /// The line under a thumbnail in the view: `exposure`, `camera`, `date`, `keywords` or `none`.
+    pub thumb_info: String,
+    /// What a double click on a photo does: `loupe` shows it large, `open` opens it in its program.
+    pub double_click: String,
 }
 
 /// A saved filter: the values of the filters, and the chip and tab it belongs to.
@@ -133,6 +141,10 @@ impl Default for Settings {
             preview_height: 260,
             closed_parts: vec![],
             hidden_details: vec![],
+            side_width: 248,
+            side_split: 0.42,
+            thumb_info: "exposure".into(),
+            double_click: "loupe".into(),
             check_updates: true,
             skip_version: String::new(),
         }
@@ -249,6 +261,7 @@ mod tests {
         let s = store.load();
         assert_eq!((s.sort.as_str(), s.sort_desc, s.list_view, s.preview_height), ("", false, false, 260));
         assert!(s.closed_parts.is_empty() && s.hidden_details.is_empty() && s.by_time);
+        assert_eq!((s.side_width, s.side_split, s.thumb_info.as_str(), s.double_click.as_str()), (248, 0.42, "exposure", "loupe"));
         let s = Settings { sort: "rating".into(), sort_desc: true, list_view: true, preview_height: 400, closed_parts: vec!["p:preview".into(), "f:aperture".into()], hidden_details: vec!["iso".into()], ..s };
         store.save(&s).unwrap();
         assert_eq!(store.load(), s);

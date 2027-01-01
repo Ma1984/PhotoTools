@@ -37,7 +37,11 @@ impl Thumbs {
 
     fn place(&self, path: &Path) -> Option<PathBuf> {
         let s = Stamp::of(path)?;
-        let key = format!("{}|{}|{:?}|{}", path.display(), s.size, s.time, self.size);
+        let mut key = format!("{}|{}|{:?}|{}", path.display(), s.size, s.time, self.size);
+        // Until 0.15 a grey mask of Apple ProRAW could stand in for the preview of a DNG.
+        if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dng")) {
+            key.push_str("|2");
+        }
         let name = blake3::hash(key.as_bytes()).to_hex();
         Some(self.dir.join(&name[..2]).join(format!("{name}.jpg")))
     }
@@ -80,7 +84,9 @@ impl Thumbs {
     /// Pictures that cameras store inside their files.
     pub fn embedded(&self, tool: &ExifTool, paths: &[PathBuf]) -> Vec<Option<Vec<u8>>> {
         let names: Vec<String> = paths.iter().map(|p| arg(p)).collect();
-        let tags = ["-b", "-Orientation#", "-PreviewImage", "-JpgFromRaw", "-OtherImage", "-ThumbnailImage"];
+        // -a -G1: every picture with the part of the file it sits in. Apple ProRAW keeps grey masks
+        // (skin, sky, ...) next to its preview under the same names, and without -a one of them wins.
+        let tags = ["-a", "-G1", "-b", "-Orientation#", "-SubfileType#", "-PreviewImage", "-JpgFromRaw", "-OtherImage", "-ThumbnailImage"];
         let found = tool.json(&tags, &names, None).unwrap_or_default();
         names
             .iter()
@@ -88,24 +94,67 @@ impl Thumbs {
             .map(|(name, path)| {
                 let name = if cfg!(windows) { name.replace('\\', "/") } else { name.clone() };
                 let m = found.iter().find(|m| m.get("SourceFile").and_then(|s| s.as_str()) == Some(&name))?;
-                let mut pictures: Vec<Vec<u8>> = ["PreviewImage", "JpgFromRaw", "OtherImage", "ThumbnailImage"]
-                    .iter()
-                    .filter_map(|t| base64::engine::general_purpose::STANDARD.decode(m.get(*t)?.as_str()?.strip_prefix("base64:")?).ok())
-                    .collect();
-                pictures.sort_by_key(Vec::len);
-                let reader = |d: Vec<u8>| ImageReader::new(Cursor::new(d)).with_guessed_format().ok();
-                let big = |d: &Vec<u8>| reader(d.clone()).and_then(|r| r.into_dimensions().ok()).is_some_and(|(w, h)| w.max(h) >= self.size);
-                let at = pictures.iter().position(big).or(pictures.len().checked_sub(1))?;
-                let orientation = m.get("Orientation").and_then(|o| o.as_u64()).unwrap_or(1);
-                self.keep(path, decode(reader(pictures.swap_remove(at)), Some(orientation as u8), self.size)?)
+                let orientation = m
+                    .get("IFD0:Orientation")
+                    .or_else(|| m.iter().find(|(k, _)| k.ends_with(":Orientation")).map(|(_, v)| v))
+                    .and_then(|o| o.as_u64())
+                    .unwrap_or(1);
+                self.keep(path, decode(reader(self.pick(pictures(m))?), Some(orientation as u8), self.size)?)
             })
             .collect()
+    }
+
+    /// The smallest picture that fills the size, in colour if there is one; else the largest.
+    fn pick(&self, pictures: Vec<Vec<u8>>) -> Option<Vec<u8>> {
+        let mut seen: Vec<(Vec<u8>, bool, u32)> = pictures
+            .into_iter()
+            .filter_map(|d| {
+                let decoder = reader(d.clone())?.into_decoder().ok()?;
+                let grey = matches!(decoder.color_type(), image::ColorType::L8 | image::ColorType::L16 | image::ColorType::La8 | image::ColorType::La16);
+                let (w, h) = decoder.dimensions();
+                Some((d, grey, w.max(h)))
+            })
+            .collect();
+        if seen.iter().any(|p| !p.1) {
+            seen.retain(|p| !p.1);
+        }
+        seen.sort_by_key(|p| p.0.len());
+        let at = seen.iter().position(|p| p.2 >= self.size).or(seen.len().checked_sub(1))?;
+        Some(seen.swap_remove(at).0)
     }
 
     /// Removes the oldest pictures when there are too many.
     pub fn tidy(&self) {
         tidy(&self.dir, LIMIT);
     }
+}
+
+fn reader(data: Vec<u8>) -> Option<ImageReader<Cursor<Vec<u8>>>> {
+    ImageReader::new(Cursor::new(data)).with_guessed_format().ok()
+}
+
+/// The parts of a file that ExifTool names with these types: masks and depth maps are no pictures of the scene.
+fn is_picture(subfile: Option<u64>) -> bool {
+    // 0 = the image, 1 = a smaller copy; 4 = transparency mask, 8 = depth map, 0x10004 = semantic mask (DNG 1.6).
+    subfile.is_none_or(|t| t & !1 == 0)
+}
+
+/// The pictures in one answer of ExifTool run with -a -G1, without masks and depth maps.
+fn pictures(m: &serde_json::Map<String, serde_json::Value>) -> Vec<Vec<u8>> {
+    const NAMES: [&str; 4] = ["PreviewImage", "JpgFromRaw", "OtherImage", "ThumbnailImage"];
+    m.iter()
+        .filter_map(|(key, value)| {
+            let (group, tag) = key.split_once(':').unwrap_or(("", key));
+            if !NAMES.contains(&tag) {
+                return None;
+            }
+            let subfile = m.get(&format!("{group}:SubfileType")).and_then(|t| t.as_u64());
+            if !is_picture(subfile) {
+                return None;
+            }
+            base64::engine::general_purpose::STANDARD.decode(value.as_str()?.strip_prefix("base64:")?).ok()
+        })
+        .collect()
 }
 
 fn shrink(img: DynamicImage, size: u32) -> DynamicImage {
@@ -271,6 +320,28 @@ mod tests {
         let Found::Ready(a) = Thumbs::new(dir.path(), SMALL).get(&photo) else { panic!("no picture") };
         let img = image::load_from_memory(&a).unwrap();
         assert_eq!((img.width(), img.height()), (64, 48));
+    }
+
+    #[test]
+    fn masks_and_depth_are_no_pictures() {
+        assert!(is_picture(None) && is_picture(Some(0)) && is_picture(Some(1)));
+        assert!(!is_picture(Some(4)) && !is_picture(Some(8)) && !is_picture(Some(0x10004)));
+    }
+
+    /// A grey picture is taken only when there is nothing in colour, however well it fits.
+    #[test]
+    fn colour_before_grey() {
+        let jpeg = |img: DynamicImage| {
+            let mut out = Cursor::new(vec![]);
+            img.write_to(&mut out, image::ImageFormat::Jpeg).unwrap();
+            out.into_inner()
+        };
+        let grey = jpeg(DynamicImage::ImageLuma8(image::GrayImage::new(500, 400)));
+        let colour = jpeg(DynamicImage::ImageRgb8(image::RgbImage::new(160, 120)));
+        let t = Thumbs::new(std::env::temp_dir(), SMALL);
+        assert_eq!(t.pick(vec![grey.clone(), colour.clone()]), Some(colour));
+        assert_eq!(t.pick(vec![grey.clone()]), Some(grey));
+        assert_eq!(t.pick(vec![]), None);
     }
 
     #[test]
