@@ -1298,21 +1298,7 @@ function paint(item, el) {
 /** Refreshes everything that depends on the plan or the selection, without building the grid again. */
 function update() {
   renderChips();
-<<<<<<< HEAD
   for (const [item, el] of cells) paint(item, el);
-=======
-  for (const [item, el] of cells) {
-    el.setAttribute("aria-selected", String(state.selected.has(item)));
-    el.classList.toggle("rejected", mode === "view" && markOf(item).flag < 0);
-    el.querySelector(".mark")?.remove();
-    if (mode === "view") {
-      const m = markOf(item), fresh = item.files.some((f) => state.marks.has(f));
-      if (m.rating || m.flag || m.label) el.firstChild.append(h("span.mark" + (fresh ? ".add" : "") + (m.flag < 0 ? ".no" : ""), { title: markText(m) }, m.label ? h("i.dot.c-" + colorOf(m.label)) : "", m.flag > 0 ? icon("flag") : m.flag < 0 ? icon("cross") : "", m.rating ? h("span", {}, stars(m.rating)) : ""));
-    }
-    el.lastChild.replaceChildren(...cellState(item).filter(Boolean));
-    el.querySelector(".clock").textContent = localTime(item)?.slice(11, 16) ?? "";
-  }
->>>>>>> origin/claude/project-thread-tnlsdy
   renderPanel();
   renderPins();
   renderBigPins();
