@@ -50,6 +50,10 @@ pub struct Settings {
     pub recent_keywords: Vec<String>,
     /// The folder last shown on the map of photos.
     pub map_folder: String,
+    /// The tab the window was left in: `view`, `time` or `place`.
+    pub mode: String,
+    /// The view shows the photos on a large map instead of a grid.
+    pub view_map: bool,
 }
 
 /// A favorite place. The name is only for the user and is never written to photos.
@@ -89,6 +93,8 @@ impl Default for Settings {
             keywords: vec![],
             recent_keywords: vec![],
             map_folder: String::new(),
+            mode: "view".into(),
+            view_map: false,
         }
     }
 }

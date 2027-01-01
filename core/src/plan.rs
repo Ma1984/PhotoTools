@@ -61,6 +61,22 @@ pub enum KeywordChange {
     Unreadable,
 }
 
+/// Stars from 0 to 5 and the flag: 1 picked, -1 rejected, 0 none.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct Mark {
+    pub rating: u8,
+    pub flag: i8,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum MarkChange {
+    Keep,
+    Set { to: Mark, from: Mark },
+    ReadOnly,
+    Unreadable,
+}
+
 /// What happens to one file.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -69,6 +85,7 @@ pub struct FilePlan {
     pub zone: ZoneChange,
     pub point: PointChange,
     pub keywords: KeywordChange,
+    pub mark: MarkChange,
     /// The changes go to this file next to a raw file.
     pub sidecar: Option<PathBuf>,
     pub new_sidecar: bool,
@@ -88,6 +105,8 @@ pub struct Wishes {
     pub fixes: HashMap<PathBuf, Fix>,
     /// All keywords that a photo is to have, as paths.
     pub keywords: HashMap<PathBuf, Vec<String>>,
+    /// Stars and flags that photos are to have.
+    pub marks: HashMap<PathBuf, Mark>,
 }
 
 fn iso(t: jiff::civil::DateTime) -> String {
@@ -107,8 +126,11 @@ impl FilePlan {
     pub fn tags(&self) -> bool {
         matches!(self.keywords, KeywordChange::Set { .. })
     }
+    pub fn marks(&self) -> bool {
+        matches!(self.mark, MarkChange::Set { .. })
+    }
     pub fn writes(&self) -> bool {
-        self.adds_zone() || self.fixes() || self.moves() || self.tags()
+        self.adds_zone() || self.fixes() || self.moves() || self.tags() || self.marks()
     }
     /// The IPTC keywords are written too: the file has them, and they can hold the new ones.
     pub fn iptc_keywords(&self) -> bool {
@@ -171,6 +193,18 @@ impl FilePlan {
                 // Without a mark that the block is UTF-8, other letters would be lost; the keywords in XMP then speak alone.
                 let fits = self.facts.iptc_utf8 || flat.iter().all(|k| k.is_ascii());
                 a.extend(one("IPTC:Keywords", if fits { &flat } else { &[] }));
+            }
+        }
+        if let MarkChange::Set { to, from } = &self.mark {
+            // As Lightroom Classic writes them; no stars and no flag leave nothing behind.
+            // Bridge rejects with -1 stars, which must go when the flag goes.
+            if to.rating != from.rating || from.flag == -1 {
+                a.push(format!("-XMP-xmp:Rating={}", to.rating.min(5)));
+            }
+            match to.flag.signum() {
+                1 => a.extend(["-XMP-xmpDM:Pick=1".into(), "-XMP-xmpDM:Good=True".into()]),
+                -1 => a.extend(["-XMP-xmpDM:Pick=-1".into(), "-XMP-xmpDM:Good=False".into()]),
+                _ => a.extend(["-XMP-xmpDM:Pick=".into(), "-XMP-xmpDM:Good=".into()]),
             }
         }
         if self.facts.iptc_digest && (self.fixes() && self.dates.iter().any(|(d, _)| d.tag.starts_with("IPTC")) || self.iptc_keywords()) {
@@ -240,7 +274,7 @@ pub struct Plan {
 }
 
 pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
-    let Wishes { positions, add_zones, fixes, keywords } = wishes;
+    let Wishes { positions, add_zones, fixes, keywords, marks } = wishes;
     let mut folders: HashMap<PathBuf, FolderZone> = HashMap::new();
     let mut shared: HashMap<PathBuf, usize> = HashMap::new();
     for f in facts.iter().filter(|f| f.kind == Some(Kind::Raw)) {
@@ -342,6 +376,17 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             }
         };
 
+        let mark = match marks.get(&f.path) {
+            None => MarkChange::Keep,
+            Some(_) if f.error.is_some() => MarkChange::Unreadable,
+            Some(_) if read_only => MarkChange::ReadOnly,
+            Some(to) => {
+                let to = Mark { rating: to.rating.min(5), flag: to.flag.signum() };
+                let from = Mark { rating: f.rating, flag: f.flag };
+                if to == from { MarkChange::Keep } else { MarkChange::Set { to, from } }
+            }
+        };
+
         // Compare the clock at the place with the clock of the folder, at the moment of the photo.
         let here = match &point {
             PointChange::Set { to, .. } => Some(*to),
@@ -368,6 +413,7 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             zone: zone_change,
             point,
             keywords,
+            mark,
             dates,
             new_sidecar: side.is_some() && f.sidecar.is_none(),
             sidecar: side,
@@ -670,4 +716,26 @@ mod tests {
         assert_eq!(get("g.jpg").keywords, KeywordChange::Unreadable);
     }
 
+    #[test]
+    fn stars_and_flags() {
+        let zones = BTreeMap::new();
+        let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
+        let one = |name: &str, rating: u8, flag: i8| Facts { rating, flag, ..facts(name, "2026-07-15T12:00:00") };
+        let all = [one("a.jpg", 0, 0), one("b.jpg", 3, 1), one("c.orf", 0, 0), one("d.jpg", 2, -1), one("e.mts", 0, 0), Facts { error: Some("bad".into()), ..one("f.jpg", 0, 0) }];
+        let m = |name: &str, rating: u8, flag: i8| (PathBuf::from("/p").join(name), Mark { rating, flag });
+        let marks = [m("a.jpg", 4, 1), m("b.jpg", 3, 1), m("c.orf", 9, -5), m("d.jpg", 2, 0), m("e.mts", 1, 0), m("f.jpg", 1, 0)];
+        let p = make(&all, &Wishes { marks: marks.into_iter().collect(), ..Default::default() }, &rules);
+        let get = |n: &str| p.files.iter().find(|f| f.path.ends_with(n)).unwrap();
+        assert_eq!(get("a.jpg").args(), ["-XMP-xmp:Rating=4", "-XMP-xmpDM:Pick=1", "-XMP-xmpDM:Good=True"]);
+        assert_eq!(get("b.jpg").mark, MarkChange::Keep, "nothing new");
+        assert!(!get("b.jpg").writes());
+        // Raw files get a sidecar; values stay in their range.
+        let c = get("c.orf");
+        assert!(c.marks() && c.new_sidecar);
+        assert_eq!(c.args(), ["-XMP-xmp:Rating=5", "-XMP-xmpDM:Pick=-1", "-XMP-xmpDM:Good=False"]);
+        // Taking the rejection back also clears -1 stars of Bridge.
+        assert_eq!(get("d.jpg").args(), ["-XMP-xmp:Rating=2", "-XMP-xmpDM:Pick=", "-XMP-xmpDM:Good="]);
+        assert_eq!(get("e.mts").mark, MarkChange::ReadOnly);
+        assert_eq!(get("f.jpg").mark, MarkChange::Unreadable);
+    }
 }
