@@ -51,6 +51,11 @@ pub struct Facts {
     pub camera: Option<String>,
     pub lens: Option<String>,
     pub exposure: Option<String>,
+    /// The same as numbers, for filters: ISO, the f-number, the focal length in mm and the exposure time such as `1/250`.
+    pub iso: Option<u32>,
+    pub aperture: Option<f64>,
+    pub focal: Option<f64>,
+    pub shutter: Option<String>,
     pub dimensions: Option<String>,
     pub duration: Option<String>,
     /// Paths of keywords, see `keywords`.
@@ -159,6 +164,12 @@ fn any(m: &Map<String, Value>, tag: &str) -> Option<String> {
         let end = format!(":{tag}");
         m.keys().find(|k| k.ends_with(&end)).and_then(|k| text(m, k.strip_suffix(&end)?, tag))
     })
+}
+
+/// The number at the start of a text such as `50.0 mm` or `200, 0`.
+fn lead(s: &str) -> Option<f64> {
+    let end = s.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(s.len());
+    s[..end].parse().ok().filter(|v: &f64| v.is_finite())
 }
 
 fn number(m: &Map<String, Value>, group: &str, tag: &str) -> Option<f64> {
@@ -312,6 +323,10 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
         any(m, "FocalLength"),
     ];
     let parts: Vec<String> = parts.into_iter().flatten().collect();
+    f.iso = any(m, "ISO").and_then(|s| lead(&s)).filter(|v| *v > 0.0 && *v < 10_000_000.0).map(|v| v.round() as u32);
+    f.aperture = any(m, "FNumber").and_then(|s| lead(&s)).filter(|v| *v > 0.0);
+    f.focal = any(m, "FocalLength").and_then(|s| lead(&s)).filter(|v| *v > 0.0);
+    f.shutter = any(m, "ExposureTime");
     f.exposure = (!parts.is_empty()).then(|| parts.join(" · "));
 }
 
@@ -452,7 +467,16 @@ mod tests {
         assert_eq!(f.camera.as_deref(), Some("NIKON D70"));
         assert_eq!(f.point, Some(Point { lat: -33.5, lon: -70.6 }));
         assert_eq!(f.exposure.as_deref(), Some("1/250 s · f/2.8 · ISO 200"));
+        assert_eq!((f.iso, f.aperture, f.shutter.as_deref(), f.focal), (Some(200), Some(2.8), Some("1/250"), None));
         assert!(f.xmp_point && f.offset.is_none());
+    }
+
+    #[test]
+    fn numbers_for_filters() {
+        let f = facts("a.jpg", json!({ "EXIF:ISO": "6400, 0", "EXIF:FNumber": "4.0", "EXIF:FocalLength": "50.0 mm" }));
+        assert_eq!((f.iso, f.aperture, f.focal), (Some(6400), Some(4.0), Some(50.0)));
+        let f = facts("a.jpg", json!({ "EXIF:ISO": "n/a", "EXIF:FNumber": 0 }));
+        assert_eq!((f.iso, f.aperture), (None, None));
     }
 
     #[test]

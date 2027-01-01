@@ -43,6 +43,8 @@ pub struct Item {
     /// Extensions of the files, for example `ORF+JPG`.
     pub badge: String,
     pub kind: Kind,
+    /// One of the files is raw, also when a JPEG is shown for it.
+    pub raw: bool,
     /// The file shown comes first.
     pub files: Vec<PathBuf>,
 }
@@ -163,6 +165,7 @@ fn item(files: Vec<(Kind, PathBuf)>) -> Item {
         name: if files.len() > 1 { main.file_stem() } else { main.file_name() }.unwrap_or_default().to_string_lossy().into_owned(),
         badge: files.iter().rev().map(|f| ext(&f.1)).collect::<Vec<_>>().join("+"),
         kind: files[0].0,
+        raw: files.iter().any(|f| f.0 == Kind::Raw),
         files: files.into_iter().map(|f| f.1).collect(),
     }
 }

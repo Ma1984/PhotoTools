@@ -160,6 +160,7 @@ function check(ok, what) {
   if (!ok) process.exitCode = 1;
 }
 
+const tab = async (name) => { await js("document.querySelector('[data-tab=' + arguments[0] + ']').click()", name); await sleep(150); };
 const count = (selector) => js("return document.querySelectorAll(arguments[0]).length", selector);
 const chip = (label) => js("return [...document.querySelectorAll('.chip')].find((c) => c.innerText.startsWith(arguments[0]))?.innerText.match(/\\d+/)?.[0]", label);
 async function press(selector, props = {}) {
@@ -220,13 +221,13 @@ try {
   await shot("tour-folders");
   await key("ArrowLeft");
   await expect("and goes back", () => js("return document.querySelector('.tour-bubble').dataset.step"), "welcome");
-  await expect("without a folder the tour asks to open one", tourSteps, ["welcome", "folders", "library", "first", "help"]);
+  await expect("without a folder the tour asks to open one", tourSteps, ["welcome", "folders", "tabs", "library", "first", "help"]);
   check((await count(".tour")) === 0, "the last step ends the tour");
   await until("Every photo with its time zone");
 
   if (process.env.EXIFTOOL) await command("set_settings", { change: { exiftool } });
   await command("open_folder", { path: trip, subfolders: false });
-  await command("set_settings", { change: { favorites: [trip] } });
+  await command("set_settings", { change: { favorites: [trip], mode: "time" } });
   await js("location.reload()");
   await until("Will change");
   await expect("photos without a zone are found", () => chip("No time zone"), "14");
@@ -243,18 +244,33 @@ try {
   await shot("folder");
   check(!/cannot be read|\[object|undefined/.test(await text()), "every file can be read");
 
-  // The steps through the folder: what is missing, and saving at the top.
-  const steps = () => js("return [...document.querySelectorAll('#main .step')].map((s) => s.innerText.replace(/\\s+/g, ' ').trim())");
-  await expect("the steps are above the photos, saving with them", async () => { const s = await steps(); return [s.length, /^2 Position \d+ without a position$/.test(s[1]), s[2].includes("Review and save")]; }, [3, true, true]);
-  check(await js("return !!document.querySelector('#main .top #foot') && document.querySelector('#panel .group-head span')?.textContent === 'Whole folder' && document.querySelector('#panel .group-head .tag')?.textContent === '15 photos'"), "the panel says what works on the whole folder");
-  await js("document.querySelector('[data-step=place]').click()");
-  await until("without a position are selected");
-  await expect("the position step shows and selects the photos without one", async () => [await count(".photo[aria-selected=true]"), await count(".photo")], [+(await chip("No position")), +(await chip("No position"))]);
-  check((await text()).toLowerCase().includes("selected photos"), "the map is for the selected photos");
-  await shot("steps");
-  await js("[...document.querySelectorAll('.chip')][0].click()");
-  await click("Clear selection").catch(() => js("document.querySelector('.grid').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))"));
-  await expect("back to all photos", () => count(".photo[aria-selected=true]"), 0);
+  // Four tabs; time and position say what is missing, saving is next to them.
+  const tabs = () => js("return [...document.querySelectorAll('#tabs .tab')].map((s) => s.innerText.replace(/\\s+/g, ' ').trim())");
+  await expect("four tabs, time and position say what is left", async () => { const s = await tabs(); return [s.length, s[0], /^Position \d+$/.test(s[2]), s[3]]; }, [4, "View", true, "Map of photos"]);
+  check(await js("return !!document.querySelector('#tabs .save .btn.primary') && document.querySelector('#panel .group-head span')?.textContent === 'Whole folder' && document.querySelector('#panel .group-head .tag')?.textContent === '15 photos'"), "saving is next to the tabs, the time panel works on the whole folder");
+  check((await count("#panel .map")) === 0 && (await count("#panel .keywords")) === 0, "the time tab has no map and no keywords");
+  await tab("place");
+  await expect("the position tab counts the photos without one", () => js("return document.querySelector('[data-tab=place] .tab-n').innerText"), await chip("No position"));
+  await expect("its map is for the selected photos", async () => [(await js("return document.querySelector('#panel').innerText")).toLowerCase().includes("selected photos"), await count("#panel .keywords"), await count("#panel .map")], [true, 0, 1]);
+  await shot("tab-place");
+  await tab("view");
+  await expect("the view filters by what the camera did", () => js("return [...document.querySelectorAll('.vf > span')].map((s) => s.innerText)"), ["Type", "ISO from", "to"]);
+  check(await js("return document.querySelector('.photo .state').innerText.includes('ISO 200')"), "photos in the view show their exposure");
+  check((await count("#panel .keywords")) === 1 && (await count(".chip[aria-pressed]")) === 0, "the view has keywords and no chips of the other tabs");
+  await js("const s = document.querySelector('[data-filter=isoMin]'); s.value = '200'; s.dispatchEvent(new Event('change'))");
+  await expect("ISO limits the photos, a video has none", async () => { const n = await names(); return [n.length > 0 && n.length < 15, n.includes("film.mp4")]; }, [true, false]);
+  await click("Clear filters");
+  await expect("and clearing brings them back", () => count(".photo"), 15);
+  await js("const s = document.querySelector('[data-filter=kind]'); s.value = 'raw'; s.dispatchEvent(new Event('change'))");
+  await expect("a raw file and its JPEG count as raw", () => names(), ["DSC_100"]);
+  await press(".photo");
+  await expect("the view shows the EXIF of a photo", () => js("const d = [...document.querySelectorAll('.details dt')].map((d) => d.innerText); return ['Shutter', 'Aperture', 'ISO', 'Files'].every((k) => d.includes(k)) && !d.includes('Exposure')"), true);
+  await shot("view");
+  await click("Clear filters");
+  await key("ArrowRight", { altKey: true });
+  await expect("Alt+→ goes to the next tab", () => js("return document.querySelector('.tab[aria-selected=true]').dataset.tab"), "time");
+  await expect("the tab is remembered", async () => (await command("set_settings", { change: {} })).ok?.mode, "time");
+  await key("Escape");
 
   // The tour of an opened folder; the window under it does not react.
   await key("F1");
@@ -271,8 +287,9 @@ try {
   check((await count(".tour")) === 0, "Esc ends the tour");
   await key("F1");
   await js("document.querySelector('#tour-start').click()");
-  await expect("with a folder the tour shows every part", tourSteps, ["welcome", "folders", "library", "photos", "steps", "filters", "zone", "fix", "phone", "place", "keywords", "save", "help"]);
+  await expect("with a folder the tour shows every part", tourSteps, ["welcome", "folders", "tabs", "photos", "filters", "details", "keywords", "zone", "fix", "phone", "place", "library", "save", "help"]);
 
+  await expect("after the tour the tab it started in is back", () => js("return document.querySelector('.tab[aria-selected=true]').dataset.tab"), "time");
   // Bigger thumbnails and a wider panel, remembered for the next start.
   const width = (selector) => js("return Math.round(document.querySelector(arguments[0]).getBoundingClientRect().width)", selector);
   const [panel0, photo0] = [await width("#panel"), await width(".photo")];
@@ -302,6 +319,7 @@ try {
   await key("y", { ctrlKey: true });
   await expect("and repeated", folderZone, "Asia/Kolkata");
 
+  await tab("place");
   await mark("DSC_107");
   await press(".marked");
   await until("E-M1MarkII");
@@ -414,6 +432,7 @@ try {
 
   // Keywords: those of the selection, partly shared ones, new ones in a tree, taking back.
   await command("open_folder", { path: birds, subfolders: false });
+  await command("set_settings", { change: { mode: "view" } });
   await js("location.reload()");
   await until("Select photos to see");
   await click("Select all");
@@ -472,6 +491,7 @@ try {
 
   // A folder with winter and summer photos, where nothing tells the position.
   await command("open_folder", { path: mixed, subfolders: false });
+  await command("set_settings", { change: { mode: "time" } });
   await js("location.reload()");
   await until("winter time +01:00, summer +02:00");
   const states = () => js("return [...document.querySelectorAll('.photo')].map((p) => [p.querySelector('.name').innerText, p.querySelector('.state').innerText.trim(), !!p.querySelector('.state svg.add')])");
@@ -481,6 +501,7 @@ try {
     const x = b.x + arguments[1], y = b.y + arguments[2];
     f('pointerdown', a.x + 9, a.y + 9, s); f('pointermove', a.x + 60, a.y + 60, window); f('pointermove', x, y, window);
     window.__ghost = document.querySelector('.ghost')?.innerText; f('pointerup', x, y, window)`, selector, dx, dy);
+  await tab("place");
   await expect("two photos have no position", () => chip("No position"), "2");
   const filter = (label) => js("[...document.querySelectorAll('.chip')].find((c) => c.innerText.startsWith(arguments[0])).click()", label);
   await filter("No position");
@@ -519,6 +540,7 @@ try {
     await until(id);
     await js("document.querySelector(arguments[0]).parentElement.querySelector('.options button').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }))", selector);
   };
+  await tab("time");
   await zoneTo("#panel .pick input", "kolk", "Asia/Kolkata");
   await until("2 photos have another time zone than their place.");
   await mark("one");
@@ -566,6 +588,7 @@ try {
   await expect("nothing is left to correct", () => js("return document.body.innerText.includes('another time zone')"), false);
 
   // A favorite place.
+  await tab("place");
   await mark("IMG_2");
   await press(".marked");
   await click("+ Save as a favorite place");
@@ -614,6 +637,7 @@ try {
 
   // Subfolders of a journey keep their own zones.
   await command("open_folder", { path: path.join(dir, "Photos"), subfolders: true });
+  await command("set_settings", { change: { mode: "time" } });
   await js("location.reload()");
   await until("set here");
   check(await count("#panel .zone-field, #panel > .part:first-child > .pick") === 0, "with subfolders there is only their list");
@@ -643,7 +667,7 @@ try {
   // While the map is open, a folder on the left puts its photos on the map.
   const row = (name) => "[...document.querySelectorAll('.dir .name')].find((b) => b.innerText.trim() === " + JSON.stringify(name) + ")";
   const mapFolder = async (name) => { await expect(`${name} is in the tree`, () => js(`return !!${row(name)}`), true); await js(`${row(name)}.click()`); };
-  await click("Map of photos");
+  await tab("map");
   await until("1 of 3 photos have a position", 60000);
   check(await count(".lib-list, .gap-row") === 0, "nothing but the map next to the photos");
   await expect("the map starts with the open folder", pins, 1);
@@ -687,7 +711,9 @@ try {
   await until("Pokročilé");
   await until("Vrátit poslední uložení");
   await click("Zavřít");
+  await tab("time");
   await until("zimní čas +01:00, letní +02:00");
+  await tab("place");
   await click("Zahodit změnu");
   await expect("Czech counts", () => chip("Bez polohy"), "2");
   await press(".photo");
@@ -700,6 +726,7 @@ try {
   await settings();
   await click("Tmavý");
   await click("Zavřít");
+  await tab("time");
   await until("Časové pásmo");
   await mark("DSC_105");
   await press(".marked");
