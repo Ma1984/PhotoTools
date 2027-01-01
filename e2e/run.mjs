@@ -62,8 +62,9 @@ put("thumb.jpg", moving, "z.jpg", at(2));
 // Photos to rate, flag, delete and rename, in a folder that is renamed and deleted in the end.
 const cull = path.join(dir, "Cull");
 fs.mkdirSync(cull);
-put("thumb.jpg", cull, "a.jpg", at(0));
-put("thumb.jpg", cull, "b.jpg", at(1));
+// Lightroom Classic writes pick 0 into photos without a flag.
+put("thumb.jpg", cull, "a.jpg", at(0), "-XMP-xmpDM:Pick=0");
+put("thumb.jpg", cull, "b.jpg", at(1), "-XMP-xmp:Rating=0", "-XMP-xmpDM:Pick=0");
 put("thumb.jpg", cull, "c.jpg", at(2));
 put("tiny.orf", cull, "c.ORF");
 // An archive of years and months, with one month too large to be drawn at once.
@@ -890,6 +891,7 @@ try {
   await expect("the photos to rate are open", () => count(".photo"), 3);
   await mark("a.jpg");
   await expect("and ready", async () => { await press(".marked"); return js("const m = document.querySelector('.marked'); return m.getAttribute('aria-selected') + ' ' + m.innerText.includes('12:00')"); }, "true true");
+  await expect("pick 0 from Lightroom is no flag", async () => [await chip("Označené"), await count(".photo .mark")], ["0", 0]);
   await key("4");
   await key("p");
   await expect("a photo gets stars and a flag", () => js("return document.querySelector('.marked .mark')?.innerText.trim()"), "★★★★");

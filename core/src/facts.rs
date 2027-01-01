@@ -306,7 +306,8 @@ fn keywords(m: &Map<String, Value>) -> Option<Vec<String>> {
 /// Stars and the flag: XMP wins, some cameras write stars into EXIF. Bridge marks a rejected photo with -1 stars.
 fn marks(m: &Map<String, Value>) -> Option<(u8, i8)> {
     let rating = number(m, "XMP", "Rating").or_else(|| number(m, "EXIF", "Rating"));
-    let pick = number(m, "XMP", "Pick").map(|p| p.signum() as i8).or_else(|| match m.get("XMP:Good") {
+    // Lightroom Classic writes `0` for no flag; `f64::signum` would make that a pick.
+    let pick = number(m, "XMP", "Pick").map(|p| if p > 0.0 { 1 } else if p < 0.0 { -1 } else { 0 }).or_else(|| match m.get("XMP:Good") {
         Some(Value::Bool(b)) => Some(if *b { 1 } else { -1 }),
         Some(Value::String(s)) => Some(if s.eq_ignore_ascii_case("true") { 1 } else { -1 }),
         Some(Value::Number(n)) => Some(if n.as_f64() == Some(0.0) { -1 } else { 1 }),
@@ -636,6 +637,10 @@ mod tests {
         assert_eq!(m(json!({ "XMP:Pick": -1, "XMP:Good": "False", "XMP:Rating": 2 })), (2, -1));
         assert_eq!(m(json!({ "XMP:Good": "True" })), (0, 1));
         assert_eq!(m(json!({ "XMP:Good": false })), (0, -1));
+        // Lightroom Classic marks a photo without a flag with pick 0.
+        assert_eq!(m(json!({ "XMP:Pick": 0 })), (0, 0));
+        assert_eq!(m(json!({ "XMP:Pick": "0", "XMP:Rating": 3 })), (3, 0));
+        assert_eq!(m(json!({ "XMP:Pick": 0, "XMP:Good": "True" })), (0, 0));
         // The sidecar of a raw file wins.
         let mut f = facts("a.orf", json!({ "EXIF:Rating": 1 }));
         overlay(&mut f, json!({ "XMP:Rating": 5, "XMP:Pick": 1 }).as_object().unwrap());

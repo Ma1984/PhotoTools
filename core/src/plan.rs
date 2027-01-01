@@ -200,10 +200,11 @@ impl FilePlan {
         if let MarkChange::Set { to, from } = &self.mark {
             // As Lightroom Classic writes them; no stars and no flag leave nothing behind.
             // Bridge rejects with -1 stars, which must go when the flag goes.
-            if to.rating != from.rating || from.flag == -1 {
+            if to.rating != from.rating || (from.flag == -1 && to.flag != -1) {
                 a.push(format!("-XMP-xmp:Rating={}", to.rating.min(5)));
             }
-            if to.flag != from.flag || to.rating != from.rating {
+            // The flag is written only when it changes, or to keep a Bridge rejection whose -1 stars go.
+            if to.flag != from.flag || (to.flag == -1 && to.rating != from.rating) {
                 match to.flag.signum() {
                     1 => a.extend(["-XMP-xmpDM:Pick=1".into(), "-XMP-xmpDM:Good=True".into()]),
                     -1 => a.extend(["-XMP-xmpDM:Pick=-1".into(), "-XMP-xmpDM:Good=False".into()]),
@@ -748,6 +749,27 @@ mod tests {
     }
 
     #[test]
+    fn one_change_writes_only_itself() {
+        let zones = BTreeMap::new();
+        let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
+        let args = |from: (u8, i8, &str), to: (u8, i8, &str)| {
+            let f = Facts { rating: from.0, flag: from.1, label: from.2.into(), ..facts("a.jpg", "2026-07-15T12:00:00") };
+            let m = Mark { rating: to.0, flag: to.1, label: to.2.into() };
+            let p = make(&[f], &Wishes { marks: [(PathBuf::from("/p/a.jpg"), m)].into_iter().collect(), ..Default::default() }, &rules);
+            p.files[0].args()
+        };
+        assert_eq!(args((3, 0, "Red"), (4, 0, "Red")), ["-XMP-xmp:Rating=4"]);
+        assert_eq!(args((3, 1, ""), (1, 1, "")), ["-XMP-xmp:Rating=1"], "stars keep a pick as it is");
+        assert_eq!(args((3, 1, ""), (3, 1, "Blue")), ["-XMP-xmp:Label=Blue"]);
+        assert_eq!(args((0, -1, ""), (0, -1, "Blue")), ["-XMP-xmp:Label=Blue"], "a label keeps a rejection as it is");
+        assert_eq!(args((0, 0, ""), (0, 1, "")), ["-XMP-xmpDM:Pick=1", "-XMP-xmpDM:Good=True"]);
+        assert_eq!(args((2, 1, "Red"), (2, 0, "Red")), ["-XMP-xmpDM:Pick=", "-XMP-xmpDM:Good="]);
+        // Stars on a photo rejected in Bridge with -1 stars: the rejection stays, now as the flag.
+        assert_eq!(args((0, -1, ""), (4, -1, "")), ["-XMP-xmp:Rating=4", "-XMP-xmpDM:Pick=-1", "-XMP-xmpDM:Good=False"]);
+        assert!(args((2, -1, "Red"), (2, -1, "Red")).is_empty());
+    }
+
+    #[test]
     fn color_labels() {
         let zones = BTreeMap::new();
         let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
@@ -762,6 +784,6 @@ mod tests {
         assert_eq!(get("b.jpg").mark, MarkChange::Keep, "the same text");
         assert_eq!(get("c.orf").args(), ["-XMP-xmp:Label="]);
         assert!(get("c.orf").new_sidecar);
-        assert_eq!(get("d.jpg").args(), ["-XMP-xmp:Rating=4", "-XMP-xmpDM:Pick=", "-XMP-xmpDM:Good=", "-XMP-xmp:Label=Blue"]);
+        assert_eq!(get("d.jpg").args(), ["-XMP-xmp:Rating=4", "-XMP-xmp:Label=Blue"], "stars leave the flag alone");
     }
 }
