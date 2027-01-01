@@ -33,8 +33,13 @@ fn stem(p: &Path) -> String {
     p.file_stem().unwrap_or_default().to_string_lossy().to_lowercase()
 }
 
-/// Files next to a photo that belong to it: `name.xmp`, `stem.xmp` when no other photo has that stem, and
-/// `name_original`.
+/// Files that other programs keep next to a photo: XMP sidecars (Lightroom, darktable), `.acr` with the masks of
+/// Lightroom and Camera Raw, `.dop` of DxO, `.pp3` of RawTherapee, `.aae` with the edits of an iPhone, and `.thm`, the
+/// thumbnail that a camera writes next to a video.
+const SIDECARS: [&str; 6] = ["xmp", "acr", "dop", "pp3", "aae", "thm"];
+
+/// Files next to a photo that belong to it: `name.xmp` and the like, `stem.xmp` and the like when no other photo has
+/// that stem, and `name_original`.
 pub fn companions(files: &[PathBuf]) -> Vec<PathBuf> {
     let Some(dir) = files.first().and_then(|f| f.parent()) else { return vec![] };
     let Ok(entries) = fs::read_dir(dir) else { return vec![] };
@@ -51,8 +56,10 @@ pub fn companions(files: &[PathBuf]) -> Vec<PathBuf> {
             if mine.contains(&name) {
                 return false;
             }
-            let by_name = files.iter().any(|f| name == lower(f) + ".xmp" || name == lower(f) + "_original");
-            let by_stem = name.ends_with(".xmp") && stems.contains(&stem(p)) && !shared.contains(&stem(p));
+            let ext = p.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+            let sidecar = SIDECARS.contains(&ext.as_str());
+            let by_name = files.iter().any(|f| (sidecar && name == format!("{}.{ext}", lower(f))) || name == lower(f) + "_original");
+            let by_stem = sidecar && stems.contains(&stem(p)) && !shared.contains(&stem(p));
             by_name || by_stem
         })
         .collect();
@@ -323,12 +330,14 @@ mod tests {
     #[test]
     fn companions_go_with_their_photo() {
         let d = tempfile::tempdir().unwrap();
-        files(d.path(), &["a.ORF", "a.jpg", "a.xmp", "a.jpg_original", "b.cr2", "b.cr2.xmp", "c.jpg", "c.mp4", "c.xmp", "d.txt"]);
+        files(d.path(), &["a.ORF", "a.jpg", "a.xmp", "a.ACR", "a.jpg_original", "b.cr2", "b.cr2.xmp", "b.cr2.dop", "b.cr2.pp3", "b.txt", "c.jpg", "c.mp4", "c.xmp", "c.acr", "d.txt", "i.heic", "i.aae", "m.mp4", "m.thm"]);
         let p = |n: &str| d.path().join(n);
         let show = |v: Vec<PathBuf>| v.iter().map(|f| lower(f)).collect::<Vec<_>>();
-        assert_eq!(show(companions(&[p("a.jpg"), p("a.ORF")])), ["a.jpg_original", "a.xmp"]);
-        assert_eq!(show(companions(&[p("b.cr2")])), ["b.cr2.xmp"]);
-        // c.xmp is shared by two photos and stays.
+        assert_eq!(show(companions(&[p("a.jpg"), p("a.ORF")])), ["a.acr", "a.jpg_original", "a.xmp"]);
+        assert_eq!(show(companions(&[p("b.cr2")])), ["b.cr2.dop", "b.cr2.pp3", "b.cr2.xmp"]);
+        assert_eq!(show(companions(&[p("i.heic")])), ["i.aae"]);
+        assert_eq!(show(companions(&[p("m.mp4")])), ["m.thm"]);
+        // c.xmp and c.acr are shared by two photos and stay.
         assert!(companions(&[p("c.jpg")]).is_empty());
     }
 
