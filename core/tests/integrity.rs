@@ -294,6 +294,28 @@ fn stars_and_flags_are_written_as_lightroom_classic_does() {
     assert_eq!(d.snapshot(), before);
 }
 
+/// Lightroom Classic writes pick 0 into photos without a flag: they have none, and stars alone do not give them one.
+#[test]
+fn lightroom_pick_zero_is_no_flag() {
+    let d = Desk::new(&ALL);
+    d.exif(&["-XMP-xmpDM:Pick=0"], "a.jpg");
+    d.exif(&["-XMP-xmpDM:Pick=0"], "b.xmp");
+    let facts = d.read();
+    let two: Vec<_> = facts.iter().filter(|f| f.path.ends_with("a.jpg") || f.path.ends_with("b.ORF")).collect();
+    assert_eq!(two.len(), 2);
+    for f in two {
+        assert_eq!(f.flag, 0, "{}", f.path.display());
+    }
+    let marks = facts.iter().filter(|f| f.path.ends_with("a.jpg")).map(|f| (f.path.clone(), Mark { rating: 3, flag: f.flag, label: String::new() })).collect();
+    let zones = BTreeMap::new();
+    let plan = plan::make(&facts, &Wishes { marks, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+    let s = d.save(&plan);
+    assert_eq!(s.issues.len(), 0, "{:?}", s.issues);
+    assert_eq!(d.tag("-XMP-xmp:Rating", "a.jpg"), "3");
+    assert_ne!(d.tag("-XMP-xmpDM:Pick", "a.jpg"), "1", "stars do not make a pick");
+    assert!(d.read().iter().all(|f| f.flag == 0));
+}
+
 /// What Martin's Olympus and iPhone give: raw with a sidecar, HEIC and DNG with everything in the file.
 #[test]
 fn olympus_and_iphone_files() {
