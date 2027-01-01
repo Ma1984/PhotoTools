@@ -60,6 +60,18 @@ pub struct Settings {
     pub skip_version: String,
     /// Filters the user saved under a name, such as "5 stars without a position".
     pub saved_filters: Vec<SavedFilter>,
+    /// What the photos are ordered by: `name`, `time`, `rating`, `size`, `kind`, `camera` or `iso`; empty follows `by_time`.
+    pub sort: String,
+    /// The order is turned around.
+    pub sort_desc: bool,
+    /// The photos stand in a list with columns instead of a grid.
+    pub list_view: bool,
+    /// Height of the large preview at the top of the panel, in pixels; 0 hides it.
+    pub preview_height: u32,
+    /// Parts of the panel and groups of the filter panel that the user folded.
+    pub closed_parts: Vec<String>,
+    /// Lines of the metadata that the user does not want to see.
+    pub hidden_details: Vec<String>,
 }
 
 /// A saved filter: the values of the filters, and the chip and tab it belongs to.
@@ -115,6 +127,12 @@ impl Default for Settings {
             mode: "view".into(),
             view_map: false,
             saved_filters: vec![],
+            sort: String::new(),
+            sort_desc: false,
+            list_view: false,
+            preview_height: 260,
+            closed_parts: vec![],
+            hidden_details: vec![],
             check_updates: true,
             skip_version: String::new(),
         }
@@ -220,6 +238,24 @@ mod tests {
         std::fs::write(&store.path, r#"{ "dark": true, "future": 1 }"#).unwrap();
         assert!(store.load().dark && store.load().keep_time);
         assert_eq!((store.load().panel_width, store.load().thumb_size), (372, 158));
+    }
+
+    #[test]
+    fn the_layout_of_bridge_is_remembered() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store { path: dir.path().join("config.json"), old: None };
+        // Settings of 0.14 know nothing of it: the grid by time stays, the preview has its usual height.
+        std::fs::write(&store.path, r#"{ "byTime": true, "viewMap": false }"#).unwrap();
+        let s = store.load();
+        assert_eq!((s.sort.as_str(), s.sort_desc, s.list_view, s.preview_height), ("", false, false, 260));
+        assert!(s.closed_parts.is_empty() && s.hidden_details.is_empty() && s.by_time);
+        let s = Settings { sort: "rating".into(), sort_desc: true, list_view: true, preview_height: 400, closed_parts: vec!["p:preview".into(), "f:aperture".into()], hidden_details: vec!["iso".into()], ..s };
+        store.save(&s).unwrap();
+        assert_eq!(store.load(), s);
+        let text = std::fs::read_to_string(&store.path).unwrap();
+        for key in ["\"sort\"", "sortDesc", "listView", "previewHeight", "closedParts", "hiddenDetails"] {
+            assert!(text.contains(key), "{key}");
+        }
     }
 
     #[test]

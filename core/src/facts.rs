@@ -22,8 +22,8 @@ pub struct Facts {
     pub path: PathBuf,
     #[serde(skip)]
     pub kind: Option<Kind>,
-    /// State of the files when they were read.
-    #[serde(skip)]
+    /// State of the files when they were read; the page gets only the size, as `bytes`.
+    #[serde(rename = "bytes", serialize_with = "bytes_of")]
     pub stamp: Option<Stamp>,
     #[serde(skip)]
     pub sidecar: Option<Stamp>,
@@ -584,6 +584,15 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    #[test]
+    fn the_page_gets_the_size_of_the_file() {
+        let f = Facts { stamp: Some(Stamp { size: 1234, time: None }), ..Default::default() };
+        let v = serde_json::to_value(&f).unwrap();
+        assert_eq!(v["bytes"], json!(1234));
+        assert!(v.get("stamp").is_none() && v.get("sidecar").is_none());
+        assert_eq!(serde_json::to_value(Facts::default()).unwrap()["bytes"], Value::Null);
+    }
+
     fn facts(name: &str, v: Value) -> Facts {
         let mut f = Facts { kind: kind(Path::new(name)), ..Default::default() };
         fill(&mut f, v.as_object().unwrap());
@@ -720,4 +729,11 @@ mod tests {
         assert_eq!(f.keywords, ["Kos"], "the sidecar wins");
     }
 
+}
+
+fn bytes_of<S: serde::Serializer>(stamp: &Option<Stamp>, s: S) -> std::result::Result<S::Ok, S::Error> {
+    match stamp {
+        Some(x) => s.serialize_some(&x.size),
+        None => s.serialize_none(),
+    }
 }

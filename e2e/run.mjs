@@ -189,6 +189,14 @@ async function until(what, ms = 30000) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(50)) if ((await text()).includes(what)) return;
   throw Error(`"${what}" did not appear:\n${await text()}`);
 }
+/** Puts on a filter in the filter panel on the left: a value to click, or a select of a range. */
+async function filterBy(k, v) {
+  const ok = await js(`const g = document.querySelector('.fp [data-group=${k}].closed'); if (g) g.querySelector('.fp-head').click();
+    const b = document.querySelector('.fp [data-filter=${k}][data-value="${v}"]'); if (b) { if (b.getAttribute('aria-pressed') !== 'true') b.click(); return true; }
+    const s = document.querySelector('.fp select[data-filter=${k}]'); if (!s) return false; s.value = '${v}'; s.dispatchEvent(new Event('change')); return true;`);
+  if (!ok) throw Error(`no filter ${k}=${v}:\n${await text()}`);
+}
+const sortBy = (k) => js(`const s = document.querySelector('.sort select'); s.value = '${k}'; s.dispatchEvent(new Event('change'))`);
 async function click(label) {
   const done = await js("const b = [...document.querySelectorAll('button')].filter((b) => b.innerText.trim() === arguments[0]).pop(); if (!b || b.disabled) return false; b.click(); return true", label);
   if (!done) throw Error(`cannot click "${label}":\n${await text()}`);
@@ -312,9 +320,8 @@ try {
   await tab("view");
   check(await js("return document.querySelector('.photo .state').innerText.includes('ISO 200')"), "photos in the view show their exposure");
   await expect("the view has keywords, stars and its own chips", async () => [await count("#panel .keywords"), await js("return [...document.querySelectorAll('#chips .chip[aria-pressed]')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim())")], [1, ["All 15", "Picked 0", "Rejected 0"]]);
-  await js("document.querySelector('.filter-btn').click()");
-  await expect("filters offer only what tells these photos apart", () => js("return [...document.querySelectorAll('.filter-pop .vf > span')].map((s) => s.innerText)"), ["Type", "Rating"]);
-  await js("const s = document.querySelector('[data-filter=kind]'); s.value = 'raw'; s.dispatchEvent(new Event('change'))");
+  await expect("filters offer only what tells these photos apart", () => js("return [...document.querySelectorAll('.fp .fp-head span')].map((s) => s.innerText)"), ["Rating", "Type"]);
+  await filterBy("kind", "raw");
   await expect("a raw file and its JPEG count as raw", () => names(), ["DSC_100"]);
   await expect("a filter that is on is shown", () => js("return [...document.querySelectorAll('.pill')].map((p) => p.innerText.trim())"), ["Type: RAW"]);
   await shot("filters");
@@ -328,12 +335,42 @@ try {
   await tab("view");
   await look(".name-search", "");
   await expect("an empty field shows all again", () => count(".photo"), 15);
-  await js("document.querySelector('.filter-btn').click()");
-  await js("const s = document.querySelector('[data-filter=kind]'); s.value = 'raw'; s.dispatchEvent(new Event('change'))");
+  await filterBy("kind", "raw");
   await press(".photo");
   await expect("the view shows the EXIF of a photo", () => js("const d = [...document.querySelectorAll('.details dt')].map((d) => d.innerText); return ['Shutter', 'Aperture', 'ISO', 'Files'].every((k) => d.includes(k)) && !d.includes('Exposure')"), true);
   await shot("view");
+
+  // As in Bridge: a large preview, parts that fold, lines of the metadata to pick, counts in the filter panel.
+  await expect("the preview shows the selected photo", () => js("const i = document.querySelector('#panel .preview-box img'); return [document.querySelector('.preview-cap b')?.innerText, i?.naturalWidth > 0]"), ["DSC_100", true]);
+  await expect("the filter panel counts every value", () => js("return [...document.querySelectorAll('.fp [data-filter=kind]')].map((b) => b.dataset.value + ' ' + b.querySelector('.fp-n').innerText)"), ["photo 14", "raw 1", "video 1"]);
+  await js("document.querySelector('.preview-part h2').click()");
+  await expect("a click on its title folds a part", async () => [await js("return document.querySelector('.preview-part').classList.contains('folded') && !document.querySelector('.preview-box').checkVisibility()"), (await command("set_settings", { change: {} })).ok?.closedParts], [true, ["p:preview"]]);
+  await js("document.querySelector('.preview-part h2').click()");
+  await expect("and opens it again", () => js("return document.querySelector('.preview-box').checkVisibility()"), true);
+  await js("document.querySelector('#panel [data-fold=\"p:details\"] .title .icon').click()");
+  await expect("its button lists the lines of the metadata", () => js("return [document.querySelectorAll('#panel [data-fold=\\'p:details\\'] .title .icon').length, [...document.querySelectorAll('.menu button')].map((b) => b.innerText.trim()).slice(0, 3)]"), [1, ["✓ Taken", "✓ Time zone", "✓ Position"]]);
+  await js("[...document.querySelectorAll('.menu button')].find((b) => b.innerText.trim().endsWith('ISO')).click()");
+  await expect("a line of the metadata can be hidden", async () => [await js("return [...document.querySelectorAll('.details dt')].map((d) => d.innerText).includes('ISO')"), (await command("set_settings", { change: {} })).ok?.hiddenDetails], [false, ["iso"]]);
+  await command("set_settings", { change: { hiddenDetails: [] } });
   await js("document.querySelector('.pill .x').click()");
+
+  // The path of the folder: parts that open, arrows that list subfolders.
+  await expect("the path shows the folders above", () => js("return [...document.querySelectorAll('.crumbs .crumb')].slice(-1).map((b) => b.innerText).concat(document.querySelector('.crumbs h1').innerText)"), ["Photos", "Indie 2026"]);
+  await js("[...document.querySelectorAll('.crumbs .crumb-arrow:not(.down)')].pop().click()");
+  await expect("the arrow lists the folders next to it", () => js("return [...document.querySelectorAll('.menu button')].map((b) => b.innerText.trim())"), ["Delhi export", "✓ Indie 2026", "Prague"]);
+  await key("Escape");
+
+  // A list with columns, ordered by a click on a column; the order is remembered.
+  await key("l");
+  await expect("L shows the photos as a list", async () => [await count(".list-head"), await count(".lrow"), (await command("set_settings", { change: {} })).ok?.listView], [1, 15, true]);
+  await shot("list");
+  await js("document.querySelector('.list-head [data-col=name]').click()");
+  await expect("a click on a column turns its order around", async () => [(await names())[0], (await command("set_settings", { change: {} })).ok?.sortDesc], ["scan & <b>.jpg".replace(/[<>]/g, process.platform === "win32" ? "" : "$&"), true]);
+  await sortBy("size");
+  await expect("the size orders from the largest", async () => { const s = (await command("set_settings", { change: {} })).ok; return [s?.sort, s?.sortDesc, (await names())[0]]; }, ["size", true, "DSC_100"]);
+  await sortBy("name");
+  await key("g");
+  await expect("G brings the grid back, in the order by name", async () => [await count(".list-head"), (await names())[0]], [0, "DSC_100"]);
   await key("ArrowRight", { altKey: true });
   await expect("Alt+→ goes to the next tab", () => js("return document.querySelector('.tab[aria-selected=true]').dataset.tab"), "time");
   await expect("the tab is remembered", async () => (await command("set_settings", { change: {} })).ok?.mode, "time");
@@ -354,7 +391,7 @@ try {
   check((await count(".tour")) === 0, "Esc ends the tour");
   await key("F1");
   await js("document.querySelector('#tour-start').click()");
-  await expect("with a folder the tour shows every part", tourSteps, ["welcome", "folders", "tabs", "photos", "filters", "layout", "details", "keywords", "zone", "fix", "phone", "place", "save", "help"]);
+  await expect("with a folder the tour shows every part", tourSteps, ["welcome", "folders", "tabs", "photos", "filters", "preview", "layout", "details", "keywords", "zone", "fix", "phone", "place", "save", "help"]);
 
   await expect("after the tour the tab it started in is back", () => js("return document.querySelector('.tab[aria-selected=true]').dataset.tab"), "time");
   // Bigger thumbnails and a wider panel, remembered for the next start.
@@ -597,11 +634,11 @@ try {
   await expect("nothing would change by itself", () => chip("Will change"), "0");
   // The order of names is not the order in which the photos were taken.
   await expect("photos stand by name", names, ["IMG_2.jpg", "one.jpg", "two.jpg"]);
-  await click("Time");
+  await sortBy("time");
   await expect("or by the moment, as in a phone", names, ["one.jpg", "IMG_2.jpg", "two.jpg"]);
   await expect("under their days", () => js("return [...document.querySelectorAll('.day')].map((d) => d.innerText.replace(/\\s+/g, ' ').trim())"), ["Wed, July 15, 2026 3 photos"]);
   await shot("by-time");
-  await click("Name");
+  await sortBy("name");
   const zoneTo = async (selector, city, id) => {
     await js("const i = document.querySelector(arguments[0]); i.focus(); i.value = arguments[1]; i.dispatchEvent(new Event('input'))", selector, city);
     await until(id);
@@ -707,7 +744,7 @@ try {
   await command("set_settings", { change: { mode: "time" } });
   await js("location.reload()");
   await until("set here");
-  check(await count("#panel .zone-field, #panel > .part:first-child > .pick") === 0, "with subfolders there is only their list");
+  check(await count("#panel .zone-field, #panel > .folder-part > .pick") === 0, "with subfolders there is only their list");
   const subs = () => js("return [...document.querySelectorAll('.sub')].map((s) => [s.querySelector('.sub-name').innerText, s.querySelector('.sub-head .link').innerText])");
   await expect("every subfolder shows its zone", subs, [["Delhi export", "Asia/Kolkata"], ["Indie 2026", "Asia/Kolkata"], ["Prague", "Europe/Prague"]]);
   await expect("a zone taken over does not question zones in the files", () => js("return document.body.innerText.includes('another time zone')"), false);
@@ -734,7 +771,7 @@ try {
   const row = (name) => "[...document.querySelectorAll('.dir .name')].find((b) => b.innerText.trim() === " + JSON.stringify(name) + ")";
   // The view shows its photos on a large map too.
   await tab("view");
-  await js("document.querySelectorAll('.arrange button')[1].click()");
+  await js("document.querySelectorAll('.arrange button')[2].click()");
   await expect("the map shows the photos with a position", pins, 1);
   await until("2 photos have no position; they are in the strip below.");
   await expect("all photos are in the strip below the map", () => count(".strip-grid .photo"), 3);
@@ -746,8 +783,7 @@ try {
   await expect("Photos is open", () => js("return document.querySelector('#main h1').innerText"), "Photos");
   await js("document.querySelector('.subs-check input').click()");
   await expect("subfolders come onto the map with their folder", pins, 2);
-  await js("document.querySelector('.filter-btn').click()");
-  await js("const s = document.querySelector('[data-filter=camera]'); s.value = 'Apple iPhone 15'; s.dispatchEvent(new Event('change'))");
+  await filterBy("camera", "Apple iPhone 15");
   await expect("the map follows the filters", pins, 1);
   await js("document.querySelector('.pill .x').click()");
   await key("Escape");
@@ -872,11 +908,10 @@ try {
   await key("2");
   await js("document.querySelector('.swatch.c-green').click()");
   await expect("a label from the panel", () => count(".photo .mark .dot.c-green"), 1);
-  await js("document.querySelector('.filter-btn').click()");
-  await js("const s = document.querySelector('[data-filter=stars]'); s.value = '3'; s.dispatchEvent(new Event('change'))");
+  await filterBy("stars", "3");
   await expect("a filter finds photos with enough stars", () => names(), ["a.jpg"]);
   await js("document.querySelector('.pill .x').click()");
-  await js("const s = document.querySelector('[data-filter=label]'); s.value = 'green'; s.dispatchEvent(new Event('change'))");
+  await filterBy("label", "green");
   await expect("a filter finds photos by their label", () => names(), ["c"]);
   await js("document.querySelector('.pill .x').click()");
   await key("Escape");
@@ -890,6 +925,70 @@ try {
   await expect("a raw file gets them in its sidecar", () => fs.existsSync(path.join(cull, "c.xmp")) && own("-XMP-xmp:Rating", "c.xmp", cull), "2");
   await expect("labels are written in English, as Lightroom in English reads them", () => [own("-XMP-xmp:Label", "a.jpg", cull), own("-XMP-xmp:Label", "c.xmp", cull), own("-XMP-xmp:Label", "b.jpg", cull)], ["Red", "Green", ""]);
   await expect("and they are read back", async () => [await chip("Označené"), await chip("Zamítnuté")], ["1", "1"]);
+
+  // The filter panel counts with the other filters on; a second click takes a value away.
+  const fpCount = (k, v) => js(`return document.querySelector('.fp [data-filter=${k}][data-value="${v}"] .fp-n')?.innerText`);
+  await expect("the panel counts stars as 'or more'", async () => [await fpCount("stars", "0"), await fpCount("stars", "1"), await fpCount("stars", "3"), await fpCount("stars", "5")], ["1", "2", "1", "0"]);
+  await expect("and labels", async () => [await fpCount("label", "red"), await fpCount("label", "green"), await fpCount("label", "-")], ["1", "1", "1"]);
+  await filterBy("label", "red");
+  await expect("counts follow the other filters", async () => [await fpCount("stars", "1"), await fpCount("stars", "0"), await fpCount("label", "green")], ["1", "0", "1"]);
+  await js("document.querySelector('.fp [data-filter=label][data-value=red]').click()");
+  await expect("a second click takes the value away", async () => [await count(".photo"), await count(".pill"), await count(".fp-val.on")], [3, 0, 0]);
+  await js("document.querySelector('.fp [data-group=stars] .fp-head').click()");
+  await expect("a group of the panel folds, and that is remembered", async () => [await count(".fp [data-group=stars].closed"), (await command("set_settings", { change: {} })).ok?.closedParts.includes("f:stars")], [1, true]);
+  await js("document.querySelector('.fp [data-group=stars] .fp-head').click()");
+  await expect("and opens again", () => count(".fp [data-filter=stars]"), 6);
+
+  // The list: stars in a column, keys, the large view, the menu, and an order that survives a restart.
+  await key("l");
+  await expect("the list shows the stars of each photo", () => js("return [...document.querySelectorAll('.lrow')].map((r) => (r.querySelector('.name').innerText + ' ' + r.querySelector('[data-col=rating]').innerText).trim())"), ["a.jpg ★★★★", "b.jpg", "c ★★"]);
+  await sortBy("rating");
+  await expect("the most stars come first", () => names(), ["a.jpg", "c", "b.jpg"]);
+  await js("location.reload()");
+  await expect("the list and its order stay after a restart", async () => [await count(".list-head"), await names(), await js("return document.querySelector('.sort select')?.value")], [1, ["a.jpg", "c", "b.jpg"], "rating"]);
+  await mark("a.jpg");
+  await press(".marked");
+  await key("ArrowDown");
+  await expect("arrows go down the list", () => js("return [...document.querySelectorAll('.lrow[aria-selected=true]')].map((r) => r.querySelector('.name').innerText)"), ["c"]);
+  await key("3");
+  await expect("a key gives stars in the list too", () => js("return document.querySelector('.lrow[aria-selected=true] [data-col=rating]').innerText.trim()"), "★★★");
+  await key("z", { ctrlKey: true });
+  await expect("and Ctrl+Z takes them back", () => js("return document.querySelector('.lrow[aria-selected=true] [data-col=rating]').innerText.trim()"), "★★");
+  await js("document.querySelector('.lrow[aria-selected=true]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))");
+  await expect("a double click opens the photo large", () => js("return document.querySelector('.loupe-text b')?.innerText"), "c");
+  await js("document.querySelector('dialog.loupe').close()");
+  await js("const e = document.querySelector('.lrow'), r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 80, clientY: r.y + 10, button: 2 }))");
+  await expect("a row has the menu of a photo", () => count(".menu"), 1);
+  await key("Escape");
+  await tab("time");
+  await expect("the time tab keeps the list and shows the zone", async () => [await count(".list-head [data-col=zone]"), await count(".lrow [data-col=zone]")], [1, 3]);
+  await tab("view");
+  await js("document.body.style.setProperty('--panel-w', '720px')");
+  await expect("a narrow list keeps the name and drops other columns", () => js("const c = [...document.querySelectorAll('.list-head .col')].map((c) => c.dataset.col); return [c.includes('name'), c.includes('taken'), c.length < 7]"), [true, true, true]);
+  await js("document.body.style.setProperty('--panel-w', (arguments[0] || 372) + 'px')", (await command("set_settings", { change: {} })).ok?.panelWidth);
+  await sortBy("name");
+  await key("g");
+  await expect("the grid is back", async () => [await count(".list-head"), await names()], [0, ["a.jpg", "b.jpg", "c"]]);
+
+  // The path: the folder above opens, its arrow goes back down.
+  await js("[...document.querySelectorAll('.crumbs .crumb')].pop().click()");
+  await expect("a part of the path opens that folder", () => js("return document.querySelector('.crumbs h1').innerText"), path.basename(dir));
+  await js("document.querySelector('.crumbs .crumb-arrow.down').click()");
+  await expect("its arrow lists the folders inside", () => js("return [...document.querySelectorAll('.menu button')].map((b) => b.innerText.trim()).includes('Cull')"), true);
+  await js("[...document.querySelectorAll('.menu button')].find((b) => b.innerText.trim() === 'Cull').click()");
+  await expect("and opens one", async () => [await js("return document.querySelector('.crumbs h1').innerText"), await count(".photo")], ["Cull", 3]);
+
+  // The preview: it follows the selection, its height changes by keys and comes back by a double click.
+  await mark("b.jpg");
+  await press(".marked");
+  await expect("the preview follows the selection", () => js("return [document.querySelector('.preview-cap b')?.innerText, document.querySelector('#panel .preview-box img')?.naturalWidth > 0]"), ["b.jpg", true]);
+  await js("document.querySelector('.preview-grip').focus()");
+  await key("ArrowDown");
+  await key("ArrowDown");
+  await expect("the preview gets taller, and that is remembered", async () => (await command("set_settings", { change: {} })).ok?.previewHeight, 308);
+  await js("document.querySelector('.preview-grip').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))");
+  await expect("a double click gives the usual height back", async () => (await command("set_settings", { change: {} })).ok?.previewHeight, 260);
+  await key("Escape");
   // Rejected photos go to the trash.
   await js("[...document.querySelectorAll('.chip')].find((c) => c.innerText.startsWith('Zamítnuté')).click()");
   await expect("the rejected photo is shown alone", () => names(), ["b.jpg"]);
@@ -976,13 +1075,11 @@ try {
   await expect("a keyword opens the archive with its photos", async () => [await js("return document.querySelector('#main h1').innerText"), (await names()).sort(), await js("return [...document.querySelectorAll('.pill')].map((p) => p.innerText.trim())")], ["Archive", ["hory1.jpg", "hory2.jpg"], ["Klíčová slova: Hory"]]);
   // A filter saved under a name comes back with a click.
   await js("document.querySelector('.pill .x').click()");
-  await js("document.querySelector('.filter-btn').click()");
-  await js("const s = document.querySelector('[data-filter=point]'); s.value = 'yes'; s.dispatchEvent(new Event('change'))");
+  await filterBy("point", "yes");
   await click("Uložit filtr");
   await look("dialog.new-folder input", "S polohou");
   await js("document.querySelector('dialog.new-folder form').requestSubmit()");
   await expect("the filter is saved", async () => (await command("set_settings", { change: {} })).ok.savedFilters?.map((f) => [f.name, f.values.point]), [["S polohou", "yes"]]);
-  await js("document.querySelector('.filter-pop') || document.querySelector('.filter-btn').click()");
   await click("Zrušit filtry");
   await expect("without it all photos are back", () => chip("Vše"), "456");
   await js("[...document.querySelectorAll('.saved-filters button')].find((b) => b.innerText === 'S polohou').click()");
@@ -996,14 +1093,14 @@ try {
   await until("IMG_0001");
   await tab("view");
   await expect("a video shows its length on the thumbnail", () => js("return [...document.querySelectorAll('.photo .vlen span')].map((e) => e.innerText).sort()"), ["0:01", "0:01"]);
-  await js("document.querySelector('.filter-btn').click()");
-  await expect("videos can be filtered by frame rate, codec and HDR", () => js("const l = [...document.querySelectorAll('.filter-pop .vf > span')].map((s) => s.innerText); return ['Snímky za sekundu', 'Kodek', 'HDR'].every((k) => l.includes(k))"), true);
-  await js("const s = document.querySelector('[data-filter=codec]'); s.value = 'HEVC'; s.dispatchEvent(new Event('change'))");
+  await expect("videos can be filtered by frame rate, codec and HDR", () => js("const l = [...document.querySelectorAll('.fp .fp-head span')].map((s) => s.innerText); return ['Snímky za sekundu', 'Kodek', 'HDR'].every((k) => l.includes(k))"), true);
+  await filterBy("codec", "HEVC");
   await expect("the codec filter finds the iPhone video", () => names(), ["IMG_0001.MOV"]);
   await key("Escape");
   await press(".photo");
   const detail = (k) => js("const d = [...document.querySelectorAll('.details dt')].find((d) => d.innerText === arguments[0]); return d?.nextElementSibling.innerText", k);
   await expect("the details tell codec, HDR and frame rate", async () => [await detail("Kodek"), await detail("Snímky za sekundu"), await detail("Délka")], ["HEVC · HDR", "60 fps", "1 s (0:01)"]);
+  await expect("the preview plays the video, or says why it cannot", () => js("return !!document.querySelector('#panel .preview-box video, #panel .preview-box .no-play')"), true);
   await js("document.querySelector('.pill .x').click()");
   await expect("without the filter both are back", () => count(".photo"), 2);
   // Playing needs a decoder of the system: the window plays the video or says why it cannot.
