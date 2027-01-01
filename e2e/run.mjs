@@ -909,6 +909,8 @@ try {
   await until("Uložit 2 fotky");
   await click("Uložit 2 fotky");
   await expect("the new name is written", () => own("-XMP-lr:HierarchicalSubject", "a.jpg", cull), "Místa|Hlavní město");
+  // The file can be written before the save has finished with the other files.
+  await until("Uloženo", 60000);
   // Folders get another name, or go to the trash.
   await js(`${folderRow(cull)}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
   await click("Přejmenovat složku…");
