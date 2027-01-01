@@ -928,8 +928,9 @@ try {
   const enter = () => js(`const p = document.querySelector('.marked .pic'), r = p.getBoundingClientRect();
     p.dispatchEvent(new PointerEvent('pointerenter', { clientX: r.x + r.width * 0.8, clientY: r.y + 10 }));`);
   await enter();
-  await sleep(2000);
-  const scrub = await js("const v = document.querySelector('.marked .pic video.scrub'); return v ? (v.classList.contains('on') ? 'frames at ' + v.currentTime.toFixed(2) : 'loading') : 'gave up'");
+  const scrubState = () => js("const v = document.querySelector('.marked .pic video.scrub'); return v ? (v.classList.contains('on') ? 'frames at ' + v.currentTime.toFixed(2) : 'loading') : 'gave up'");
+  let scrub = "loading";
+  for (const end = Date.now() + 15000; scrub === "loading" && Date.now() < end; await sleep(200)) scrub = await scrubState();
   console.log("      running through:", scrub);
   check(scrub.startsWith("frames at 0.") || scrub === "gave up", "the mouse runs through a video, or it stays a picture");
   await js("document.querySelector('.marked .pic').dispatchEvent(new PointerEvent('pointerleave'))");

@@ -294,8 +294,9 @@ function scrubbing(pic, item) {
     v = null;
   };
   pic.addEventListener("pointerenter", (e) => {
-    if (e.buttons || item.noPlay) return;
+    if (e.buttons || item.noPlay || v) return;
     want = at(e);
+    clearTimeout(timer);
     timer = setTimeout(() => {
       bar = h("span.scrub-bar");
       v = h("video.scrub", { muted: true, preload: "auto", playsInline: true, disablePictureInPicture: true });
