@@ -76,6 +76,11 @@ put("thumb.jpg", july, "IMG_9999.jpg", "-DateTimeOriginal=2019:07:11 09:00:00", 
 for (const name of ["a.jpg", "b.jpg"]) put("thumb.jpg", august, name, "-DateTimeOriginal=2019:08:01 09:00:00", "-OffsetTimeOriginal=+02:00", "-GPSLatitude=50.08", "-GPSLatitudeRef=N", "-GPSLongitude=14.42", "-GPSLongitudeRef=E");
 for (const name of ["hory1.jpg", "hory2.jpg"]) put("thumb.jpg", y2020, name, "-DateTimeOriginal=2020:01:05 10:00:00", "-XMP-dc:Subject=Hory", "-XMP-lr:HierarchicalSubject=Hory");
 put("thumb.jpg", y2020, "plain.jpg", "-DateTimeOriginal=2020:01:05 11:00:00");
+// Videos from a camera and from an iPhone (HEVC in HDR).
+const films = path.join(dir, "Films");
+fs.mkdirSync(films);
+put("tiny.mp4", films, "camera.mp4");
+put("hevc.mov", films, "IMG_0001.MOV");
 const snapshot = (d) => Object.fromEntries(fs.readdirSync(d).sort().map((f) => [f, fs.readFileSync(path.join(d, f)).toString("base64")]));
 const before = JSON.stringify(snapshot(trip));
 
@@ -974,6 +979,53 @@ try {
   await shot("saved-filter");
   await key("Escape");
   check(fs.readdirSync(path.join(dir, "config", "cache", "facts")).some((f) => f.endsWith(".json")), "what was read is kept for the next start");
+  // Videos: their length on the thumbnail, details, filters, running through by the mouse and playing.
+  await command("open_folder", { path: films, subfolders: false });
+  await js("location.reload()");
+  await until("IMG_0001");
+  await tab("view");
+  await expect("a video shows its length on the thumbnail", () => js("return [...document.querySelectorAll('.photo .vlen span')].map((e) => e.innerText).sort()"), ["0:01", "0:01"]);
+  await js("document.querySelector('.filter-btn').click()");
+  await expect("videos can be filtered by frame rate, codec and HDR", () => js("const l = [...document.querySelectorAll('.filter-pop .vf > span')].map((s) => s.innerText); return ['Snímky za sekundu', 'Kodek', 'HDR'].every((k) => l.includes(k))"), true);
+  await js("const s = document.querySelector('[data-filter=codec]'); s.value = 'HEVC'; s.dispatchEvent(new Event('change'))");
+  await expect("the codec filter finds the iPhone video", () => names(), ["IMG_0001.MOV"]);
+  await key("Escape");
+  await press(".photo");
+  const detail = (k) => js("const d = [...document.querySelectorAll('.details dt')].find((d) => d.innerText === arguments[0]); return d?.nextElementSibling.innerText", k);
+  await expect("the details tell codec, HDR and frame rate", async () => [await detail("Kodek"), await detail("Snímky za sekundu"), await detail("Délka")], ["HEVC · HDR", "60 fps", "1 s (0:01)"]);
+  await js("document.querySelector('.pill .x').click()");
+  await expect("without the filter both are back", () => count(".photo"), 2);
+  // Playing needs a decoder of the system: the window plays the video or says why it cannot.
+  const played = async () => {
+    for (const end = Date.now() + 15000; Date.now() < end; await sleep(200)) {
+      const r = await js("const v = document.querySelector('.loupe-pic video'), n = document.querySelector('.loupe-pic .no-play'); return n ? 'no: ' + n.innerText.replace(/\\s+/g, ' ') : v?.videoWidth > 0 ? 'plays ' + v.videoWidth + 'x' + v.videoHeight + ' ' + Math.round(v.duration) + ' s' : ''");
+      if (r) return r;
+    }
+    return "";
+  };
+  for (const name of ["camera", "IMG_0001"]) {
+    await mark(name);
+    await press(".marked");
+    await key(" ");
+    const r = await played();
+    console.log(`      ${name}: ${r}`);
+    check(r.startsWith("plays 64x48 1 s") || (r.startsWith("no: ") && r.includes("Otevřít v přehrávači")), `the loupe plays ${name} or says why not`);
+    if (name === "IMG_0001" && r.startsWith("no: ") && win) check(r.includes("Získat rozšíření HEVC"), "on Windows it offers the HEVC extension");
+    await shot("video-" + name);
+    await key(" ");
+  }
+  // The mouse over a video runs through it; a video that cannot play is left alone after the first try.
+  await mark("camera");
+  const enter = () => js(`const p = document.querySelector('.marked .pic'), r = p.getBoundingClientRect();
+    p.dispatchEvent(new PointerEvent('pointerenter', { clientX: r.x + r.width * 0.8, clientY: r.y + 10 }));`);
+  await enter();
+  const scrubState = () => js("const v = document.querySelector('.marked .pic video.scrub'); return v ? (v.classList.contains('on') ? 'frames at ' + v.currentTime.toFixed(2) : 'loading') : 'gave up'");
+  let scrub = "loading";
+  for (const end = Date.now() + 15000; scrub === "loading" && Date.now() < end; await sleep(200)) scrub = await scrubState();
+  console.log("      running through:", scrub);
+  check(scrub.startsWith("frames at 0.") || scrub === "gave up", "the mouse runs through a video, or it stays a picture");
+  await js("document.querySelector('.marked .pic').dispatchEvent(new PointerEvent('pointerleave'))");
+  await expect("and goes away with it", () => count(".marked .pic video"), 0);
 } catch (e) {
   check(false, e.message);
   if (page) await shot("error").catch(() => {});
