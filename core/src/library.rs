@@ -13,7 +13,7 @@ use crate::folder::{self, sidecar, Kind};
 use crate::{Error, Point, Result};
 
 /// Grows when the index stores something new; an older index is then read again.
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 /// The index is stored after this many files, so that an interrupted scan goes on where it stopped.
 const STEP: usize = 3000;
 
@@ -29,6 +29,7 @@ pub struct Entry {
     /// `taken` is in UTC.
     utc: bool,
     bad: bool,
+    keywords: Vec<String>,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -61,6 +62,22 @@ pub struct Overview {
     pub points: Vec<(f64, f64, usize, String, Option<String>)>,
 }
 
+/// A keyword and how many photos of the folders have it.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct KeywordSum {
+    pub keyword: String,
+    pub photos: usize,
+    /// The folder of the archive with most of them.
+    pub root: PathBuf,
+}
+
+/// What is missing where, and the keywords, for the whole archive.
+#[derive(Debug, Default, Serialize)]
+pub struct Archive {
+    pub folders: Vec<FolderSum>,
+    pub keywords: Vec<KeywordSum>,
+}
+
 #[derive(Debug, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Scan {
@@ -88,6 +105,7 @@ fn entry(f: Facts, state: States) -> Entry {
         point: f.point,
         utc: f.video_clock && f.offset.is_none(),
         bad: f.error.is_some(),
+        keywords: f.keywords,
         path: f.path,
     }
 }
@@ -167,10 +185,13 @@ impl Library {
         failed.map_or(Ok(out), Err)
     }
 
-    pub fn overview(&self, roots: &[PathBuf]) -> Overview {
+    fn shown(&self, roots: &[PathBuf]) -> Vec<&Vec<Entry>> {
+        self.items.iter().filter(|i| i.first().is_some_and(|e| roots.iter().any(|r| e.path.starts_with(r)))).collect()
+    }
+
+    fn sums(shown: &[&Vec<Entry>]) -> Vec<FolderSum> {
         let mut sums: BTreeMap<&Path, FolderSum> = BTreeMap::new();
-        let shown: Vec<&Vec<Entry>> = self.items.iter().filter(|i| i.first().is_some_and(|e| roots.iter().any(|r| e.path.starts_with(r)))).collect();
-        for i in &shown {
+        for i in shown {
             let dir = i[0].path.parent().unwrap_or(Path::new(""));
             let s = sums.entry(dir).or_insert_with(|| FolderSum { path: dir.into(), ..Default::default() });
             let miss = |ok: fn(&Entry) -> bool| i.iter().any(|e| !e.bad && !ok(e)) as usize;
@@ -179,7 +200,39 @@ impl Library {
             s.zone += miss(|e| e.zone || e.taken.is_none());
             s.date += miss(|e| e.taken.is_some());
         }
-        let folders: Vec<FolderSum> = sums.into_values().collect();
+        sums.into_values().collect()
+    }
+
+    /// Per folder what is missing, and every keyword with its count; keywords count as in the filter of the grid,
+    /// by their whole path without regard to case.
+    pub fn archive(&self, roots: &[PathBuf]) -> Archive {
+        let shown = self.shown(roots);
+        let mut words: BTreeMap<String, (String, HashMap<&Path, usize>)> = BTreeMap::new();
+        for i in &shown {
+            let mut mine: BTreeMap<String, &String> = BTreeMap::new();
+            for k in i.iter().flat_map(|e| &e.keywords) {
+                mine.entry(k.to_lowercase()).or_insert(k);
+            }
+            let Some(root) = roots.iter().filter(|r| i[0].path.starts_with(r)).max_by_key(|r| r.components().count()) else { continue };
+            for (low, k) in mine {
+                let w = words.entry(low).or_insert_with(|| (k.clone(), HashMap::new()));
+                *w.1.entry(root.as_path()).or_default() += 1;
+            }
+        }
+        let keywords = words
+            .into_values()
+            .map(|(keyword, roots)| {
+                let photos = roots.values().sum();
+                let root = roots.into_iter().max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(a.0))).map(|r| r.0.to_path_buf()).unwrap_or_default();
+                KeywordSum { keyword, photos, root }
+            })
+            .collect();
+        Archive { folders: Self::sums(&shown), keywords }
+    }
+
+    pub fn overview(&self, roots: &[PathBuf]) -> Overview {
+        let shown = self.shown(roots);
+        let folders = Self::sums(&shown);
         let index: HashMap<&Path, usize> = folders.iter().enumerate().map(|(n, f)| (f.path.as_path(), n)).collect();
         let points = shown
             .iter()

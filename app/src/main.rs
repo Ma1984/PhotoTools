@@ -9,7 +9,7 @@ use photo_core::exiftool::{locate, ExifTool};
 use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder::{self, Dir, Item};
 use photo_core::keywords;
-use photo_core::library::{Library, Overview, Scan};
+use photo_core::library::{Archive, Library, Overview, Scan};
 use photo_core::moving::{self, Moved};
 use photo_core::nearby::{self, Suggestion};
 use photo_core::plan::{self, Mark, Plan, Rules, Wishes};
@@ -605,6 +605,12 @@ fn library(app: State<App>, folder: Option<PathBuf>) -> Overview {
     app.library.lock().unwrap().overview(&map_roots(&app, folder))
 }
 
+/// The whole archive, that is the favorite folders: what is missing in each folder, and all keywords.
+#[tauri::command(async)]
+fn archive(app: State<App>) -> Archive {
+    app.library.lock().unwrap().archive(&roots(&app))
+}
+
 /// Looks for new and changed photos in a folder and its subfolders, or in the favorite folders.
 #[tauri::command(async)]
 fn scan_library(window: AppHandle, app: State<App>, folder: Option<PathBuf>) -> Result<Scan, Fail> {
@@ -868,7 +874,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
+            start, archive, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
             stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit,
             learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
             delete_photos, rename_folder, delete_folder, count_files, rename_keyword

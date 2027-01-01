@@ -719,3 +719,23 @@ fn kept_answers_are_the_same_and_notice_changes() {
     assert!(s.issues.is_empty(), "{:?}", s.issues);
     assert!(d.read().iter().filter(|f| f.kind != Some(folder::Kind::VideoReadOnly)).all(|f| f.point.is_some_and(|p| p.same(&PRAGUE))));
 }
+
+#[test]
+fn the_archive_counts_gaps_and_keywords() {
+    let d = Desk::new(&[("tiny.jpg", "a.jpg"), ("tiny.jpg", "b.jpg"), ("tiny.orf", "c.orf")]);
+    let sub = d.path("2019-07");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::copy(data("tiny.jpg"), sub.join("r.jpg")).unwrap();
+    d.exif(&["-XMP:HierarchicalSubject=Rodina|Děti", "-XMP:Subject=Rodina", "-XMP:Subject=Děti"], "a.jpg");
+    d.exif(&["-XMP:HierarchicalSubject=rodina|děti"], "2019-07/r.jpg");
+    d.exif(&["-XMP:Subject=Hory"], "b.jpg");
+    let mut l = Library::load(&d.backup_dir.join("library.json"));
+    l.scan(&d.tool, Some(&d.cache), &[d.photos.clone()], &|_, _| {}).unwrap();
+    let a = l.archive(&[d.photos.clone()]);
+    let words: Vec<_> = a.keywords.iter().map(|k| (k.keyword.to_lowercase(), k.photos, k.root == d.photos)).collect();
+    assert_eq!(words, [("hory".into(), 1, true), ("rodina|děti".into(), 2, true)]);
+    assert_eq!(a.folders.iter().map(|f| (f.path.clone(), f.photos)).collect::<Vec<_>>(), [(d.photos.clone(), 3), (sub.clone(), 1)]);
+    // The nearest root of the archive is the one that holds them.
+    assert!(l.archive(&[d.photos.clone(), sub.clone()]).keywords.iter().any(|k| k.keyword.to_lowercase() == "rodina|děti" && k.root == d.photos));
+    assert!(l.archive(&[sub.clone()]).keywords.iter().all(|k| k.root == sub && k.photos == 1));
+}

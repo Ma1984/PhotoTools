@@ -46,6 +46,7 @@ const icons = {
   flag: "M5 21V4h12l-2.5 4 2.5 4H5",
   folder: "M3.5 6.5a1 1 0 0 1 1-1h5l2 2.5h8a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z",
   down: "M6 9l6 6 6-6",
+  grid: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
 };
 function icon(name) {
   const ns = "http://www.w3.org/2000/svg";
@@ -328,7 +329,7 @@ function allFilters() {
 const filterOn = (f) => f.keys.some((k) => vf[k]);
 /** Only filters that tell the photos of this folder apart are offered, and those that are on. */
 const offered = (f) => filterOn(f) || f.always || f.options.length > 1;
-const valueText = (f, k) => f.options.find(([v]) => v === vf[k])?.[1] ?? vf[k];
+const valueText = (f, k) => f.options.find(([v]) => v === vf[k])?.[1] ?? (k === "keyword" && vf[k] !== "-" ? keyText(vf[k]) : vf[k]);
 /** `ISO 200–800`, `from 3 Jul 2026`. */
 function pillText(f) {
   if (!f.pair) return `${f.label}: ${valueText(f, f.keys[0])}`;
@@ -359,7 +360,9 @@ function filterPop(button) {
       h("div.filter-grid", {}, list.map((f) => h("div.vf" + (filterOn(f) ? ".on" : ""), {}, h("span", {}, f.label),
         f.pair ? h("div.vf-pair", {}, pick(f, f.keys[0], t("vf_fromShort")), pick(f, f.keys[1], t("vf_toShort"))) : pick(f, f.keys[0], t("vf_any"))))),
       list.length < 2 ? h("small.dim", {}, t("vf_few")) : "",
+      savedRow(),
       h("div.row", {}, h("span.dim", {}, t("ofPhotos", { some: num(visible().length), all: num(state.items.length) })), h("div.gap"),
+        (Object.values(vf).some(Boolean) || state.filter !== "all") && h("button.link", { onclick: saveFilter }, t("sf_save")),
         Object.values(vf).some(Boolean) && h("button.link", { onclick: () => { clearView(); search.value = ""; setFilter({}); } }, t("vf_clear")),
         h("button.btn.small", { onclick: () => box.close() }, t("close"))));
   };
@@ -373,6 +376,57 @@ function filterPop(button) {
   box.style.top = r.bottom + 6 + "px";
   box.querySelector("select")?.focus({ preventScroll: true });
   addEventListener("pointerdown", outside, true);
+}
+
+/* ---------- saved filters ---------- */
+
+/** What is on now, as a saved filter stores it. */
+const filterNow = () => ({ chip: state.filter, mode, values: Object.fromEntries(Object.entries(vf).filter(([, v]) => v)) });
+const sameFilter = (a, b) => a.chip === b.chip && (a.chip === "all" || a.mode === b.mode) && JSON.stringify(Object.entries(a.values).sort()) === JSON.stringify(Object.entries(b.values).sort());
+function savedRow() {
+  const list = settings.savedFilters ?? [];
+  if (!list.length) return "";
+  const now = filterNow();
+  return h("div.saved-filters", {}, h("span.dim", {}, t("sf_saved")),
+    list.map((f, i) => h("span.chip.pill.saved" + (sameFilter(f, now) ? ".on" : ""), { title: savedText(f) },
+      h("button", { type: "button", onclick: () => useFilter(f) }, f.name),
+      h("button.x", { type: "button", "aria-label": t("sf_remove") + ": " + f.name, onclick: () => change({ savedFilters: list.filter((_, j) => j !== i) }).then(() => drawFilterPop?.(), failed) }, icon("cross")))));
+}
+/** What a saved filter does, in words. */
+function savedText(f) {
+  const all = filterList();
+  const parts = all.filter((x) => x.keys.some((k) => f.values[k])).map((x) => {
+    const keep = { ...vf };
+    Object.assign(vf, Object.fromEntries(x.keys.map((k) => [k, f.values[k] ?? ""])));
+    const text = pillText(x);
+    Object.assign(vf, keep);
+    return text;
+  });
+  if (f.values.name) parts.unshift(`"${f.values.name}"`);
+  if (f.chip !== "all") parts.unshift(t("f_" + f.chip));
+  return parts.join(" · ");
+}
+function useFilter(f) {
+  for (const k of Object.keys(vf)) vf[k] = f.values[k] ?? "";
+  search.value = vf.name;
+  if (f.chip !== "all" && f.mode && f.mode !== mode) setTab(f.mode);
+  state.filter = chipsOf[mode].includes(f.chip) ? f.chip : "all";
+  renderMain();
+  update();
+  drawFilterPop?.();
+}
+async function saveFilter() {
+  const now = filterNow();
+  const input = h("input", { type: "text", spellcheck: false, autofocus: true, maxLength: 60 });
+  const name = await new Promise((done) => dialog(".new-folder", h("h2", {}, t("sf_title")), h("p.dim", {}, savedText(now)), (d) =>
+    h("form", { method: "dialog", onsubmit: (e) => { e.preventDefault(); if (input.value.trim()) { done(input.value.trim()); d.close("yes"); } } },
+      h("label", {}, t("sf_name"), input), h("div.actions", {}, h("button.btn", { type: "button", onclick: () => { done(null); d.close("no"); } }, t("cancel")), h("button.btn.primary", { type: "submit" }, t("sf_save")))))
+    .then(() => done(null)));
+  if (!name) return;
+  const list = (settings.savedFilters ?? []).filter((f) => f.name !== name);
+  await change({ savedFilters: [...list, { name, ...now }] }).catch(failed);
+  note(t("sf_saved1", { name }));
+  drawFilterPop?.();
 }
 
 /** The filters that are on, each with a cross that takes it away. */
@@ -403,6 +457,144 @@ function moment(item) {
   return moments.get(item);
 }
 const inOrder = (items) => (settings.byTime ? [...items].sort((a, b) => moment(a) - moment(b) || 0) : items);
+
+/* ---------- the whole archive: what is missing where, and keywords ---------- */
+
+/** The favorite folder that holds the open folder, else the first one: the archive that keywords are looked for in. */
+function archiveRoot() {
+  const here = state.folder ? settings.favorites.filter((f) => sameDir(f, state.folder) || inside(state.folder, f)) : [];
+  return here.sort((a, b) => b.length - a.length)[0] ?? settings.favorites[0] ?? null;
+}
+
+/** All photos with a keyword in the whole folder and its subfolders. */
+async function openKeyword(k, root) {
+  if (!(await leave())) return;
+  settings.subfolders = true;
+  setTab("view");
+  await open(root, true, "all", { keyword: k });
+}
+
+/** Opens a folder of the overview, with its subfolders when it has any, showing what is missing there. */
+async function openFromArchive(path, subs, filter) {
+  if (!(await leave())) return false;
+  if (subs) settings.subfolders = true;
+  await open(path, true, filter);
+  return true;
+}
+
+let archiveOnlyMissing = true, archiveTab = "folders";
+const archiveOpened = new Set();
+async function showArchive() {
+  const body = h("div.archive-body"), status = h("span.dim", { id: "archive-status", role: "status" });
+  const head = h("div.archive-head");
+  let data = null, scanning = false, query = "";
+  const d = h("dialog.archive", { onclose: () => d.remove() });
+  const draw = () => {
+    if (!settings.favorites.length) {
+      head.replaceChildren();
+      body.replaceChildren(h("div.archive-empty", {}, h("p", {}, t("archiveNone")),
+        h("button.btn.primary", { onclick: async () => { const p = await invoke("pick_folder", { start: state.folder }); if (p) { await setFavorites([...settings.favorites, p]); refresh(); } } }, t("archiveChoose"))));
+      return;
+    }
+    const tree = archiveTree(data?.folders ?? []);
+    const total = tree.reduce((a, n) => ({ photos: a.photos + n.photos, position: a.position + n.position, zone: a.zone + n.zone }), { photos: 0, position: 0, zone: 0 });
+    head.replaceChildren(
+      h("div.row", {},
+        h("div.archive-sum", {}, data ? [h("b", {}, t("photos", { n: total.photos })), " · ", sumLink(t("noPointN", { n: total.position }), total.position), " · ", sumLink(t("noZoneN", { n: total.zone }), total.zone)] : t("archiveReadingStart")),
+        h("div.gap"),
+        segment([["folders", t("archiveFolders")], ["keywords", t("keywords")]], archiveTab, (v) => { archiveTab = v; draw(); }, t("archive"))),
+      h("div.row", {}, archiveTab === "folders"
+        ? h("label.check", {}, h("input", { type: "checkbox", checked: archiveOnlyMissing, onchange: (e) => { archiveOnlyMissing = e.target.checked; draw(); } }), h("span", {}, t("archiveOnlyMissing")))
+        : h("label.find-name.archive-find", {}, icon("find"), h("input", { type: "search", placeholder: t("kwFind"), value: query, spellcheck: false, oninput: (e) => { query = e.target.value; drawKeywords(); } })),
+        h("div.gap"), status));
+    if (archiveTab === "folders") drawFolders(tree);
+    else drawKeywords();
+  };
+  const sumLink = (text, n) => h("span" + (n ? ".warn-n" : ".dim"), {}, text);
+  const go = async (path, subs, filter) => { if (await openFromArchive(path, subs, filter)) d.close(); };
+  const cellN = (n, node, filter) => n ? h("button.link.n", { type: "button", title: t(filter === "point" ? "archiveShowPoint" : "archiveShowZone"), onclick: () => go(node.path, node.kids.length > 0, filter) }, num(n)) : h("span.ok-n", { "aria-label": "0" }, icon("check"));
+  function drawFolders(tree) {
+    const rows = [];
+    const walk = (nodes, depth) => {
+      for (const n of nodes) {
+        if (archiveOnlyMissing && !n.position && !n.zone) continue;
+        const kids = archiveOnlyMissing ? n.kids.filter((k) => k.position || k.zone) : n.kids;
+        const isOpen = depth === 0 || archiveOpened.has(n.path);
+        rows.push(h("tr", {},
+          h("td.archive-name", { style: `--depth:${depth}` },
+            kids.length ? h("button.twist", { type: "button", "aria-expanded": String(isOpen), "aria-label": n.name, onclick: () => { archiveOpened[isOpen ? "delete" : "add"](n.path); draw(); } }, icon("twist")) : h("span.twist"),
+            h("button.link.folder-link", { type: "button", title: n.path, onclick: () => go(n.path, n.kids.length > 0) }, n.name)),
+          h("td.n", {}, num(n.photos)), h("td.n", {}, cellN(n.position, n, "point")), h("td.n", {}, cellN(n.zone, n, "zone"))));
+        if (isOpen) walk(kids, depth + 1);
+      }
+    };
+    walk(tree, 0);
+    body.replaceChildren(!data ? "" : rows.length
+      ? h("table.archive-table", {}, h("thead", {}, h("tr", {}, h("th", {}, t("archiveFolder")), h("th.n", {}, t("archivePhotos")), h("th.n", {}, t("f_point")), h("th.n", {}, t("f_zone")))), h("tbody", {}, rows))
+      : h("div.archive-empty", {}, icon("check"), h("p", {}, t(archiveOnlyMissing && tree.length ? "archiveAllOk" : "archiveNoPhotos"))));
+  }
+  function drawKeywords() {
+    if (archiveTab !== "keywords") return;
+    const q = plain(query.trim());
+    const words = (data?.keywords ?? []).filter((k) => !q || plain(keyText(k.keyword)).includes(q)).sort((a, b) => plain(keyText(a.keyword)).localeCompare(plain(keyText(b.keyword))));
+    body.replaceChildren(!data ? "" : words.length
+      ? h("div.archive-words", {}, words.map((k) => h("button.archive-word", { type: "button", title: t("kwArchiveTip", { root: k.root }), onclick: async () => { if (!(await leave())) return; d.close(); openKeyword(k.keyword, k.root); } },
+        h("span", {}, parentsOf(k.keyword) && h("span.kw-parent", {}, keyText(parentsOf(k.keyword)) + " › "), leafOf(k.keyword)), h("span.dim", {}, num(k.photos)))))
+      : h("div.archive-empty", {}, h("p", {}, t(query ? "emptyFilter" : "archiveNoKeywords"))));
+  }
+  async function refresh() {
+    data = await invoke("archive").catch(() => null);
+    draw();
+    if (scanning || !settings.favorites.length) return;
+    scanning = true;
+    status.textContent = t("archiveReadingStart");
+    try {
+      const r = await invoke("scan_library", { folder: null });
+      status.textContent = r.cancelled ? "" : r.missing.length ? t("archiveMissing", { n: r.missing.length }) : t("archiveFresh");
+    } catch (e) {
+      status.textContent = e?.code === "exifToolMissing" ? t("noExifTool") : "";
+    }
+    scanning = false;
+    if (!d.isConnected) return;
+    data = await invoke("archive").catch(() => data);
+    draw();
+  }
+  d.append(h("div.row.archive-title", {}, h("h2", {}, t("archive")), h("div.gap"), iconButton("cross", t("close"), () => d.close())), head, body);
+  document.body.append(d);
+  d.showModal();
+  draw();
+  refresh();
+}
+
+/** Folders of the overview as a tree under each favorite folder, with the sums of their subfolders. */
+function archiveTree(folders) {
+  const nodes = new Map();
+  const node = (path) => {
+    if (!nodes.has(path)) nodes.set(path, { path, name: baseName(path), photos: 0, position: 0, zone: 0, kids: [] });
+    return nodes.get(path);
+  };
+  const roots = settings.favorites.map((f) => f.replace(/[\\/]+$/, "") || f).filter((f, i, all) => !all.some((o, j) => j !== i && o !== f && inside(f, o)));
+  for (const f of folders) {
+    const root = roots.filter((r) => sameDir(r, f.path) || inside(f.path, r)).sort((a, b) => b.length - a.length)[0];
+    if (!root) continue;
+    let path = f.path.replace(/[\\/]+$/, "");
+    let child = null;
+    for (;;) {
+      const n = node(path);
+      n.photos += f.photos;
+      n.position += f.position;
+      n.zone += f.zone;
+      if (child && !n.kids.includes(child)) n.kids.push(child);
+      if (sameDir(path, root) || !path || dirOf(path) === path) break;
+      child = n;
+      path = dirOf(path);
+    }
+  }
+  const sort = (list) => { list.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })); list.forEach((n) => sort(n.kids)); return list; };
+  return sort(roots.filter((r) => nodes.has(r)).map((r) => nodes.get(r)));
+}
+/** `path` lies somewhere under `folder`. */
+const inside = (path, folder) => path.length > folder.length && path.startsWith(folder) && "\\/".includes(path[folder.replace(/[\\/]+$/, "").length]);
 
 /* ---------- sidebar ---------- */
 
@@ -646,6 +838,7 @@ function renderSide() {
   const at = side.querySelector(".tree")?.scrollTop ?? 0;
   side.replaceChildren(
     h("div.brand", {}, "PhotoTools", h("div.row", {}, iconButton("help", t("help") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
+    h("button.archive-btn", { type: "button", title: t("archiveTip"), onclick: showArchive }, icon("grid"), h("span", {}, t("archive"))),
     h("div.tree", {},
       h("h3", {}, t("favorites")),
       settings.favorites.length ? settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f")) : h("p.fav-hint", {}, t("favoritesHint")),
@@ -669,7 +862,8 @@ async function leave() {
   return true;
 }
 
-async function open(path, keep, filter) {
+/** `view`: filters to put on at once, such as `{ keyword }`. */
+async function open(path, keep, filter, view) {
   if (state.busy || (!keep && !(await leave()))) return;
   const mine = ++generation;
   let o;
@@ -685,7 +879,8 @@ async function open(path, keep, filter) {
   Object.assign(state, { folder: o.path, items: o.items, onlineOnly: o.onlineOnly, facts: new Map(), plan: new Map(), hints: [], folders: [], note: "" });
   moments.clear();
   built.clear();
-  if (!same) { clearView(); search.value = ""; }
+  if (!same || view) { clearView(); search.value = ""; }
+  if (view) { Object.assign(vf, view); search.value = vf.name; }
   if (filter === "point" || filter === "zone") setMode(filter === "point" ? "place" : "time");
   if (filter || !same) state.filter = filter ?? "all";
   state.selected = new Set(same ? o.items.filter((i) => names.has(i.files[0])) : []);
@@ -715,7 +910,7 @@ async function read(mine, fit) {
   progress({ done: 0, total: 0 });
   await replan();
   // Only now it is known which photos a filter shows.
-  if (state.missing || state.filter !== "all") { renderMain(); update(); }
+  if (state.missing || state.filter !== "all" || Object.values(vf).some(Boolean)) { renderMain(); update(); }
   if (fit && !fitMap(state.items)) toZone();
 }
 
@@ -2323,6 +2518,7 @@ function keywordMenu(e, k) {
   const n = withKeyword(k).length;
   menu(e, [
     [t("kwFilter"), () => { setTab("view"); setFilter({ keyword: k }); }],
+    archiveRoot() && [t("kwArchive"), () => openKeyword(k, archiveRoot())],
     ["-"],
     [t("kwRenameAll", { n }) + "…", () => renameKeyword(k)],
     [t("kwRemoveAll", { n }) + "…", () => removeKeyword(k)],
@@ -2549,6 +2745,7 @@ function progress(p) {
     $("count").textContent = t(p.phase === "move" || p.phase === "delete" ? "photosOf" : "filesOf", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "library") {
     if ($("phone")) $("phone").textContent = t("reading", { done: num(p.done), total: num(p.total) });
+    if ($("archive-status")) $("archive-status").textContent = t("archiveReading", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "keywords") {
     if ($("kw-learn")) $("kw-learn").textContent = t("reading", { done: num(p.done), total: num(p.total) });
   } else if (p.phase === "phone") {

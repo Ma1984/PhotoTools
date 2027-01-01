@@ -38,6 +38,15 @@ fn main() {
     lib.scan(&tool, Some(&cache), &[root.clone()], &|_, _| {}).unwrap();
     println!("library rescan (nothing new): {:?}", t.elapsed());
     let t = Instant::now();
+    let json = serde_json::to_vec(&c2).unwrap();
+    println!("facts as JSON: {} MB in {:?}", json.len() / 1_000_000, t.elapsed());
+    let zones = std::collections::BTreeMap::new();
+    let rules = photo_core::plan::Rules { zones: &zones, default_zone: "Europe/Prague", twice: photo_core::zone::TwiceHour::Skip, video: photo_core::zone::VideoTime::Utc };
+    let t = Instant::now();
+    let plan = photo_core::plan::make(&c2, &Default::default(), &rules);
+    let json = serde_json::to_vec(&plan).unwrap();
+    println!("plan {:?}, as JSON {} MB", t.elapsed(), json.len() / 1_000_000);
+    let t = Instant::now();
     let o = lib.overview(&[root]);
     println!("overview {} folders: {:?}", o.folders.len(), t.elapsed());
 }

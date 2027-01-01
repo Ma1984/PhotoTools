@@ -54,6 +54,21 @@ pub struct Settings {
     pub mode: String,
     /// The view shows the photos on a large map instead of a grid.
     pub view_map: bool,
+    /// Filters the user saved under a name, such as "5 stars without a position".
+    pub saved_filters: Vec<SavedFilter>,
+}
+
+/// A saved filter: the values of the filters, and the chip and tab it belongs to.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SavedFilter {
+    pub name: String,
+    /// `all`, `point`, `zone`, `picked` and so on.
+    pub chip: String,
+    /// `view`, `time` or `place`.
+    pub mode: String,
+    /// Only filters that are on, by their names in the window, such as `stars` or `isoMin`.
+    pub values: BTreeMap<String, String>,
 }
 
 /// A favorite place. The name is only for the user and is never written to photos.
@@ -95,6 +110,7 @@ impl Default for Settings {
             map_folder: String::new(),
             mode: "view".into(),
             view_map: false,
+            saved_filters: vec![],
         }
     }
 }
