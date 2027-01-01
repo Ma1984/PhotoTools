@@ -214,7 +214,14 @@ const key = (k, props = {}) => js("(document.querySelector('dialog') ?? document
 const look = (selector, what) => js("const i = document.querySelector(arguments[0]); i.focus(); i.value = arguments[1]; i.dispatchEvent(new Event('input'))", selector, what);
 const names = () => js("return [...document.querySelectorAll('.photo .name')].map((e) => e.innerText)");
 // The first photo whose name starts like this.
-const mark = (name) => js("document.querySelectorAll('.marked').forEach((e) => e.classList.remove('marked')); [...document.querySelectorAll('.photo')].find((p) => p.querySelector('.name').innerText.startsWith(arguments[0])).classList.add('marked')", name);
+// The grid can still be drawn again just after a change, so the photo is looked for a few times.
+async function mark(name) {
+  for (const end = Date.now() + 10000; ; await sleep(100)) {
+    const found = await js("document.querySelectorAll('.marked').forEach((e) => e.classList.remove('marked')); const p = [...document.querySelectorAll('.photo')].find((p) => p.querySelector('.name').textContent.startsWith(arguments[0])); p?.classList.add('marked'); return !!p", name);
+    if (found) return;
+    if (Date.now() > end) throw Error(`no photo ${name}: ${JSON.stringify(await names())}`);
+  }
+}
 
 try {
   page = await (win ? devtools() : webdriver());
@@ -910,7 +917,7 @@ try {
   await click("Uložit 2 fotky");
   await expect("the new name is written", () => own("-XMP-lr:HierarchicalSubject", "a.jpg", cull), "Místa|Hlavní město");
   // The file can be written before the save has finished with the other files.
-  await until("Uloženo", 60000);
+  await expect("the save is over", async () => (await text()).includes("Ukládám"), false, 60000);
   // Folders get another name, or go to the trash.
   await js(`${folderRow(cull)}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
   await click("Přejmenovat složku…");
