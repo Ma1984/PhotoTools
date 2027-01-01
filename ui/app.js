@@ -46,6 +46,7 @@ const icons = {
   flag: "M5 21V4h12l-2.5 4 2.5 4H5",
   folder: "M3.5 6.5a1 1 0 0 1 1-1h5l2 2.5h8a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z",
   down: "M6 9l6 6 6-6",
+  up: "M12 19V5M6 11l6-6 6 6",
 };
 function icon(name) {
   const ns = "http://www.w3.org/2000/svg";
@@ -84,7 +85,9 @@ const failed = (e) => dialog("", h("h2", {}, t("failed")), h("p", {}, errorText(
 
 /* ---------- state ---------- */
 
-let settings, zones, places;
+let settings, zones, places, version;
+/** A newer release to point at, from GitHub; see `checkUpdate`. */
+let newer = null;
 const state = {
   folder: null, items: [], onlineOnly: 0,
   facts: new Map(), // by path
@@ -622,6 +625,9 @@ function renderSide() {
   const at = side.querySelector(".tree")?.scrollTop ?? 0;
   side.replaceChildren(
     h("div.brand", {}, "PhotoTools", h("div.row", {}, iconButton("help", t("help") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
+    newer && h("div.update", {},
+      h("button.update-open", { type: "button", title: t("updateOpen"), onclick: () => invoke("open_release", { url: newer.url }).catch(failed) }, icon("up"), t("updateNew", { v: newer.version })),
+      h("button.x", { type: "button", title: t("updateSkip"), "aria-label": t("updateSkip"), onclick: () => { change({ skipVersion: newer.version }); newer = null; renderSide(); } }, icon("cross"))),
     h("div.tree", {},
       h("h3", {}, t("favorites")),
       settings.favorites.length ? settings.favorites.map((f) => dirRow(f, baseName(f), 0, "f")) : h("p.fav-hint", {}, t("favoritesHint")),
@@ -2421,6 +2427,15 @@ async function openSettings() {
   const version = h("span.dim");
   const saves = h("div");
   const body = h("div");
+  const updates = h("span.dim");
+  const checkNow = async (b) => {
+    b.disabled = true;
+    updates.textContent = t("updateChecking");
+    const r = await invoke("check_update").catch(() => null);
+    b.disabled = false;
+    updates.textContent = !r ? t("updateFailed") : r.newer ? t("updateNew", { v: r.version }) : t("updateLatest");
+    if (r?.newer) { newer = r; if (settings.skipVersion === r.version) change({ skipVersion: "" }); renderSide(); }
+  };
   const check = async () => { const v = await invoke("exiftool_version"); version.textContent = v ? t("s_version", { v }) : t("s_notFound"); };
   let replanned = false, reread = false;
   const set = async (c) => { await change(c); replanned = true; draw(); };
@@ -2445,6 +2460,11 @@ async function openSettings() {
       line("map", segment(["osm", "topo"].map((v) => [v, t("m_" + v)]), s.map, async (v) => { await set({ map: v }); setTiles(); }, t("s_map"))),
       line("keywords", keywordLibrary(), "s_kw_hint"),
       line("backups", saves),
+      line("updates", h("div", {},
+        h("div.row", {}, h("span", {}, "PhotoTools " + version), updates,
+          h("button.btn.small", { id: "update-check", onclick: (e) => checkNow(e.currentTarget) }, t("updateCheck"))),
+        h("label.check", { style: "margin-top:8px" }, h("input", { type: "checkbox", checked: s.checkUpdates, onchange: (e) => change({ checkUpdates: e.target.checked }) }), h("span", {}, t("s_updates_auto")))),
+        "s_updates_hint"),
       // Rarely needed: the usual values fit most cameras.
       h("details.advanced", { open: advanced, ontoggle: (e) => (advanced = e.target.open) }, h("summary", {}, t("s_advanced")),
         line("twice", segment(["skip", "summer", "winter"].map((v) => [v, t("tw_" + v)]), s.twice, (v) => set({ twice: v }), t("s_twice")), "s_twice_hint"),
@@ -2475,6 +2495,19 @@ async function openSettings() {
   await dialog(".big", title, body, (d) => h("div.actions", {}, close));
   if (reread) reload();
   else if (replanned) replan();
+}
+
+/* ---------- a newer version ---------- */
+
+/** Asks GitHub once after the start. Nothing is said without a connection, and a version the user dismissed stays quiet. */
+function checkUpdate() {
+  if (!settings.checkUpdates) return;
+  setTimeout(async () => {
+    const r = await invoke("check_update").catch(() => null);
+    if (!r?.newer || r.version === settings.skipVersion) return;
+    newer = r;
+    renderSide();
+  }, 3000);
 }
 
 /* ---------- help and the first start ---------- */
@@ -2658,7 +2691,7 @@ listen("close-requested", async () => {
 listen("tauri://drag-drop", (e) => e.payload.paths?.[0] && open(e.payload.paths[0]));
 addEventListener("contextmenu", (e) => e.target.matches("input") || e.preventDefault());
 
-({ settings, zones, places } = await invoke("start"));
+({ settings, zones, places, version } = await invoke("start"));
 setLang(settings.language || (navigator.language.startsWith("cs") ? "cs" : "en"));
 theme();
 mode = MODES.includes(settings.mode) ? settings.mode : "view";
@@ -2669,6 +2702,7 @@ startMap();
 render();
 if (!settings.homeAsked) await askHome();
 if (settings.folder) await open(settings.folder).catch(() => {});
+checkUpdate();
 // Once, by itself; then from Help.
 if (!settings.tourShown && !document.querySelector("dialog")) {
   change({ tourShown: true });

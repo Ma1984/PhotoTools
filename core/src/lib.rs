@@ -19,6 +19,7 @@ pub mod plan;
 pub mod save;
 pub mod settings;
 pub mod thumbs;
+pub mod update;
 pub mod zone;
 
 use serde::{Deserialize, Serialize};

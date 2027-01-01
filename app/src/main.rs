@@ -14,6 +14,7 @@ use photo_core::nearby::{self, Suggestion};
 use photo_core::plan::{self, Mark, Plan, Rules, Wishes};
 use photo_core::save::{self, Options, Summary};
 use photo_core::settings::{Settings, Store};
+use photo_core::update;
 use photo_core::zone::{self, FolderZone};
 use photo_core::{Error, Point};
 use pictures::Pictures;
@@ -764,6 +765,29 @@ fn set_unsaved(app: State<App>, unsaved: bool) {
     app.unsaved.store(unsaved, Relaxed);
 }
 
+/// Asks GitHub which release is the latest. Fails quietly without a connection; the UI then says nothing.
+#[tauri::command(async)]
+fn check_update() -> Result<update::Release, Fail> {
+    // Tests answer from a server of their own.
+    let url = std::env::var("PHOTOTOOLS_UPDATE_URL").unwrap_or_else(|_| update::LATEST.into());
+    let http: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(std::time::Duration::from_secs(10)))
+        .user_agent(concat!("PhotoTools/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .into();
+    let answer = http.get(&url).header("Accept", "application/vnd.github+json").call().and_then(|mut r| r.body_mut().read_to_string()).map_err(internal)?;
+    update::latest(&answer, env!("CARGO_PKG_VERSION")).ok_or_else(|| internal("no release"))
+}
+
+/// Opens the page of a release in the browser; no other address is opened.
+#[tauri::command(async)]
+fn open_release(url: String) -> Result<(), Fail> {
+    if !update::is_release_page(&url) {
+        return Err(internal("not a page of a release"));
+    }
+    folder::show(Path::new(&url)).map_err(internal)
+}
+
 #[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
@@ -839,7 +863,7 @@ fn main() {
             start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
             stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit,
             learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
-            delete_photos, rename_folder, delete_folder, count_files, rename_keyword
+            delete_photos, rename_folder, delete_folder, count_files, rename_keyword, check_update, open_release
         ])
         .run(tauri::generate_context!())
         .expect("cannot start the application");
