@@ -137,6 +137,25 @@ pub fn run(items: &[Vec<PathBuf>], to: &Path, stop: &dyn Fn() -> bool, progress:
     Ok(out)
 }
 
+/// Moves files back where they were, the last first. A file whose old place is taken stays.
+pub fn back(files: &[(PathBuf, PathBuf)]) -> Vec<Issue> {
+    let mut issues = vec![];
+    for (old, new) in files.iter().rev() {
+        if let Err(e) = move_file(new, old) {
+            let problem = match e.kind() {
+                std::io::ErrorKind::NotFound => Problem::Missing,
+                std::io::ErrorKind::AlreadyExists => Problem::Exists { name: old.file_name().unwrap_or_default().to_string_lossy().into() },
+                _ => Problem::Failed { text: e.to_string() },
+            };
+            issues.push(Issue { path: new.clone(), problem });
+        }
+    }
+    if let Some(dir) = files.first().and_then(|f| f.0.parent()) {
+        sync_dir(dir);
+    }
+    issues
+}
+
 /// Whether a name can be given to a new folder on any system.
 pub fn good_name(name: &str) -> bool {
     const RESERVED: [&str; 22] = [
@@ -217,6 +236,13 @@ mod tests {
         assert!(run(&items, &d.path().join("none"), &|| false, &|_, _| ()).is_err());
         let stopped = run(&[vec![p("e.jpg")]], &to, &|| true, &|_, _| ()).unwrap();
         assert!(stopped.cancelled && p("e.jpg").exists());
+        // And back, except where the old place is taken now.
+        files(d.path(), &["c.jpg"]);
+        let issues = back(&r.files);
+        assert_eq!(names(d.path()), ["a.jpg", "a.orf", "a.xmp", "b.jpg", "c.jpg", "e.jpg", "to"]);
+        assert_eq!(names(&to), ["b.jpg", "c.jpg"]);
+        assert_eq!(issues.len(), 1);
+        assert_eq!(issues[0].problem, Problem::Exists { name: "c.jpg".into() });
     }
 
     #[test]

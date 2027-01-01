@@ -742,9 +742,6 @@ try {
   await until("Vybrány 3");
   await js(`${folderRow(target)}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 60, clientY: 200 }))`);
   await click("Přesunout sem 3 vybrané fotky");
-  await until("Přesunout 3 fotky do složky Výběr?");
-  await shot("move-ask");
-  await click("Přesunout");
   await until("Některé fotky zůstaly", 30000);
   await until("v cílové složce už je soubor z.jpg");
   await shot("move-result");
@@ -752,6 +749,24 @@ try {
   check(JSON.stringify(fs.readdirSync(moving).sort()) === JSON.stringify(["Výběr", "z.jpg"]), "a photo whose name is taken stays");
   await click("Hotovo");
   await expect("the folder shows what stayed", () => count(".photo"), 1);
+  // Dragging onto a folder moves at once, and the move can be taken back.
+  fs.unlinkSync(path.join(target, "z.jpg"));
+  await press(".photo");
+  await js(`const from = document.querySelector('.photo').getBoundingClientRect(), to = ${folderRow(target)}.getBoundingClientRect();
+    const p = (x, y) => ({ bubbles: true, button: 0, clientX: x, clientY: y });
+    document.querySelector('.photo').dispatchEvent(new PointerEvent('pointerdown', p(from.x + 40, from.y + 40)));
+    window.dispatchEvent(new PointerEvent('pointermove', p(from.x + 60, from.y + 60)));
+    window.dispatchEvent(new PointerEvent('pointermove', p(to.x + 40, to.y + to.height / 2)));`);
+  await expect("a folder under the dragged photos is lit", () => count(".dir.drop"), 1);
+  await shot("move-drag");
+  await js(`const to = ${folderRow(target)}.getBoundingClientRect(); window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, clientX: to.x + 40, clientY: to.y + to.height / 2 }))`);
+  await until("Fotka je přesunutá do složky Výběr.");
+  check(!(await count("dialog")), "dropping asks nothing");
+  await expect("the dropped photo moved", () => fs.readdirSync(moving).sort(), ["Výběr"]);
+  await click("Vrátit");
+  await until("Fotky jsou zpátky, kde byly.");
+  await expect("and came back", () => fs.readdirSync(moving).sort(), ["Výběr", "z.jpg"]);
+  await expect("the folder shows it again", () => count(".photo"), 1);
 } catch (e) {
   check(false, e.message);
   if (page) await shot("error").catch(() => {});

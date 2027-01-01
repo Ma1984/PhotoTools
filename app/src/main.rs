@@ -57,6 +57,8 @@ struct App {
     saving: Mutex<Option<Arc<AtomicBool>>>,
     /// There are positions that were not saved.
     unsaved: AtomicBool,
+    /// Files of the last move, with their new paths, so that it can be taken back.
+    moved: Mutex<Vec<(PathBuf, PathBuf)>>,
 }
 
 impl App {
@@ -357,7 +359,23 @@ fn move_photos(window: AppHandle, app: State<App>, items: Vec<Vec<PathBuf>>, to:
     forget(&app, items.iter().flatten());
     *app.reviewed.lock().unwrap() = None;
     *app.saving.lock().unwrap() = None;
+    if let Ok(r) = &result {
+        *app.moved.lock().unwrap() = r.files.clone();
+    }
     result.map_err(fail)
+}
+
+/// Takes the last move back.
+#[tauri::command(async)]
+fn undo_move(app: State<App>) -> Result<Vec<photo_core::save::Issue>, Fail> {
+    if app.saving.lock().unwrap().is_some() {
+        return Err(internal("another operation is running"));
+    }
+    let files = std::mem::take(&mut *app.moved.lock().unwrap());
+    app.reading.lock().unwrap().store(true, Relaxed);
+    app.quiet();
+    forget(&app, files.iter().map(|f| &f.1));
+    Ok(moving::back(&files))
 }
 
 /// Makes a new folder and returns its path.
@@ -662,6 +680,7 @@ fn main() {
                 library_file: data.join("library.json"),
                 scanning: Default::default(),
                 unsaved: Default::default(),
+                moved: Default::default(),
             });
             let config = app.config().app.windows[0].clone();
             #[allow(unused_mut)]
@@ -685,7 +704,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
             stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit,
-            learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, make_folder
+            learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder
         ])
         .run(tauri::generate_context!())
         .expect("cannot start the application");

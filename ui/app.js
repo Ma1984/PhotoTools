@@ -307,8 +307,8 @@ async function moveTo(to) {
   if (items.every((i) => sameDir(dirOf(i.files[0]), to))) return note(t("alreadyThere"));
   const files = filesOf(items);
   const pending = items.filter((i) => i.files.some((f) => state.positions.has(f) || state.fixes.has(f) || state.keywords.has(f))).length;
-  const text = t("moveText") + (pending ? " " + t("moveUnsaved", { n: pending }) : "");
-  if (!(await ask(t("moveQ", { n: items.length, name: baseName(to) }), text, t("move"), t("cancel"), pending > 0))) return;
+  // Like in a file manager the photos move at once; only changes that would be lost are asked about.
+  if (pending && !(await ask(t("moveQ", { n: items.length, name: baseName(to) }), t("moveUnsaved", { n: pending }), t("move"), t("cancel"), true))) return;
   if (pending) settle(() => files.forEach((f) => { state.positions.delete(f); state.fixes.delete(f); state.origin.delete(f); state.keywords.delete(f); }));
   busy("move");
   let r;
@@ -324,15 +324,30 @@ async function moveTo(to) {
   past.length = future.length = 0;
   children.delete(to);
   renderSide();
-  const go = [t("openTarget", { name: baseName(to) }), () => open(to)];
   if (!r.issues.length && !r.cancelled) {
     cover();
     await open(state.folder, true);
-    return note(t("movedOk", { n: r.photos, name: baseName(to) }), go);
+    return note(t("movedOk", { n: r.photos, name: baseName(to) }), [t("undo"), undoMove]);
   }
   result("issues", t(r.cancelled ? "res_cancelled" : r.photos ? "moveSome" : "moveNone"), t("moveIssues"), [["moved", r.photos]], r.issues,
-    r.photos > 0 && h("button.btn", { onclick: () => { cover(); open(to); } }, go[0]));
+    r.photos > 0 && h("button.btn", { onclick: () => { cover(); open(to); } }, t("openTarget", { name: baseName(to) })));
   open(state.folder, true);
+}
+
+/** Puts the photos of the last move back. */
+async function undoMove() {
+  if (state.busy) return;
+  let issues;
+  try {
+    issues = await invoke("undo_move");
+  } catch (e) {
+    return failed(e);
+  }
+  children.clear();
+  renderSide();
+  await open(state.folder, true);
+  if (issues.length) result("issues", t("moveBackPart"), t("moveIssues"), [], issues);
+  else note(t("movedBack"));
 }
 
 async function moveSelected() {
