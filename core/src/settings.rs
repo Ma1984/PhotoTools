@@ -241,6 +241,24 @@ mod tests {
     }
 
     #[test]
+    fn the_layout_of_bridge_is_remembered() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store { path: dir.path().join("config.json"), old: None };
+        // Settings of 0.14 know nothing of it: the grid by time stays, the preview has its usual height.
+        std::fs::write(&store.path, r#"{ "byTime": true, "viewMap": false }"#).unwrap();
+        let s = store.load();
+        assert_eq!((s.sort.as_str(), s.sort_desc, s.list_view, s.preview_height), ("", false, false, 260));
+        assert!(s.closed_parts.is_empty() && s.hidden_details.is_empty() && s.by_time);
+        let s = Settings { sort: "rating".into(), sort_desc: true, list_view: true, preview_height: 400, closed_parts: vec!["p:preview".into(), "f:aperture".into()], hidden_details: vec!["iso".into()], ..s };
+        store.save(&s).unwrap();
+        assert_eq!(store.load(), s);
+        let text = std::fs::read_to_string(&store.path).unwrap();
+        for key in ["\"sort\"", "sortDesc", "listView", "previewHeight", "closedParts", "hiddenDetails"] {
+            assert!(text.contains(key), "{key}");
+        }
+    }
+
+    #[test]
     fn folders_of_the_map_become_favorites() {
         let dir = tempfile::tempdir().unwrap();
         let store = Store { path: dir.path().join("config.json"), old: None };
