@@ -46,7 +46,9 @@ const icons = {
   flag: "M5 21V4h12l-2.5 4 2.5 4H5",
   folder: "M3.5 6.5a1 1 0 0 1 1-1h5l2 2.5h8a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z",
   down: "M6 9l6 6 6-6",
+  play: "M8 5.5v13l10.5-6.5z",
 };
+const isWindows = navigator.userAgent.includes("Windows");
 function icon(name) {
   const ns = "http://www.w3.org/2000/svg";
   const s = document.createElementNS(ns, "svg");
@@ -226,11 +228,97 @@ const visible = () => inOrder(state.items.filter((i) => filters[state.filter](i)
 /* ---------- filters, the same in every tab ---------- */
 
 /** What the photos are filtered by; an empty value lets everything through. */
-const vf = { name: "", dayFrom: "", dayTo: "", kind: "", camera: "", lens: "", isoMin: "", isoMax: "", aperture: "", focal: "", shutter: "", stars: "", keyword: "", point: "" };
+const vf = { name: "", dayFrom: "", dayTo: "", kind: "", camera: "", lens: "", isoMin: "", isoMax: "", aperture: "", focal: "", shutter: "", stars: "", keyword: "", point: "",
+  length: "", res: "", fps: "", codec: "", hdr: "" };
 const clearView = () => Object.keys(vf).forEach((k) => (vf[k] = ""));
 const factOf = (item, k) => item.files.map((f) => state.facts.get(f)).find((x) => x?.[k] != null)?.[k];
 const isVideo = (item) => item.kind.startsWith("video");
 const isRaw = (item) => !!item.raw;
+
+/* ---------- videos ---------- */
+
+/** How a video was recorded: seconds, width, height, fps, codec, hdr. */
+const videoOf = (item) => (isVideo(item) ? factOf(item, "video") : null) ?? null;
+const videoSrc = (path) => convertFileSrc("video/" + path, "pt");
+/** `1:15`, `1:02:03`: the length on a thumbnail, as players show it. */
+function clock(s) {
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+/** The filters' groups: how long, how sharp, how smooth, how stored. */
+const lengthOf = (v) => v?.seconds == null ? null : v.seconds < 30 ? "short" : v.seconds < 300 ? "mid" : "long";
+function resOf(v) {
+  if (!v?.width || !v?.height) return null;
+  const s = Math.min(v.width, v.height);
+  return s >= 4320 ? "8k" : s >= 2160 ? "4k" : s >= 1440 ? "2k" : s >= 1080 ? "fhd" : s >= 720 ? "hd" : "sd";
+}
+const RES = { "8k": "8K", "4k": "4K", "2k": "2.7K / 1440p", fhd: "Full HD 1080p", hd: "HD 720p", sd: "SD" };
+const fpsOf = (v) => (v?.fps ? Math.round(v.fps) : null);
+const hdrOf = (v) => (v ? (v.hdr ? "hdr" : "sdr") : null);
+/** Whether this engine can show the picture of a codec; null when it cannot tell before trying. */
+function playable(codec) {
+  const probe = { HEVC: 'video/mp4; codecs="hvc1.2.4.L153.B0"', "H.264": 'video/mp4; codecs="avc1.640028"', AV1: 'video/mp4; codecs="av01.0.08M.08"' }[codec];
+  if (codec === "ProRes") return false;
+  if (!probe) return null;
+  const v = document.createElement("video");
+  return !!(v.canPlayType(probe) || window.MediaSource?.isTypeSupported?.(probe));
+}
+/** Why a video does not play here, and what helps. */
+function cannotPlay(p, box) {
+  const hevc = p.codec === "HEVC";
+  const why = hevc ? t(isWindows ? "v_needHevc" : "v_noHevc") : p.codec === "ProRes" ? t("v_noProRes") : t("v_cannot");
+  box.replaceChildren(h("div.no-play", {}, h("p", {}, why),
+    h("div.row", {},
+      hevc && isWindows ? h("button.btn.small", { type: "button", onclick: () => invoke("get_hevc").catch(failed) }, t("v_getHevc")) : null,
+      h("button.btn.small.primary", { type: "button", onclick: () => invoke("open_file", { path: p.path }).catch(failed) }, t("v_openPlayer")))));
+}
+/** Moving the mouse over a video runs through it, as in Bridge. */
+function scrubbing(pic, item) {
+  let v = null, timer = 0, want = null, busy = false, bar = null;
+  const at = (e) => Math.min(1, Math.max(0, (e.clientX - pic.getBoundingClientRect().left) / pic.clientWidth));
+  const seek = () => {
+    if (!v || busy || want == null || !v.duration) return;
+    busy = true;
+    v.currentTime = want * v.duration;
+    bar.style.width = want * 100 + "%";
+    want = null;
+  };
+  const stop = () => {
+    clearTimeout(timer);
+    if (!v) return;
+    v.removeAttribute("src");
+    v.load();
+    v.remove();
+    bar.remove();
+    v = null;
+  };
+  pic.addEventListener("pointerenter", (e) => {
+    if (e.buttons || item.noPlay) return;
+    want = at(e);
+    timer = setTimeout(() => {
+      bar = h("span.scrub-bar");
+      v = h("video.scrub", { muted: true, preload: "auto", playsInline: true, disablePictureInPicture: true });
+      v.muted = true;
+      v.onloadedmetadata = () => {
+        // Sound alone: the picture needs a codec that is not here.
+        if (!v.videoWidth) { item.noPlay = true; return stop(); }
+        seek();
+      };
+      v.onseeked = () => { busy = false; v?.classList.add("on"); seek(); };
+      v.onerror = () => { item.noPlay = true; stop(); };
+      v.src = videoSrc(item.files[0]);
+      pic.append(v, bar);
+    }, 180);
+  });
+  pic.addEventListener("pointermove", (e) => {
+    if (e.buttons) return stop();
+    want = at(e);
+    seek();
+  });
+  pic.addEventListener("pointerleave", stop);
+  pic.addEventListener("pointerdown", stop);
+}
 const apertureText = (a) => "f/" + +a.toFixed(1);
 const focalText = (f) => +f.toFixed(1) + " mm";
 /** `1/250` as seconds, for the order of shutter speeds. */
@@ -261,6 +349,15 @@ function viewMatch(i) {
   }
   if (vf.point === "yes" && !pointOf(i)) return false;
   if (vf.point === "no" && pointOf(i) !== null) return false;
+  if (vf.length || vf.res || vf.fps || vf.codec || vf.hdr) {
+    const v = videoOf(i);
+    if (!v) return false;
+    if (vf.length && lengthOf(v) !== vf.length) return false;
+    if (vf.res && resOf(v) !== vf.res) return false;
+    if (vf.fps && String(fpsOf(v)) !== vf.fps) return false;
+    if (vf.codec && v.codec !== vf.codec) return false;
+    if (vf.hdr && hdrOf(v) !== vf.hdr) return false;
+  }
   return true;
 }
 /** The values a filter can take in this folder, in a sensible order. */
@@ -273,6 +370,11 @@ function keywordsHere() {
   const all = new Map();
   for (const i of state.items) for (const [key, k] of keywordsOf(i)) all.set(key, k);
   return [...all.values()].sort((a, b) => plain(keyText(a)).localeCompare(plain(keyText(b))));
+}
+/** Values of a video filter in this folder, in the order of `order`. */
+function videoValues(of, order) {
+  const all = new Set(state.items.map((i) => of(videoOf(i))).filter((v) => v != null));
+  return order ? order.filter((o) => all.has(o)) : [...all].sort((a, b) => (typeof a === "number" ? a - b : plain(a).localeCompare(plain(b))));
 }
 const daysHere = () => [...new Set(state.items.map(dayOf).filter(Boolean))].sort();
 const shortDay = (d) => new Date(d).toLocaleDateString(getLang(), { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
@@ -299,6 +401,11 @@ function filterList() {
     { keys: ["stars"], label: t("rating"), options: [["0", t("vf_noStars")], ...[1, 2, 3, 4, 5].map((n) => [String(n), stars(n) + (n < 5 ? " " + t("vf_orMore") : "")])], always: true },
     { keys: ["keyword"], label: t("keywords"), options: words.length ? [["-", t("vf_noKeywords")], ...words.map((k) => [k, keyText(k)])] : [] },
     { keys: ["point"], label: t("position"), options: points.some(Boolean) && points.some((p) => p === null) ? [["yes", t("vf_withPoint")], ["no", t("vf_noPoint")]] : [] },
+    { keys: ["length"], label: t("d_duration"), options: videoValues(lengthOf, ["short", "mid", "long"]).map((v) => [v, t("vf_len_" + v)]) },
+    { keys: ["res"], label: t("vf_res"), options: videoValues(resOf, Object.keys(RES)).map((v) => [v, RES[v]]) },
+    { keys: ["fps"], label: t("d_fps"), options: videoValues(fpsOf).map((v) => [String(v), v + " fps"]) },
+    { keys: ["codec"], label: t("d_codec"), options: videoValues((v) => v?.codec).map((v) => [v, v]) },
+    { keys: ["hdr"], label: "HDR", options: videoValues(hdrOf, ["hdr", "sdr"]).map((v) => [v, v.toUpperCase()]) },
   ];
 }
 const filterOn = (f) => f.keys.some((k) => vf[k]);
@@ -761,6 +868,10 @@ const seen = new IntersectionObserver((list) => {
 function cell(item) {
   const pic = h("div.pic", {}, h("span.badge", {}, item.badge));
   pic.dataset.path = item.files[0];
+  if (isVideo(item)) {
+    pic.append(h("span.vlen", {}, icon("play"), h("span")));
+    scrubbing(pic, item);
+  }
   return h("button.photo", { type: "button", role: "option", tabIndex: -1, title: item.files.join("\n"),
     onpointerdown: (e) => press(e, item),
     ondblclick: () => preview(item),
@@ -903,6 +1014,8 @@ function update() {
     }
     el.lastChild.replaceChildren(...cellState(item).filter(Boolean));
     el.querySelector(".clock").textContent = localTime(item)?.slice(11, 16) ?? "";
+    const len = el.querySelector(".vlen span"), v = videoOf(item);
+    if (len) len.textContent = v?.seconds != null ? clock(v.seconds) : "";
   }
   renderPanel();
   renderPins();
@@ -1122,7 +1235,7 @@ function forgetSelected() {
 function preview(item) {
   const list = visible().includes(item) ? visible() : [...cells.keys()];
   loupe(list.map((i) => ({
-    path: i.files[0], name: i.name, video: i.kind.startsWith("video"),
+    path: i.files[0], name: i.name, video: i.kind.startsWith("video"), codec: videoOf(i)?.codec,
     text: () => {
       const time = localTime(i), z = plansOf(i).map((p) => p.zone).find((x) => x.offset), p = pointOf(i);
       return [time ? when(time) + " " + (z?.offset ?? "") : t("zs_noDate"), p ? place(p) : t("noPoint")];
@@ -1137,7 +1250,8 @@ function loupe(list, at, moved) {
     const p = list[at], mine = at;
     const small = h("img", { alt: p.name, draggable: false, src: thumb(p.path), onerror: () => small.remove() });
     pic.replaceChildren(small);
-    if (!p.video) {
+    if (p.video) play(p, mine);
+    else {
       const big = h("img", { alt: p.name, draggable: false, src: large(p.path) });
       big.decode().then(() => mine === at && pic.replaceChildren(big), () => {});
     }
@@ -1148,6 +1262,18 @@ function loupe(list, at, moved) {
       h("button.btn.small", { type: "button", onclick: () => invoke("open_file", { path: p.path }).catch(failed) }, t("openFile")));
     back.disabled = !at;
     next.disabled = at === list.length - 1;
+  }
+  function play(p, mine) {
+    if (playable(p.codec) === false) return cannotPlay(p, pic);
+    const v = h("video.loupe-video", { controls: true, autoplay: true, preload: "auto", poster: thumb(p.path), disablePictureInPicture: true });
+    const broken = () => mine === at && pic.isConnected && cannotPlay(p, pic);
+    v.onloadedmetadata = () => { if (!v.videoWidth) broken(); else if (mine === at) pic.replaceChildren(v); };
+    v.onerror = broken;
+    // The sound stays as it was set last time.
+    v.volume = +(localStorage.getItem("volume") ?? 1);
+    v.muted = localStorage.getItem("muted") === "1";
+    v.onvolumechange = () => { localStorage.setItem("volume", v.volume); localStorage.setItem("muted", v.muted ? "1" : "0"); };
+    v.src = videoSrc(p.path);
   }
   function go(way) {
     if (!list[at + way]) return;
@@ -2209,17 +2335,28 @@ function renderDetails() {
       row("aperture", first("aperture") && apertureText(first("aperture")));
       row("iso", first("iso") && String(first("iso")));
       row("focal", first("focal") && focalText(first("focal")));
-      row("duration", first("duration"));
+      videoRows(first, row);
       row("author", first("author"));
-      row("size", first("dimensions"));
+      if (!first("video")) row("size", first("dimensions"));
       row("files", item.files.map(baseName).join(", "));
     } else {
-      for (const k of ["camera", "lens", "exposure", "duration"]) row(k, first(k));
+      for (const k of ["camera", "lens", "exposure"]) row(k, first(k));
+      videoRows(first, row);
       row("author", first("author"));
-      row("size", first("dimensions"));
+      if (!first("video")) row("size", first("dimensions"));
     }
   }
   detailPart.replaceChildren(h("div.title", {}, h("h2", {}, item.name)), h("dl.details", {}, rows));
+}
+
+/** Length, size, frame rate and codec of a video. */
+function videoRows(first, row) {
+  const v = first("video");
+  if (!v) return;
+  row("duration", v.seconds != null ? duration(v.seconds) + " (" + clock(v.seconds) + ")" : first("duration"));
+  row("size", v.width ? `${v.width} × ${v.height}` + (resOf(v) ? " · " + RES[resOf(v)] : "") : first("dimensions"));
+  row("fps", v.fps && num(v.fps) + " fps" + (v.fps > 90 ? " · " + t("v_slowmo") : ""));
+  row("codec", v.codec && [v.codec, v.hdr && "HDR"].filter(Boolean).join(" · "));
 }
 
 /* ---------- saving ---------- */

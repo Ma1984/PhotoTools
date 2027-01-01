@@ -58,6 +58,8 @@ pub struct Facts {
     pub shutter: Option<String>,
     pub dimensions: Option<String>,
     pub duration: Option<String>,
+    /// What a video is, for its details and filters.
+    pub video: Option<Video>,
     /// Paths of keywords, see `keywords`.
     pub keywords: Vec<String>,
     /// Stars from 0 to 5, as `xmp:Rating`.
@@ -70,6 +72,21 @@ pub struct Facts {
     /// Text in the IPTC block is UTF-8, so any keyword can be written there.
     #[serde(skip)]
     pub iptc_utf8: bool,
+}
+
+/// How a video was recorded.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Video {
+    pub seconds: Option<f64>,
+    /// Width and height as the video is shown, turned as the phone was held.
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub fps: Option<f64>,
+    /// `HEVC`, `H.264`, `ProRes`, `AV1`, or what the file says.
+    pub codec: Option<String>,
+    /// Recorded in HDR (HLG or PQ), as iPhones do by default.
+    pub hdr: bool,
 }
 
 /// A date in a file: the tag that ExifTool writes, its time, and fractions of a second such as `.25`.
@@ -87,6 +104,7 @@ const TAGS: &[&str] = &[
     "-DateCreated", "-TimeCreated", "-DigitalCreationDate", "-DigitalCreationTime", "-IPTCDigest",
     "-SubSecTimeOriginal", "-Artist", "-Creator", "-By-line", "-Subject", "-HierarchicalSubject", "-Keywords", "-CodedCharacterSet#",
     "-XMP:Rating#", "-EXIF:Rating#", "-XMP:Pick#", "-XMP:Good#",
+    "-VideoFrameRate#", "-CompressorID", "-VideoCodec", "-VideoStreamType", "-TransferCharacteristics#", "-Rotation#",
 ];
 const BATCH: usize = 60;
 
@@ -303,6 +321,7 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
             f.taken = Some(t.to_string());
         }
         f.duration = any(m, "Duration");
+        f.video = Some(video(m));
         f.point = video_point(m).or_else(|| xmp_point(m)).or_else(|| exif_point(m));
     } else {
         let when = any(m, "DateTimeOriginal").and_then(|s| date(&s)).or_else(|| any(m, "CreateDate").and_then(|s| date(&s)));
@@ -351,6 +370,54 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
     f.focal = any(m, "FocalLength").and_then(|s| lead(&s)).filter(|v| *v > 0.0);
     f.shutter = any(m, "ExposureTime");
     f.exposure = (!parts.is_empty()).then(|| parts.join(" · "));
+}
+
+fn video(m: &Map<String, Value>) -> Video {
+    let size = any(m, "ImageSize").and_then(|s| {
+        let (w, h) = s.split_once(['x', ' '])?;
+        Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?))
+    });
+    let turned = number(m, "Composite", "Rotation").is_some_and(|r| (r.round() as i64).rem_euclid(180) == 90);
+    let size = size.map(|(w, h)| if turned { (h, w) } else { (w, h) });
+    Video {
+        seconds: any(m, "Duration").as_deref().and_then(seconds),
+        width: size.map(|s| s.0),
+        height: size.map(|s| s.1),
+        fps: any(m, "VideoFrameRate").and_then(|s| lead(&s)).filter(|v| *v > 0.0 && *v < 10_000.0).map(|v| (v * 100.0).round() / 100.0),
+        codec: ["CompressorID", "VideoCodec", "VideoStreamType"].iter().find_map(|t| any(m, t)).and_then(|c| codec(&c)),
+        // 16 is PQ, 18 is HLG.
+        hdr: number(m, "QuickTime", "TransferCharacteristics").is_some_and(|t| t == 16.0 || t == 18.0),
+    }
+}
+
+/// Seconds from what ExifTool prints: `2.50 s`, `0:01:15` or `1:02:03 (approx)`.
+fn seconds(s: &str) -> Option<f64> {
+    let s = s.trim_end_matches("(approx)").trim();
+    if let Some(n) = s.strip_suffix('s') {
+        return n.trim().parse().ok().filter(|v: &f64| v.is_finite() && *v >= 0.0);
+    }
+    let parts: Vec<f64> = s.split(':').map(|p| p.trim().parse().ok()).collect::<Option<_>>()?;
+    (2..=3).contains(&parts.len()).then(|| parts.iter().fold(0.0, |all, p| all * 60.0 + p)).filter(|v| v.is_finite())
+}
+
+/// A name that people know for the codes that files store.
+fn codec(code: &str) -> Option<String> {
+    let c = code.trim().trim_matches('\0');
+    let lower = c.to_lowercase();
+    let known = match lower.as_str() {
+        "hvc1" | "hev1" | "dvh1" | "dvhe" | "hevc" | "h265" | "x265" => "HEVC",
+        "avc1" | "avc3" | "dva1" | "dvav" | "h264" | "x264" => "H.264",
+        "ap4h" | "ap4x" | "apch" | "apcn" | "apcs" | "apco" | "aprh" | "aprn" => "ProRes",
+        "av01" => "AV1",
+        "vp09" | "vp90" => "VP9",
+        "mp4v" | "xvid" | "divx" | "dx50" => "MPEG-4",
+        "mjpg" | "mjpa" | "mjpb" | "jpeg" => "Motion JPEG",
+        _ if lower.contains("hevc") || lower.contains("h.265") => "HEVC",
+        _ if lower.contains("avc") || lower.contains("h.264") => "H.264",
+        _ if lower.contains("mpeg-2") || lower.contains("mpeg2") => "MPEG-2",
+        _ => return (!c.is_empty()).then(|| c.to_string()),
+    };
+    Some(known.into())
 }
 
 /// What a sidecar says wins over the raw file, as in photo editors.
@@ -547,6 +614,25 @@ mod tests {
         let f = facts("a.mov", json!({ "QuickTime:CreateDate": "2026:07:15 10:00:00", "QuickTime:CreationDate": "2026:07:15 12:00:00+02:00" }));
         assert_eq!((f.video_clock, f.offset.as_deref()), (false, Some("+02:00")));
         assert_eq!(facts("a.jpg", json!({ "EXIF:GPSLatitude": 0, "EXIF:GPSLongitude": 0 })).point, None);
+    }
+
+    #[test]
+    fn video_details() {
+        let f = facts("IMG_1.MOV", json!({ "QuickTime:Duration": "0:01:15", "Composite:ImageSize": "3840x2160", "Composite:Rotation": 90,
+            "QuickTime:VideoFrameRate": 59.94, "QuickTime:CompressorID": "hvc1", "QuickTime:TransferCharacteristics": 18 }));
+        let v = f.video.unwrap();
+        assert_eq!((v.seconds, v.width, v.height, v.fps, v.codec.as_deref(), v.hdr), (Some(75.0), Some(2160), Some(3840), Some(59.94), Some("HEVC"), true));
+        let v = facts("P1.MOV", json!({ "QuickTime:Duration": "12.50 s", "Composite:ImageSize": "1920x1080", "QuickTime:VideoFrameRate": 25,
+            "QuickTime:CompressorID": "avc1", "QuickTime:TransferCharacteristics": 1 })).video.unwrap();
+        assert_eq!((v.seconds, v.width, v.fps, v.codec.as_deref(), v.hdr), (Some(12.5), Some(1920), Some(25.0), Some("H.264"), false));
+        assert_eq!(facts("a.mov", json!({ "QuickTime:CompressorID": "apch" })).video.unwrap().codec.as_deref(), Some("ProRes"));
+        assert_eq!(facts("a.mts", json!({ "M2TS:VideoStreamType": "H.264 (AVC) Video" })).video.unwrap().codec.as_deref(), Some("H.264"));
+        assert_eq!(facts("a.avi", json!({ "RIFF:VideoCodec": "cvid" })).video.unwrap().codec.as_deref(), Some("cvid"));
+        assert_eq!(facts("a.mp4", json!({})).video, Some(Video::default()));
+        assert_eq!(facts("a.jpg", json!({ "QuickTime:Duration": "1 s" })).video, None);
+        for (s, want) in [("1:02:03 (approx)", Some(3723.0)), ("0.5 s", Some(0.5)), ("", None), ("a:b", None), ("5", None)] {
+            assert_eq!(seconds(s), want, "{s}");
+        }
     }
 
     #[test]

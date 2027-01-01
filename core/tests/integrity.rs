@@ -684,3 +684,15 @@ fn the_library_only_reads() {
     std::fs::write(&index, "{ broken").unwrap();
     assert!(!Library::load(&index).has());
 }
+
+#[test]
+fn video_details_from_real_files() {
+    let d = Desk::new(&[("tiny.mp4", "camera.mp4"), ("hevc.mov", "IMG_0001.MOV"), ("tiny.jpg", "a.jpg")]);
+    let facts = d.read();
+    let of = |name: &str| facts.iter().find(|f| f.path == d.path(name)).unwrap().video.clone();
+    let v = of("camera.mp4").unwrap();
+    assert_eq!((v.seconds, v.width, v.height, v.fps, v.codec.as_deref(), v.hdr), (Some(1.0), Some(64), Some(48), Some(5.0), Some("H.264"), false));
+    let v = of("IMG_0001.MOV").unwrap();
+    assert_eq!((v.fps, v.codec.as_deref(), v.hdr), (Some(60.0), Some("HEVC"), true), "as an iPhone records in HDR");
+    assert_eq!(of("a.jpg"), None);
+}

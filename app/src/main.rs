@@ -739,6 +739,15 @@ fn open_file(app: State<App>, path: PathBuf) -> Result<(), Fail> {
     folder::show(&path).map_err(internal)
 }
 
+/// Opens the Microsoft Store at the extension that lets Windows play HEVC videos from phones.
+#[tauri::command(async)]
+fn get_hevc() -> Result<(), Fail> {
+    if !cfg!(windows) {
+        return Err(internal("only on Windows"));
+    }
+    folder::show(Path::new("ms-windows-store://pdp/?ProductId=9N4WGH0Z6VHQ")).map_err(internal)
+}
+
 /// Shows a photo in the file manager.
 #[tauri::command(async)]
 fn reveal_file(app: State<App>, path: PathBuf) -> Result<(), Fail> {
@@ -788,7 +797,14 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol("pt", |ctx, request, responder| {
             let path = decode(request.uri().path().trim_start_matches('/')).unwrap_or_default();
-            ctx.app_handle().state::<App>().pictures.answer(&path, responder);
+            let pictures = &ctx.app_handle().state::<App>().pictures;
+            match path.strip_prefix("video/") {
+                Some(file) => {
+                    let range = request.headers().get(tauri::http::header::RANGE).and_then(|r| r.to_str().ok()).map(str::to_string);
+                    pictures.video(PathBuf::from(file), range, responder)
+                }
+                None => pictures.answer(&path, responder),
+            }
         })
         .setup(|app| {
             // Tests keep everything in a folder of their own.
@@ -837,7 +853,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
-            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit,
+            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, get_hevc, find_cities, nearest_city, set_unsaved, quit,
             learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
             delete_photos, rename_folder, delete_folder, count_files, rename_keyword
         ])
