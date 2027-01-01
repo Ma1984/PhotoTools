@@ -87,7 +87,10 @@ impl Desk {
         plan::make(&facts, &Wishes { positions: at, add_zones: true, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc })
     }
     fn save(&self, plan: &Plan) -> Summary {
-        save::run(&self.tool, &plan.files, &self.backups, &Options { keep_time: true }, &|_, _| {}).unwrap()
+        let s = save::run(&self.tool, &plan.files, &self.backups, &Options { keep_time: true }, &|_, _| {}).unwrap();
+        // As the application does: a saved file can keep its size and time, and on Windows even its creation time.
+        self.cache.forget(plan.files.iter().map(|f| &f.path));
+        s
     }
     fn snapshot(&self) -> BTreeMap<String, (Vec<u8>, std::time::SystemTime)> {
         std::fs::read_dir(&self.photos)
@@ -100,6 +103,7 @@ impl Desk {
     }
     fn undo(&self, s: &Summary) -> save::Problem {
         let u = self.backups.undo(s.backup.as_ref().unwrap(), &|_, _| {}).unwrap();
+        self.cache.forget(&u.paths);
         u.issues.into_iter().next().map_or(Problem::Failed { text: "none".into() }, |i| i.problem)
     }
 }
