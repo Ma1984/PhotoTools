@@ -96,6 +96,29 @@ pub fn remove(library: &mut Vec<String>, path: &str) {
     });
 }
 
+/// The list with a keyword renamed, the ones under it too; `to` empty removes them. Two keywords that become one stay
+/// once. The order stays.
+pub fn rename(list: &[String], from: &str, to: &str) -> Vec<String> {
+    let (p, under) = (from.to_lowercase(), format!("{}{SEP}", from.to_lowercase()));
+    let to = normalize(to);
+    let mut out: Vec<String> = vec![];
+    for l in list {
+        let low = l.to_lowercase();
+        let new = if low == p || low.starts_with(&under) {
+            match &to {
+                Some(t) => format!("{t}{}", &l[from.len()..]),
+                None => continue,
+            }
+        } else {
+            l.clone()
+        };
+        if !out.iter().any(|o| o.to_lowercase() == new.to_lowercase()) {
+            out.push(new);
+        }
+    }
+    out
+}
+
 /// Reads the text file that Lightroom Classic exports with Metadata › Export Keywords: one keyword per line, a tab
 /// for each level. `[Name]` is a keyword that Lightroom does not export, which still belongs to the tree; `{Name}` is a
 /// synonym of the keyword above it, which PhotoTools does not use.
@@ -171,6 +194,17 @@ mod tests {
         assert_eq!(l, v(&["Auta", "Praha", "Zvířata", "Zvířata|Ptáci", "Zvířata|Ptáci|Kos", "Zvířata|Savci"]));
         remove(&mut l, "zvířata|ptáci");
         assert_eq!(l, v(&["Auta", "Praha", "Zvířata", "Zvířata|Savci"]));
+    }
+
+    #[test]
+    fn renames() {
+        let k = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let lib = k(&["Místa", "Místa|Praha", "Místa|Praha|Vyšehrad", "Rodina", "Rodina|Jan"]);
+        assert_eq!(rename(&lib, "Místa|Praha", "Místa|Hlavní město"), k(&["Místa", "Místa|Hlavní město", "Místa|Hlavní město|Vyšehrad", "Rodina", "Rodina|Jan"]));
+        assert_eq!(rename(&lib, "místa", ""), k(&["Rodina", "Rodina|Jan"]), "away with everything under it");
+        assert_eq!(rename(&lib, "Rodina|Jan", "Rodina"), k(&["Místa", "Místa|Praha", "Místa|Praha|Vyšehrad", "Rodina"]), "two become one");
+        // The keywords of a photo keep their order.
+        assert_eq!(rename(&k(&["Zvířata|Kos", "Praha"]), "Praha", "Místa > Praha"), k(&["Zvířata|Kos", "Místa|Praha"]));
     }
 
     #[test]

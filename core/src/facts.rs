@@ -60,6 +60,10 @@ pub struct Facts {
     pub duration: Option<String>,
     /// Paths of keywords, see `keywords`.
     pub keywords: Vec<String>,
+    /// Stars from 0 to 5, as `xmp:Rating`.
+    pub rating: u8,
+    /// 1 picked, -1 rejected, 0 neither: the flags of Lightroom, `xmpDM:pick`.
+    pub flag: i8,
     /// The file has IPTC keywords, which have to agree with the others.
     #[serde(skip)]
     pub iptc_keywords: bool,
@@ -82,6 +86,7 @@ const TAGS: &[&str] = &[
     "-GPSLatitude#", "-GPSLatitudeRef#", "-GPSLongitude#", "-GPSLongitudeRef#", "-GPSAltitude#", "-GPSCoordinates#", "-GPSPosition#",
     "-DateCreated", "-TimeCreated", "-DigitalCreationDate", "-DigitalCreationTime", "-IPTCDigest",
     "-SubSecTimeOriginal", "-Artist", "-Creator", "-By-line", "-Subject", "-HierarchicalSubject", "-Keywords", "-CodedCharacterSet#",
+    "-XMP:Rating#", "-EXIF:Rating#", "-XMP:Pick#", "-XMP:Good#",
 ];
 const BATCH: usize = 60;
 
@@ -239,6 +244,23 @@ fn keywords(m: &Map<String, Value>) -> Option<Vec<String>> {
     Some(crate::keywords::from_file(if subject.is_empty() && paths.is_empty() { &iptc } else { &subject }, &paths))
 }
 
+/// Stars and the flag: XMP wins, some cameras write stars into EXIF. Bridge marks a rejected photo with -1 stars.
+fn marks(m: &Map<String, Value>) -> Option<(u8, i8)> {
+    let rating = number(m, "XMP", "Rating").or_else(|| number(m, "EXIF", "Rating"));
+    let pick = number(m, "XMP", "Pick").map(|p| p.signum() as i8).or_else(|| match m.get("XMP:Good") {
+        Some(Value::Bool(b)) => Some(if *b { 1 } else { -1 }),
+        Some(Value::String(s)) => Some(if s.eq_ignore_ascii_case("true") { 1 } else { -1 }),
+        Some(Value::Number(n)) => Some(if n.as_f64() == Some(0.0) { -1 } else { 1 }),
+        _ => None,
+    });
+    if rating.is_none() && pick.is_none() {
+        return None;
+    }
+    let r = rating.unwrap_or(0.0);
+    let flag = pick.unwrap_or(if r < 0.0 { -1 } else { 0 });
+    Some((r.clamp(0.0, 5.0).round() as u8, flag))
+}
+
 fn exif_point(m: &Map<String, Value>) -> Option<Point> {
     let signed = |tag: &str, negative: &str| {
         let v = number(m, "EXIF", tag)?;
@@ -298,6 +320,7 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
     f.dates = if f.kind == Some(Kind::Raw) { vec![] } else { dates(m) };
     f.author = author(m);
     f.keywords = keywords(m).unwrap_or_default();
+    (f.rating, f.flag) = marks(m).unwrap_or_default();
     f.iptc_keywords = m.contains_key("IPTC:Keywords");
     // ExifTool writes 0x1b 0x25 0x47 as the text `\x1b%G`.
     f.iptc_utf8 = m.get("IPTC:CodedCharacterSet").and_then(Value::as_str).is_some_and(|c| c.contains("%G"));
@@ -344,6 +367,9 @@ fn overlay(f: &mut Facts, m: &Map<String, Value>) {
     f.author = author(m).or(f.author.take());
     if let Some(k) = keywords(m) {
         f.keywords = k;
+    }
+    if let Some((r, flag)) = marks(m) {
+        (f.rating, f.flag) = (r, flag);
     }
     if let Some(d) = f.dates.iter().find(|d| d.tag == "XMP-exif:DateTimeOriginal" || d.tag == "XMP-photoshop:DateCreated") {
         f.fraction = d.fraction.clone();
@@ -469,6 +495,25 @@ mod tests {
         assert_eq!(f.exposure.as_deref(), Some("1/250 s · f/2.8 · ISO 200"));
         assert_eq!((f.iso, f.aperture, f.shutter.as_deref(), f.focal), (Some(200), Some(2.8), Some("1/250"), None));
         assert!(f.xmp_point && f.offset.is_none());
+    }
+
+    #[test]
+    fn stars_and_flags() {
+        let m = |v: Value| { let f = facts("a.jpg", v); (f.rating, f.flag) };
+        assert_eq!(m(json!({})), (0, 0));
+        assert_eq!(m(json!({ "XMP:Rating": 4 })), (4, 0));
+        assert_eq!(m(json!({ "EXIF:Rating": 2 })), (2, 0));
+        assert_eq!(m(json!({ "XMP:Rating": 3, "EXIF:Rating": 1 })), (3, 0));
+        assert_eq!(m(json!({ "XMP:Rating": -1 })), (0, -1));
+        assert_eq!(m(json!({ "XMP:Rating": 9 })), (5, 0));
+        assert_eq!(m(json!({ "XMP:Pick": 1, "XMP:Good": "True" })), (0, 1));
+        assert_eq!(m(json!({ "XMP:Pick": -1, "XMP:Good": "False", "XMP:Rating": 2 })), (2, -1));
+        assert_eq!(m(json!({ "XMP:Good": "True" })), (0, 1));
+        assert_eq!(m(json!({ "XMP:Good": false })), (0, -1));
+        // The sidecar of a raw file wins.
+        let mut f = facts("a.orf", json!({ "EXIF:Rating": 1 }));
+        overlay(&mut f, json!({ "XMP:Rating": 5, "XMP:Pick": 1 }).as_object().unwrap());
+        assert_eq!((f.rating, f.flag), (5, 1));
     }
 
     #[test]

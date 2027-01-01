@@ -11,7 +11,7 @@ use photo_core::keywords;
 use photo_core::library::{Library, Overview, Scan};
 use photo_core::moving::{self, Moved};
 use photo_core::nearby::{self, Suggestion};
-use photo_core::plan::{self, Plan, Rules, Wishes};
+use photo_core::plan::{self, Mark, Plan, Rules, Wishes};
 use photo_core::save::{self, Options, Summary};
 use photo_core::settings::{Settings, Store};
 use photo_core::zone::{self, FolderZone};
@@ -59,6 +59,8 @@ struct App {
     unsaved: AtomicBool,
     /// Files of the last move, with their new paths, so that it can be taken back.
     moved: Mutex<Vec<(PathBuf, PathBuf)>>,
+    /// Tests put deleted things here instead of the trash of the system.
+    test_trash: Option<PathBuf>,
 }
 
 impl App {
@@ -139,6 +141,7 @@ impl App {
             add_zones: request.add_zones,
             fixes: request.fixes.iter().cloned().collect(),
             keywords: request.keywords.iter().cloned().collect(),
+            marks: request.marks.iter().cloned().collect(),
         };
         plan::make(&facts, &wishes, &rules(&s))
     }
@@ -160,6 +163,9 @@ struct Request {
     /// All keywords that photos are to have.
     #[serde(default)]
     keywords: Vec<(PathBuf, Vec<String>)>,
+    /// Stars and flags that photos are to have.
+    #[serde(default)]
+    marks: Vec<(PathBuf, Mark)>,
 }
 
 #[derive(Serialize)]
@@ -378,6 +384,121 @@ fn undo_move(app: State<App>) -> Result<Vec<photo_core::save::Issue>, Fail> {
     Ok(moving::back(&files))
 }
 
+impl App {
+    /// Puts files or folders into the trash of the system, all of them or none where the system allows.
+    fn discard(&self, paths: &[PathBuf]) -> std::io::Result<()> {
+        if let Some(bin) = &self.test_trash {
+            std::fs::create_dir_all(bin)?;
+            for p in paths {
+                let mut to = bin.join(p.file_name().unwrap_or_default());
+                while to.exists() {
+                    to = bin.join(format!("_{}", to.file_name().unwrap_or_default().to_string_lossy()));
+                }
+                std::fs::rename(p, to)?;
+            }
+            return Ok(());
+        }
+        trash::delete_all(paths).map_err(|e| std::io::Error::other(e.to_string()))
+    }
+
+    /// Runs `work` while nothing else reads or writes files.
+    fn alone<T>(&self, work: impl FnOnce() -> T) -> Result<T, Fail> {
+        {
+            let mut saving = self.saving.lock().unwrap();
+            if saving.is_some() {
+                return Err(internal("another operation is running"));
+            }
+            *saving = Some(Arc::new(AtomicBool::new(false)));
+        }
+        // Windows does not delete or rename what ExifTool is just reading.
+        self.reading.lock().unwrap().store(true, Relaxed);
+        self.quiet();
+        let r = work();
+        *self.reviewed.lock().unwrap() = None;
+        *self.saving.lock().unwrap() = None;
+        Ok(r)
+    }
+}
+
+/// Puts photos of the open folder, each given by its files, into the trash with their sidecars.
+#[tauri::command(async)]
+fn delete_photos(window: AppHandle, app: State<App>, items: Vec<Vec<PathBuf>>) -> Result<moving::Deleted, Fail> {
+    {
+        let open = app.open.lock().unwrap();
+        if items.iter().flatten().any(|f| !open.contains(f)) {
+            return Err(internal("not in the folder"));
+        }
+    }
+    let r = app.alone(|| {
+        moving::delete(&items, &|files| app.discard(files), &|done, total| {
+            let _ = window.emit("progress", json!({ "phase": "delete", "done": done, "total": total }));
+        })
+    })?;
+    forget(&app, items.iter().flatten());
+    Ok(r)
+}
+
+/// Folders that the settings name, moved along with a folder that got another name or went away.
+fn follow(s: &mut Settings, old: &Path, new: Option<&Path>) {
+    let old_key = zone::folder_key(old);
+    let inside = |p: &str| Path::new(&zone::folder_key(Path::new(p))).starts_with(&old_key);
+    let moved = |p: &str| new.and_then(|n| moving::moved_path(p, old, n));
+    let one = |p: &mut String| {
+        if inside(p) {
+            *p = moved(p).unwrap_or_default();
+        }
+    };
+    one(&mut s.folder);
+    one(&mut s.map_folder);
+    one(&mut s.phone_folder);
+    s.favorites = s.favorites.iter().filter_map(|f| if inside(f) { moved(f) } else { Some(f.clone()) }).collect();
+    s.zones = std::mem::take(&mut s.zones).into_iter().filter_map(|(f, z)| if inside(&f) { moved(&f).map(|m| (m, z)) } else { Some((f, z)) }).collect();
+}
+
+/// Gives a folder another name; favorites and zones go with it.
+#[tauri::command(async)]
+fn rename_folder(app: State<App>, path: PathBuf, name: String) -> Result<(PathBuf, Settings), Fail> {
+    if !moving::good_name(&name) {
+        return Err(json!({ "code": "badName" }));
+    }
+    let to = app.alone(|| moving::rename_dir(&path, &name))?.map_err(fail)?;
+    app.known.lock().unwrap().retain(|f, _| !f.starts_with(&path));
+    let s = app.change(|s| follow(s, &path, Some(&to)))?;
+    Ok((to, s))
+}
+
+/// Puts a folder with everything in it into the trash.
+#[tauri::command(async)]
+fn delete_folder(app: State<App>, path: PathBuf) -> Result<Settings, Fail> {
+    if path.parent().is_none() || !path.is_dir() {
+        return Err(internal("not a folder"));
+    }
+    app.alone(|| app.discard(std::slice::from_ref(&path)))?.map_err(|e| json!({ "code": "io", "path": path, "text": e.to_string() }))?;
+    app.known.lock().unwrap().retain(|f, _| !f.starts_with(&path));
+    app.change(|s| follow(s, &path, None))
+}
+
+/// How many files a folder holds with its subfolders, up to `most`; asked before it is deleted.
+#[tauri::command(async)]
+fn count_files(path: PathBuf) -> usize {
+    fn walk(p: &Path, n: &mut usize) {
+        let Ok(entries) = std::fs::read_dir(p) else { return };
+        for e in entries.flatten() {
+            if *n >= 100_000 {
+                return;
+            }
+            match e.file_type() {
+                Ok(t) if t.is_dir() => walk(&e.path(), n),
+                Ok(_) => *n += 1,
+                _ => {}
+            }
+        }
+    }
+    let mut n = 0;
+    walk(&path, &mut n);
+    n
+}
+
 /// Makes a new folder and returns its path.
 #[tauri::command(async)]
 fn make_folder(parent: PathBuf, name: String) -> Result<PathBuf, Fail> {
@@ -549,6 +670,17 @@ fn forget_keyword(app: State<App>, path: String) -> Result<Settings, Fail> {
     app.change(|s| keywords::remove(&mut s.keywords, &path))
 }
 
+/// Renames a keyword and the ones under it in the library; `to` empty removes them.
+#[tauri::command(async)]
+fn rename_keyword(app: State<App>, from: String, to: String) -> Result<Settings, Fail> {
+    app.change(|s| {
+        let renamed = keywords::rename(&s.keywords, &from, &to);
+        s.keywords.clear();
+        keywords::merge(&mut s.keywords, renamed);
+        s.recent_keywords = keywords::rename(&s.recent_keywords, &from, &to);
+    })
+}
+
 /// Adds the keywords from a file that Lightroom Classic exported.
 #[tauri::command(async)]
 fn import_keywords(window: AppHandle, app: State<App>) -> Result<Option<(Settings, usize)>, Fail> {
@@ -661,6 +793,7 @@ fn main() {
         .setup(|app| {
             // Tests keep everything in a folder of their own.
             let test = std::env::var_os("PHOTOTOOLS_DIR").map(PathBuf::from);
+            let test_trash = test.as_ref().map(|d| d.join("trash"));
             let config = test.clone().map_or_else(|| app.path().config_dir().map(|d| d.join("PhotoTools")), Ok)?;
             let data = test.map_or_else(|| app.path().local_data_dir().map(|d| d.join("PhotoTools")), Ok)?;
             let store = Store { path: config.join("config.json"), old: Some(config.join("settings.json")) };
@@ -681,6 +814,7 @@ fn main() {
                 scanning: Default::default(),
                 unsaved: Default::default(),
                 moved: Default::default(),
+                test_trash,
             });
             let config = app.config().app.windows[0].clone();
             #[allow(unused_mut)]
@@ -704,7 +838,8 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             start, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
             stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, find_cities, nearest_city, set_unsaved, quit,
-            learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder
+            learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
+            delete_photos, rename_folder, delete_folder, count_files, rename_keyword
         ])
         .run(tauri::generate_context!())
         .expect("cannot start the application");

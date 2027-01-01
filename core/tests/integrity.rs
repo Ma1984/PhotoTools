@@ -6,7 +6,7 @@ use photo_core::exiftool::{locate, ExifTool};
 use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder;
 use photo_core::library::Library;
-use photo_core::plan::{self, Plan, Rules, Wishes, ZoneChange};
+use photo_core::plan::{self, Mark, Plan, Rules, Wishes, ZoneChange};
 use photo_core::save::{self, Options, Problem, Summary};
 use photo_core::zone::{TwiceHour, VideoTime};
 use photo_core::{Error, Point};
@@ -247,6 +247,39 @@ fn keywords_are_written_as_lightroom_classic_does() {
     assert_eq!((s2.issues.len(), s2.keywords), (0, 4), "{:?}", s2.issues);
     assert!(d.read().iter().all(|f| f.keywords.is_empty()));
     assert_eq!(d.tag("-IPTC:Keywords", "a.jpg"), "");
+    d.undo(&s2);
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
+}
+
+#[test]
+fn stars_and_flags_are_written_as_lightroom_classic_does() {
+    let d = Desk::new(&ALL);
+    d.exif(&["-XMP-dc:Subject=keep"], "a.jpg");
+    let before = d.snapshot();
+    let set = |d: &Desk, rating: u8, flag: i8| {
+        let facts = d.read();
+        let marks = facts.iter().filter(|f| !f.path.ends_with("undated.jpg")).map(|f| (f.path.clone(), Mark { rating, flag })).collect();
+        let zones = BTreeMap::new();
+        let plan = plan::make(&facts, &Wishes { marks, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+        d.save(&plan)
+    };
+    let s = set(&d, 4, 1);
+    assert_eq!((s.issues.len(), s.marks), (0, 4), "{:?}", s.issues);
+    for f in d.read().iter().filter(|f| !f.path.ends_with("undated.jpg")) {
+        assert_eq!((f.rating, f.flag), (4, 1), "{}", f.path.display());
+    }
+    assert_eq!(d.tag("-XMP-xmp:Rating", "a.jpg"), "4");
+    assert_eq!(d.tag("-XMP-xmpDM:Pick", "a.jpg"), "1");
+    assert_eq!(d.tag("-XMP-xmpDM:Good", "b.xmp"), "True");
+    assert_eq!(d.tag("-XMP-dc:Subject", "a.jpg"), "keep", "the rest stays");
+    let s2 = set(&d, 0, -1);
+    assert_eq!((s2.issues.len(), s2.marks), (0, 4), "{:?}", s2.issues);
+    assert!(d.read().iter().filter(|f| !f.path.ends_with("undated.jpg")).all(|f| (f.rating, f.flag) == (0, -1)));
+    let s3 = set(&d, 0, 0);
+    assert_eq!(s3.issues.len(), 0, "{:?}", s3.issues);
+    assert_eq!(d.tag("-XMP-xmpDM:Pick", "a.jpg"), "", "no flag leaves nothing behind");
+    d.undo(&s3);
     d.undo(&s2);
     d.undo(&s);
     assert_eq!(d.snapshot(), before);

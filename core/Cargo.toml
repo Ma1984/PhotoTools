@@ -1,6 +1,6 @@
 [package]
 name = "photo-core"
-version = "0.12.0"
+version = "0.13.0"
 edition = "2021"
 description = "Reads and writes the time zone and position of photos"
 

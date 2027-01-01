@@ -156,6 +156,68 @@ pub fn back(files: &[(PathBuf, PathBuf)]) -> Vec<Issue> {
     issues
 }
 
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Deleted {
+    /// Photos that went to the trash.
+    pub photos: usize,
+    /// Every file that went.
+    pub files: Vec<PathBuf>,
+    /// Photos that stayed, by their first file.
+    pub issues: Vec<Issue>,
+}
+
+/// Puts photos, each given by its files, with their sidecars and `_original` copies into the trash by `discard`.
+/// A photo goes whole: its files are discarded together.
+pub fn delete(items: &[Vec<PathBuf>], discard: &dyn Fn(&[PathBuf]) -> std::io::Result<()>, progress: &dyn Fn(usize, usize)) -> Deleted {
+    let mut out = Deleted::default();
+    for (n, files) in items.iter().enumerate() {
+        progress(n, items.len());
+        let Some(first) = files.first() else { continue };
+        if files.iter().any(|f| fs::symlink_metadata(f).is_err()) {
+            out.issues.push(Issue { path: first.clone(), problem: Problem::Missing });
+            continue;
+        }
+        let mut all = files.clone();
+        all.extend(companions(files));
+        match discard(&all) {
+            Ok(()) => {
+                out.photos += 1;
+                out.files.extend(all);
+            }
+            Err(e) => out.issues.push(Issue { path: first.clone(), problem: Problem::Failed { text: e.to_string() } }),
+        }
+    }
+    progress(items.len(), items.len());
+    out
+}
+
+/// Gives a folder another name; returns its new path. An existing folder or file of that name is never replaced.
+pub fn rename_dir(path: &Path, name: &str) -> Result<PathBuf> {
+    let parent = path.parent().ok_or_else(|| Error::Io { path: path.display().to_string(), text: "a disk cannot be renamed".into() })?;
+    let to = parent.join(name);
+    if !good_name(name) {
+        return Err(Error::Io { path: to.display().to_string(), text: "this name cannot be used for a folder".into() });
+    }
+    if !path.is_dir() {
+        return Err(Error::Io { path: path.display().to_string(), text: "not a folder".into() });
+    }
+    let same = path.file_name().is_some_and(|n| n.to_string_lossy().to_lowercase() == name.to_lowercase());
+    // Only the case of the letters changes: on Windows and macOS that is the same folder.
+    if fs::symlink_metadata(&to).is_ok() && !same {
+        return Err(Error::Io { path: to.display().to_string(), text: std::io::Error::from(std::io::ErrorKind::AlreadyExists).to_string() });
+    }
+    fs::rename(path, &to).map_err(|e| Error::io(path, e))?;
+    Ok(to)
+}
+
+/// A path inside `old` as it is inside `new` now; `None` for paths outside it.
+pub fn moved_path(path: &str, old: &Path, new: &Path) -> Option<String> {
+    let rest = Path::new(path).strip_prefix(old).ok()?;
+    let p = if rest.as_os_str().is_empty() { new.to_path_buf() } else { new.join(rest) };
+    Some(p.display().to_string())
+}
+
 /// Whether a name can be given to a new folder on any system.
 pub fn good_name(name: &str) -> bool {
     const RESERVED: [&str; 22] = [
@@ -197,6 +259,44 @@ mod tests {
         let mut v: Vec<String> = fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into()).collect();
         v.sort();
         v
+    }
+
+    #[test]
+    fn deletes_photos_whole() {
+        let d = tempfile::tempdir().unwrap();
+        files(d.path(), &["a.ORF", "a.jpg", "a.xmp", "a.jpg_original", "b.jpg", "c.jpg", "locked.jpg"]);
+        let p = |n: &str| d.path().join(n);
+        let items = vec![vec![p("a.jpg"), p("a.ORF")], vec![p("b.jpg")], vec![p("gone.jpg")], vec![p("locked.jpg")]];
+        let discard = |f: &[PathBuf]| {
+            if f.iter().any(|x| x.ends_with("locked.jpg")) {
+                return Err(std::io::Error::other("in use"));
+            }
+            f.iter().try_for_each(fs::remove_file)
+        };
+        let r = delete(&items, &discard, &|_, _| ());
+        assert_eq!(r.photos, 2);
+        assert_eq!(r.files.len(), 5);
+        assert_eq!(names(d.path()), ["c.jpg", "locked.jpg"]);
+        assert_eq!(r.issues.iter().map(|i| i.problem.clone()).collect::<Vec<_>>(), [Problem::Missing, Problem::Failed { text: "in use".into() }]);
+    }
+
+    #[test]
+    fn renames_folders() {
+        let d = tempfile::tempdir().unwrap();
+        let a = d.path().join("a");
+        fs::create_dir_all(a.join("inside")).unwrap();
+        fs::create_dir(d.path().join("taken")).unwrap();
+        let b = rename_dir(&a, "Léto 2026").unwrap();
+        assert!(b.join("inside").is_dir() && !a.exists());
+        assert!(rename_dir(&b, "taken").is_err(), "never over another folder");
+        assert!(rename_dir(&b, "bad/name").is_err());
+        assert!(rename_dir(&d.path().join("none"), "x").is_err());
+        assert_eq!(rename_dir(&b, "léto 2026").unwrap(), d.path().join("léto 2026"), "only the case changes");
+        let (old, new) = (Path::new("/p/Léto"), Path::new("/p/Summer"));
+        assert_eq!(moved_path("/p/Léto/07", old, new).as_deref(), Some(Path::new("/p/Summer/07").to_str().unwrap()));
+        assert_eq!(moved_path("/p/Léto", old, new).as_deref(), Some("/p/Summer"));
+        assert_eq!(moved_path("/p/Létoo", old, new), None);
+        assert_eq!(moved_path("/q", old, new), None);
     }
 
     #[test]

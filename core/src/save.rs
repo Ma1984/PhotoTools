@@ -58,6 +58,8 @@ pub struct Summary {
     pub fixed: usize,
     /// Photos with new keywords.
     pub keywords: usize,
+    /// Photos with new stars or flags.
+    pub marks: usize,
     pub issues: Vec<Issue>,
     pub cancelled: bool,
     /// The backup to undo this save.
@@ -271,6 +273,7 @@ fn save_batch(tool: &ExifTool, dir: &Path, batch: &[&FilePlan], writer: &mut Wri
                 out.positions += f.moves() as usize;
                 out.fixed += f.fixes() as usize;
                 out.keywords += f.tags() as usize;
+                out.marks += f.marks() as usize;
                 out.saved.push(f.path.clone());
             }
             Err(problem) => out.issues.push(Issue { path: f.path.clone(), problem }),
@@ -360,7 +363,8 @@ fn intended(f: &FilePlan, key: &str) -> bool {
             "IPTCDigest" => f.facts.iptc_digest && f.iptc_keywords(),
             _ => false,
         };
-    zone || fix || keywords || f.moves() && tag.starts_with("GPS")
+    let mark = f.marks() && matches!(key, "XMP-xmp:Rating" | "XMP-xmpDM:Pick" | "XMP-xmpDM:Good");
+    zone || fix || keywords || mark || f.moves() && tag.starts_with("GPS")
 }
 
 /// All values of each tag. Tags can repeat, and their order is not the point.
@@ -418,7 +422,8 @@ fn check(f: &FilePlan, old: Option<&Map<String, Value>>, new: &Map<String, Value
         if key.contains("GPS") || want.is_empty() || key == "Photoshop:IPTCDigest" {
             continue;
         }
-        if !new.get(key).is_some_and(|v| v.iter().any(|v| v == want)) {
+        // Yes and no come back as JSON `true` and `false`.
+        if !new.get(key).is_some_and(|v| v.iter().any(|v| v == want || key == "XMP-xmpDM:Good" && v.eq_ignore_ascii_case(want))) {
             return Err(format!("{key}: {} ≠ {want}", short(new.get(key))));
         }
     }
