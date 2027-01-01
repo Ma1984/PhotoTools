@@ -293,7 +293,7 @@ mod tests {
         assert!(rename_dir(&d.path().join("none"), "x").is_err());
         assert_eq!(rename_dir(&b, "léto 2026").unwrap(), d.path().join("léto 2026"), "only the case changes");
         let (old, new) = (Path::new("/p/Léto"), Path::new("/p/Summer"));
-        assert_eq!(moved_path("/p/Léto/07", old, new).as_deref(), Some(Path::new("/p/Summer/07").to_str().unwrap()));
+        assert_eq!(moved_path("/p/Léto/07", old, new).as_deref(), Some(new.join("07").display().to_string().as_str()));
         assert_eq!(moved_path("/p/Léto", old, new).as_deref(), Some("/p/Summer"));
         assert_eq!(moved_path("/p/Létoo", old, new), None);
         assert_eq!(moved_path("/q", old, new), None);
