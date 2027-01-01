@@ -121,6 +121,7 @@ aside { grid-row: 1 / -1; background: var(--side); border-right: 1px solid var(-
 .dir .twist[aria-expanded="true"] svg { transform: rotate(90deg); }
 .dir .name { flex: 1; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dir.now .name { font-weight: 550; }
+.dir.drop { background: color-mix(in srgb, var(--accent) 28%, transparent); outline: 2px solid var(--accent); outline-offset: -2px; }
 .dir .fav { width: 26px; flex: none; display: grid; place-items: center; color: var(--dim); opacity: 0; }
 .dir .fav svg { width: 13px; height: 13px; }
 .dir:hover .fav, .dir .fav.on { opacity: 1; }
@@ -451,3 +452,7 @@ dialog.keys h3 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 1
 .tour-bubble[data-side="top"]::before { bottom: -8px; left: calc(var(--arrow, 30px) - 7px); transform: rotate(-45deg); }
 .tour-bubble[data-side="inside"]::before, .tour-bubble[data-side="none"]::before { display: none; }
 @media (prefers-reduced-motion: reduce) { .tour-spot, .tour-bubble { transition: none; } }
+
+dialog.new-folder label { display: grid; gap: 6px; }
+dialog.new-folder input { width: 100%; }
+dialog.new-folder .error { color: var(--delete); min-height: 1.2em; margin: 6px 0 0; }

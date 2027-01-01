@@ -63,7 +63,7 @@ pub fn hash(path: &Path) -> std::io::Result<String> {
 }
 
 /// Copies and makes sure that what is on the disk is what was read. Returns the hash.
-fn copy_checked(from: &Path, to: &Path) -> std::io::Result<String> {
+pub(crate) fn copy_checked(from: &Path, to: &Path) -> std::io::Result<String> {
     let mut h = blake3::Hasher::new();
     let (mut a, mut b) = (File::open(from)?, File::create_new(to)?);
     let mut buf = vec![0; 1 << 20];

@@ -31,6 +31,8 @@ pub enum Problem {
     /// The file changed after it was saved, so it was not returned.
     ChangedSince,
     Missing,
+    /// A file of this name is already in the target folder.
+    Exists { name: String },
     ReadOnlyFile,
     /// ExifTool refused the file.
     Refused { text: String },
