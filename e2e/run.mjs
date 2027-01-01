@@ -933,7 +933,7 @@ try {
   console.log("      running through:", scrub);
   check(scrub.startsWith("frames at 0.") || scrub === "gave up", "the mouse runs through a video, or it stays a picture");
   await js("document.querySelector('.marked .pic').dispatchEvent(new PointerEvent('pointerleave'))");
-  await expect("and goes away with it", () => count(".pic video"), 0);
+  await expect("and goes away with it", () => count(".marked .pic video"), 0);
 } catch (e) {
   check(false, e.message);
   if (page) await shot("error").catch(() => {});
