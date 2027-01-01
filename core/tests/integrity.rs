@@ -954,3 +954,18 @@ fn video_details_from_real_files() {
     assert_eq!((v.fps, v.codec.as_deref(), v.hdr), (Some(60.0), Some("HEVC"), true), "as an iPhone records in HDR");
     assert_eq!(of("a.jpg"), None);
 }
+
+/// Apple ProRAW keeps grey masks (skin, sky, ...) in the DNG next to its preview; the grid shows the preview in colour.
+#[test]
+fn proraw_preview_is_not_a_mask() {
+    use photo_core::thumbs::{Thumbs, SMALL};
+    let dir = tempfile::tempdir().unwrap();
+    let photo = dir.path().join("IMG_0001.DNG");
+    std::fs::copy(data("proraw.dng"), &photo).unwrap();
+    let found = Thumbs::new(dir.path().join("cache"), SMALL).embedded(&exiftool(), std::slice::from_ref(&photo));
+    let img = image::load_from_memory(found[0].as_ref().expect("a picture")).unwrap().into_rgb8();
+    assert_eq!(img.dimensions(), (400, 300));
+    // The preview is orange, the masks are grey.
+    let [r, g, b] = img.get_pixel(20, 20).0;
+    assert!(r > 150 && g < 160 && b < 90, "{r} {g} {b}");
+}
