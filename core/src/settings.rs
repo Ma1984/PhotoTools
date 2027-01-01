@@ -60,6 +60,18 @@ pub struct Settings {
     pub skip_version: String,
     /// Filters the user saved under a name, such as "5 stars without a position".
     pub saved_filters: Vec<SavedFilter>,
+    /// What the photos are ordered by: `name`, `time`, `rating`, `size`, `kind`, `camera` or `iso`; empty follows `by_time`.
+    pub sort: String,
+    /// The order is turned around.
+    pub sort_desc: bool,
+    /// The photos stand in a list with columns instead of a grid.
+    pub list_view: bool,
+    /// Height of the large preview at the top of the panel, in pixels; 0 hides it.
+    pub preview_height: u32,
+    /// Parts of the panel and groups of the filter panel that the user folded.
+    pub closed_parts: Vec<String>,
+    /// Lines of the metadata that the user does not want to see.
+    pub hidden_details: Vec<String>,
 }
 
 /// A saved filter: the values of the filters, and the chip and tab it belongs to.
@@ -115,6 +127,12 @@ impl Default for Settings {
             mode: "view".into(),
             view_map: false,
             saved_filters: vec![],
+            sort: String::new(),
+            sort_desc: false,
+            list_view: false,
+            preview_height: 260,
+            closed_parts: vec![],
+            hidden_details: vec![],
             check_updates: true,
             skip_version: String::new(),
         }
