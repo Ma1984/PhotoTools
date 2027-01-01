@@ -54,6 +54,10 @@ pub struct Settings {
     pub mode: String,
     /// The view shows the photos on a large map instead of a grid.
     pub view_map: bool,
+    /// Asks GitHub once at start whether a newer version is out.
+    pub check_updates: bool,
+    /// A newer version that the user does not want to hear about again.
+    pub skip_version: String,
     /// Filters the user saved under a name, such as "5 stars without a position".
     pub saved_filters: Vec<SavedFilter>,
 }
@@ -111,6 +115,8 @@ impl Default for Settings {
             mode: "view".into(),
             view_map: false,
             saved_filters: vec![],
+            check_updates: true,
+            skip_version: String::new(),
         }
     }
 }

@@ -1,6 +1,7 @@
 // Drives the real application window.
 // Usage: node e2e/run.mjs <path to the executable>
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
@@ -79,7 +80,14 @@ const snapshot = (d) => Object.fromEntries(fs.readdirSync(d).sort().map((f) => [
 const before = JSON.stringify(snapshot(trip));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const env = { ...process.env, PHOTOTOOLS_DIR: path.join(dir, "config") };
+// GitHub as the app sees it: which release is the latest.
+let latestTag = "v99.0.0";
+const github = http.createServer((q, r) => {
+  r.setHeader("Content-Type", "application/json");
+  r.end(JSON.stringify({ tag_name: latestTag, html_url: `https://github.com/Ma1984/phototools/releases/tag/${latestTag}`, draft: false, prerelease: false }));
+});
+await new Promise((ok) => github.listen(0, "127.0.0.1", ok));
+const env = { ...process.env, PHOTOTOOLS_DIR: path.join(dir, "config"), PHOTOTOOLS_UPDATE_URL: `http://127.0.0.1:${github.address().port}/latest` };
 const win = process.platform === "win32";
 
 // Linux: WebDriver through tauri-driver.
@@ -228,6 +236,17 @@ try {
   await until("version ");
   await click("Close");
   await until("Every photo with its time zone");
+  // A newer version is pointed at quietly, under the name of the app.
+  await expect("a newer version is pointed at", () => js("return document.querySelector('.update')?.innerText.trim()"), "New version 99.0.0", 20000);
+  await shot("update");
+  await js("document.querySelector('.update .x').click()");
+  await expect("it can be hidden until the next version", async () => [await count(".update"), (await command("set_settings", { change: {} })).ok?.skipVersion], [0, "99.0.0"]);
+  latestTag = "v" + (await command("start")).ok.version;
+  await settings();
+  await js("document.querySelector('#update-check').click()");
+  await until("This is the latest version.");
+  check((await count(".update")) === 0, "the latest version needs no notice");
+  await click("Close");
   await shot("welcome");
   check(await count(".fav-hint") === 1, "without favorite folders the tree says how to add one");
   await key("F1");
@@ -952,6 +971,7 @@ try {
   if (page) await shot("error").catch(() => {});
 } finally {
   await page?.close();
+  github.close();
   await sleep(1000);
   try {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
