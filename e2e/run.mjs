@@ -1050,7 +1050,7 @@ try {
   // Settings: sections, what stands under thumbnails, what a double click does.
   await js("[...document.querySelectorAll('.brand .icon')].pop().click()");
   await until("Pod náhledy");
-  await expect("settings have sections", () => js("return [...document.querySelectorAll('.set-nav button')].map((b) => b.innerText)"), ["Obecné", "Prohlížení", "Mapa", "Klíčová slova", "Ukládání a čas", "O aplikaci"]);
+  await expect("settings have sections", () => js("return [...document.querySelectorAll('.set-nav button')].map((b) => b.innerText)"), ["Obecné", "Prohlížení", "Mapa", "Klíčová slova", "Copyright", "Ukládání a čas", "O aplikaci"]);
   check(!(await js("return document.querySelector('dialog').innerText")).includes("[object"), "the version of the app is shown as text");
   await js("const s = document.querySelector('dialog .set-select'); s.value = 'date'; s.dispatchEvent(new Event('change'))");
   await js("[...document.querySelectorAll('dialog .seg button')].find((b) => b.innerText === 'Otevře ji v jejím programu').click()");
