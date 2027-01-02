@@ -99,7 +99,8 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 #tabs .save { display: flex; align-items: center; gap: 8px; min-width: 0; }
 #tabs .save small { color: var(--dim); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tabs .save .btn.primary { padding: 7px 16px; }
-body:has(#cover:not([hidden])):not(:has(.lib)) #tabs { pointer-events: none; opacity: .55; }
+/* Review, saving and its result are a mode of their own: no folders, filters or tabs beside them. */
+body:has(#cover:not([hidden])) :is(#side, #tabs) { display: none; }
 /* Filters of the view */
 /* Filters: chips of the tab, a button with the rest in a box, and what is on as pills */
 .chip-gap { width: 6px; }
@@ -288,7 +289,7 @@ body.splitting :is(#main, #panel) { pointer-events: none; }
 .details .warn { color: var(--warn); }
 
 /* Review, progress, result */
-#cover { min-width: 0; grid-column: 2 / -1; grid-row: 2 / -1; background: var(--bg); display: flex; flex-direction: column; min-height: 0; z-index: 10; }
+#cover { min-width: 0; grid-column: 1 / -1; grid-row: 1 / -1; background: var(--bg); display: flex; flex-direction: column; min-height: 0; z-index: 10; }
 .review { display: flex; flex-direction: column; min-height: 0; flex: 1; padding: 26px 32px 0; gap: 12px; }
 .list { flex: 1; min-height: 120px; overflow: auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px 12px 0 0; border-bottom: 0; }
 .item { display: grid; grid-template-columns: minmax(140px, 1fr) 310px minmax(190px, 1.1fr); gap: 14px; padding: 6px 14px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); font-size: 13px; content-visibility: auto; contain-intrinsic-height: 33px; }
@@ -749,3 +750,8 @@ dialog.big.settings { width: 820px; max-width: calc(100vw - 40px); }
 .set-section .set { grid-template-columns: 150px 1fr; }
 .set-select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; max-width: 100%; }
 .set-section:last-child { min-height: 100%; }
+
+/* Giving photos a zone */
+.zone-add { display: grid; gap: 4px; justify-items: start; margin-top: 10px; }
+.review-folder { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-folder svg { width: 16px; height: 16px; flex: none; }

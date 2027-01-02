@@ -104,6 +104,8 @@ pub struct Wishes {
     /// New places, `None` removes the position. Files that are not in it keep theirs.
     pub positions: HashMap<PathBuf, Option<Point>>,
     pub add_zones: bool,
+    /// When given, zones are added only to these files; the others stay as they are.
+    pub zones_for: Option<HashSet<PathBuf>>,
     pub fixes: HashMap<PathBuf, Fix>,
     /// All keywords that a photo is to have, as paths.
     pub keywords: HashMap<PathBuf, Vec<String>>,
@@ -283,7 +285,7 @@ pub struct Plan {
 }
 
 pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
-    let Wishes { positions, add_zones, fixes, keywords, marks } = wishes;
+    let Wishes { positions, add_zones, zones_for, fixes, keywords, marks } = wishes;
     let mut folders: HashMap<PathBuf, FolderZone> = HashMap::new();
     let mut shared: HashMap<PathBuf, usize> = HashMap::new();
     for f in facts.iter().filter(|f| f.kind == Some(Kind::Raw)) {
@@ -414,7 +416,8 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             }
         }
 
-        if !add_zones && matches!(zone_change, ZoneChange::Add { .. }) {
+        let asked = *add_zones && zones_for.as_ref().is_none_or(|only| only.contains(&f.path));
+        if !asked && matches!(zone_change, ZoneChange::Add { .. }) {
             zone_change = ZoneChange::Off;
         }
         files.push(FilePlan {
@@ -564,6 +567,21 @@ mod tests {
         // Berlin is another zone with the same clock.
         assert_eq!(plan(&[facts("a.jpg", t)], &[("a.jpg", Point::new(52.5, 13.4))]).hints, []);
         assert_eq!(plan(&[facts("a.jpg", t)], &[("a.jpg", Some(DELHI))]).hints[0].files, 1);
+    }
+
+    #[test]
+    fn zones_are_added_only_to_the_files_asked_for() {
+        let zones = BTreeMap::new();
+        let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
+        let all = [facts("a.jpg", "2026-07-15T12:00:00"), facts("b.jpg", "2026-07-15T12:00:00")];
+        let only = Wishes { add_zones: true, zones_for: Some([PathBuf::from("/p/a.jpg")].into()), ..Default::default() };
+        let p = make(&all, &only, &rules);
+        assert!(matches!(p.files[0].zone, ZoneChange::Add { .. }));
+        assert_eq!(p.files[1].zone, ZoneChange::Off);
+        assert!(!p.files[1].writes());
+        // Nobody asked: nothing is added, and the photos still say that they have no zone.
+        let none = make(&all, &Wishes { add_zones: true, zones_for: Some(HashSet::new()), ..Default::default() }, &rules);
+        assert!(none.files.iter().all(|f| f.zone == ZoneChange::Off));
     }
 
     fn trip(zones: &[(&str, &str)], facts: &[Facts]) -> Plan {
