@@ -1091,7 +1091,7 @@ function renderSide() {
     ...tools);
   const pick = async () => { const d = await invoke("pick_folder", { start: state.folder }); if (d) open(d); };
   side.replaceChildren(...[
-    h("div.brand", {}, "Timepin", h("div.row", {}, iconButton("help", t("help") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
+    h("div.brand", {}, "Shotcase", h("div.row", {}, iconButton("help", t("help") + " (F1)", showKeys), iconButton("gear", t("settings"), openSettings))),
     h("button.archive-btn", { type: "button", title: t("archiveTip"), onclick: showArchive }, icon("grid"), h("span", {}, t("archive"))),
     newer && h("div.update", {},
       h("button.update-open", { type: "button", title: t("updateOpen"), onclick: () => invoke("open_release", { url: newer.url }).catch(failed) }, icon("up"), t("updateNew", { v: newer.version })),
@@ -3470,7 +3470,7 @@ async function openSettings() {
         line("video", segment(["utc", "local"].map((v) => [v, t("vi_" + v)]), s.video, (v) => set({ video: v }), t("s_video")), "s_video_hint")]],
       ["about", [
         line("updates", h("div", {},
-          h("div.row", {}, h("span", {}, "Timepin " + version), updates,
+          h("div.row", {}, h("span", {}, "Shotcase " + version), updates,
             h("button.btn.small", { id: "update-check", onclick: (e) => checkNow(e.currentTarget) }, t("updateCheck"))),
           h("label.check", { style: "margin-top:8px" }, h("input", { type: "checkbox", checked: s.checkUpdates, onchange: (e) => change({ checkUpdates: e.target.checked }) }), h("span", {}, t("s_updates_auto")))),
           "s_updates_hint"),

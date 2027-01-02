@@ -63,7 +63,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory dist | Out-Null
-          Copy-Item target\release\phototools.exe dist\Timepin.exe
+          Copy-Item target\release\phototools.exe dist\Shotcase.exe
           Copy-Item LICENSE, THIRD-PARTY.md dist
           ./scripts/Get-ExifTool.ps1 -Destination dist\exiftool
       - uses: actions/upload-artifact@v4
@@ -72,7 +72,7 @@ jobs:
           path: dist
       - name: Drive the real window
         # Without EXIFTOOL for the application: it has to find the one in its package.
-        run: node e2e/run.mjs dist/Timepin.exe
+        run: node e2e/run.mjs dist/Shotcase.exe
         env:
           E2E_EXIFTOOL: dist/exiftool/exiftool.exe
         timeout-minutes: 6
@@ -117,15 +117,15 @@ jobs:
             echo "Tag $GITHUB_REF_NAME does not match version $tag in app/Cargo.toml" >&2
             exit 1
           fi
-          win="$PWD/Timepin-$version-win-x64.zip"
-          linux="$PWD/Timepin-$version-linux-x64.tar.gz"
+          win="$PWD/Shotcase-$version-win-x64.zip"
+          linux="$PWD/Shotcase-$version-linux-x64.tar.gz"
           (cd packages/phototools-windows && zip -qr "$win" .)
-          mv packages/phototools-linux/phototools packages/phototools-linux/timepin
-          chmod +x packages/phototools-linux/timepin
+          mv packages/phototools-linux/phototools packages/phototools-linux/shotcase
+          chmod +x packages/phototools-linux/shotcase
           cp LICENSE THIRD-PARTY.md packages/phototools-linux/
           tar czf "$linux" -C packages/phototools-linux .
           sha256sum "$(basename "$win")" "$(basename "$linux")" > SHA256SUMS.txt
           gh release create "$tag" "$win" "$linux" SHA256SUMS.txt --target "$GITHUB_SHA" \
-            --title "Timepin $version" --notes-file "docs/releases/$tag.md"
+            --title "Shotcase $version" --notes-file "docs/releases/$tag.md"
         env:
           GH_TOKEN: ${{ github.token }}

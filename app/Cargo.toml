@@ -2,7 +2,7 @@
 name = "phototools"
 version = "0.16.0"
 edition = "2021"
-description = "Timepin: a small manager for photos and videos (time zone, position, keywords)"
+description = "Shotcase: a small manager for photos and videos (time zone, position, keywords)"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

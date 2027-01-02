@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Timepin",
+  "productName": "Shotcase",
   "identifier": "io.github.ma1984.phototools",
   "build": { "frontendDist": "../ui" },
   "app": {
     "withGlobalTauri": true,
     "windows": [
-      { "create": false, "title": "Timepin", "width": 1360, "height": 860, "minWidth": 980, "minHeight": 600 }
+      { "create": false, "title": "Shotcase", "width": 1360, "height": 860, "minWidth": 980, "minHeight": 600 }
     ],
     "security": {
       "csp": "default-src 'self'; img-src 'self' data: pt: http://pt.localhost; media-src 'self' pt: http://pt.localhost; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost"
