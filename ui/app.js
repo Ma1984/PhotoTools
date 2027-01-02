@@ -3074,7 +3074,8 @@ function renderKwTree(items = taggable()) {
       // Folded at first, except where a selected photo has a keyword further down.
       const open = !!q || (kwTreeOpen.get(key) ?? hasInside(p));
       const box = h("input", { type: "checkbox", checked: !!items.length && n === items.length, disabled: !items.length,
-        onchange: () => (n === items.length ? tagSelected(null, p) : applyKeywords([p])) });
+        // What the photos have is looked at again on the click: the tree may not be drawn anew yet after the last one.
+        onchange: () => { const now = taggable(); now.length && now.every((i) => keywordsOf(i).has(key)) ? tagSelected(null, p) : applyKeywords([p]); } });
       box.indeterminate = n > 0 && n < items.length;
       rows.push(h("div.kw-node" + (hasInside(p) && !n ? ".inside" : ""), { role: "treeitem", "aria-level": depth + 1, "aria-expanded": sub.length ? String(open) : null, style: `--depth:${depth}`, title: keyText(p) + (box.indeterminate ? "\n" + t("kwSome", { n, total: items.length }) : ""), oncontextmenu: (e) => keywordMenu(e, p) },
         sub.length ? h("button.twist", { type: "button", tabIndex: -1, "aria-label": leafOf(p), "aria-expanded": String(open), onclick: () => { kwTreeOpen.set(key, !open); renderKwTree(); } }, icon("twist")) : h("span.twist"),
