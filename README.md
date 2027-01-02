@@ -35,7 +35,7 @@ On the first start Shotcase asks for your home time zone, offers the one of your
 
 ![Position](docs/screenshots/position.png)
 
-![The map of a folder in the dark theme](docs/screenshots/map-dark.png)
+![The dark theme](docs/screenshots/position-dark.png)
 
 **Describe.** A title, a description and your copyright for the selected photos, written as Lightroom and Bridge read them (`dc:title`, `dc:description`, `dc:rights`, with the IPTC twins where a file has them). The copyright text is kept in the settings and given to photos with one click, never by itself.
 

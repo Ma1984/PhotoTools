@@ -129,7 +129,11 @@ async function devtools() {
       if (r.exceptionDetails) throw Error(JSON.stringify(r.exceptionDetails).slice(0, 500));
       return r.result.value;
     },
-    png: async () => (await call("Page.captureScreenshot", { format: "png" })).data,
+    png: async () => {
+      await call("Emulation.setDeviceMetricsOverride", { width: 1360, height: 860, deviceScaleFactor: 1, mobile: false });
+      await sleep(800);
+      return (await call("Page.captureScreenshot", { format: "png" })).data;
+    },
     close: async () => {
       socket.close();
       spawnSync("taskkill", ["/pid", String(child.pid), "/t", "/f"]);
@@ -163,11 +167,16 @@ const select = (names) => js(`const want = arguments[0];
 
 try {
   page = await (win ? devtools() : webdriver());
+  // Sets the size of the page on Windows before anything is laid out.
+  await page.png();
+  await js("location.reload()");
   await until("P70");
   await select(["P70003.JPG"]);
   await shot("view", 3000);
   // Filters with two values at once.
-  await js("for (const v of ['5', '4']) document.querySelector(`.fp [data-filter=rating][data-value='${v}']`)?.click()");
+  await js("document.querySelector(`.fp [data-filter=stars][data-value='3']`)?.click()");
+  await sleep(400);
+  for (const word of ["Mountains", "Lake"]) { await js("[...document.querySelectorAll('.fp [data-filter=keyword]')].find((b) => b.innerText.includes(arguments[0]))?.click()", word); await sleep(400); }
   await shot("filters");
   await js("[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Clear filters')?.click()");
   await tab("time");
@@ -185,11 +194,11 @@ try {
   await command("open_folder", { path: trip, subfolders: false });
   await command("set_settings", { change: { folder: trip } });
   // The dark theme takes the colours of Lightroom.
-  await command("set_settings", { change: { dark: true, mode: "view", viewMap: true } });
+  await command("set_settings", { change: { dark: true, mode: "place" } });
   await js("location.reload()");
   await until("P70");
-  await shot("map-dark", 6000);
-  await command("set_settings", { change: { viewMap: false } });
+  await select(["P70000.JPG", "P70001.JPG", "P70002.JPG", "P70003.JPG", "P70004.JPG"]);
+  await shot("position-dark", 5000);
 } finally {
   await page?.close();
   fs.rmSync(dir, { recursive: true, force: true });
