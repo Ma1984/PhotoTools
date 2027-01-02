@@ -300,7 +300,7 @@ try {
   await until("Add technical details");
   check((await count("dialog.report")) === 1, "help opens the form to report a problem");
   const tech = await js("return document.querySelector('.rp-tech').value");
-  check(tech.includes("ExifTool") && tech.includes("PhotoTools "), "the report says which versions run");
+  check(tech.includes("ExifTool") && tech.includes("Shotcase "), "the report says which versions run");
   await shot("report");
   await js("document.querySelector('#rp-send').click()");
   await until("Write what is wrong in one line.");
