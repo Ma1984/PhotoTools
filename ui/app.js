@@ -122,21 +122,29 @@ const state = {
   origin: new Map(), // path → where a suggested position comes from
   keywords: new Map(), // unsaved: path → all keywords the file is to have
   marks: new Map(), // unsaved: path → { rating, flag } the file is to have
+  zoneFor: new Set(), // unsaved: files that are to get the zone of their folder
   selected: new Set(), // items
   anchor: null,
   filter: "all",
-  addZones: true,
   reading: false,
   missing: false, // ExifTool
   busy: null,
   note: "",
 };
 
-/** Edits that wait for a save, by file. */
-const hasEdit = (f) => state.positions.has(f) || state.fixes.has(f) || state.keywords.has(f) || state.marks.has(f);
-const dropEdits = (f) => { state.positions.delete(f); state.fixes.delete(f); state.origin.delete(f); state.keywords.delete(f); state.marks.delete(f); };
-const clearEdits = () => { state.positions.clear(); state.fixes.clear(); state.origin.clear(); state.keywords.clear(); state.marks.clear(); };
-const editedFiles = () => new Set([...state.positions.keys(), ...state.fixes.keys(), ...state.keywords.keys(), ...state.marks.keys()]);
+/*
+ * Stars, flags, labels, keywords and positions set by hand are written at once (see `writeSoon`). Bulk changes of
+ * time, zones and positions found by the phone wait for the review, and only they are "unsaved".
+ */
+const phonePoint = (f) => state.positions.has(f) && state.origin.has(f);
+/** Edits that wait for the review, by file. */
+const hasEdit = (f) => phonePoint(f) || state.fixes.has(f) || state.zoneFor.has(f);
+const dropEdits = (f) => {
+  if (state.origin.has(f)) state.positions.delete(f);
+  state.fixes.delete(f); state.origin.delete(f); state.zoneFor.delete(f);
+};
+const clearEdits = () => { for (const f of state.origin.keys()) state.positions.delete(f); state.fixes.clear(); state.origin.clear(); state.zoneFor.clear(); };
+const editedFiles = () => new Set([...state.origin.keys()].filter(phonePoint).concat([...state.fixes.keys(), ...state.zoneFor]));
 
 async function change(c) {
   const now = await invoke("set_settings", { change: c });
@@ -266,7 +274,7 @@ const sideSplit = h("div.side-split", { role: "separator", "aria-orientation": "
     resize({ sideSplit: Math.max(.15, Math.min((settings.sideSplit || .42) + by, .85)) });
   } });
 
-const request = () => ({ positions: [...state.positions].map(([f, p]) => [f, p]), addZones: state.addZones, fixes: [...state.fixes], keywords: [...state.keywords], marks: [...state.marks] });
+const request = () => ({ positions: [...state.positions].map(([f, p]) => [f, p]), addZones: true, zonesFor: [...state.zoneFor], fixes: [...state.fixes], keywords: [...state.keywords], marks: [...state.marks] });
 const plansOf = (item) => item.files.map((f) => state.plan.get(f)).filter(Boolean);
 /** The place an item will have; `undefined` while it is not known. */
 function pointOf(item) {
@@ -278,12 +286,13 @@ function pointOf(item) {
 const changesPoint = (p) => p.point.state === "set" || p.point.state === "remove";
 const changesKeywords = (p) => p.keywords?.state === "set";
 const changesMark = (p) => p.mark?.state === "set";
-const writes = (p) => p.zone.state === "add" || p.zone.state === "fix" || changesPoint(p) || changesKeywords(p) || changesMark(p);
+/** Changes that wait for the review; the others are written at once. */
+const waits = (p) => p.zone.state === "add" || p.zone.state === "fix" || (changesPoint(p) && state.origin.has(p.path));
 const filters = {
   all: () => true,
   zone: (i) => state.facts.has(i.files[0]) && i.files.some((f) => state.facts.get(f)?.offset == null),
   point: (i) => pointOf(i) === null,
-  changed: (i) => plansOf(i).some(writes),
+  changed: (i) => plansOf(i).some(waits),
   date: (i) => i.files.some((f) => state.facts.has(f) && !state.facts.get(f).taken),
   picked: (i) => markOf(i).flag > 0,
   rejected: (i) => markOf(i).flag < 0,
@@ -949,6 +958,7 @@ const within = (dir) => !!state.folder && (sameDir(state.folder, dir) || state.f
 
 /** Asks for a new name of a folder; favorites and zones go with it. */
 async function renameFolder(path) {
+  await flush();
   if (state.busy || (within(path) && !(await leave()))) return;
   const input = h("input", { type: "text", spellcheck: false, autofocus: true, value: baseName(path) });
   const error = h("p.dim.error", { role: "alert" });
@@ -983,6 +993,7 @@ async function renameFolder(path) {
 /** Puts a folder with everything in it into the trash, after the user agrees. */
 async function deleteFolder(path) {
   if (state.busy) return;
+  await flush();
   const n = await invoke("count_files", { path }).catch(() => 0);
   if (!(await ask(t("deleteFolderQ", { name: baseName(path) }), n ? t("deleteFolderText", { n: num(n) }) : t("deleteFolderEmpty"), t("deleteToTrash"), t("cancel"), true))) return;
   const here = within(path);
@@ -1005,6 +1016,7 @@ async function deleteFolder(path) {
 /** Moves the selected photos into another folder, after the user agrees. */
 async function moveTo(to) {
   if (!to || state.busy || !state.selected.size) return;
+  await flush();
   const items = [...state.selected];
   if (items.every((i) => sameDir(dirOf(i.files[0]), to))) return note(t("alreadyThere"));
   const files = filesOf(items);
@@ -1039,6 +1051,7 @@ async function moveTo(to) {
 /** Puts the selected photos into the trash with their raw files, sidecars and `_original` copies, after the user agrees. */
 async function deletePhotos() {
   if (state.busy || !state.selected.size) return;
+  await flush();
   const items = [...state.selected];
   const pending = items.filter((i) => i.files.some(hasEdit)).length;
   const text = t("deleteText") + (pending ? " " + t("deleteUnsaved", { n: pending }) : "");
@@ -1065,6 +1078,7 @@ async function deletePhotos() {
 /** Puts the photos of the last move back. */
 async function undoMove() {
   if (state.busy) return;
+  await flush();
   let issues;
   try {
     issues = await invoke("undo_move");
@@ -1127,7 +1141,10 @@ async function leave() {
 
 /** `view`: filters to put on at once, such as `{ keyword }`. */
 async function open(path, keep, filter, view) {
-  if (state.busy || (!keep && !(await leave()))) return;
+  // The review is a page of its own: nothing opens under it.
+  if (state.busy || (!keep && !$("cover").hidden)) return;
+  await flush();
+  if (!keep && !(await leave())) return;
   const mine = ++generation;
   let o;
   try {
@@ -1194,11 +1211,39 @@ async function replan() {
   update();
 }
 
-/* Edits that were not saved yet can be taken back one by one. */
+/*
+ * Edits can be taken back one by one. Those that wait for the review come back as they were; those already written
+ * are written back, so a step also keeps what these files had before and after it.
+ */
 const past = [], future = [];
+const INSTANT = ["marks", "keywords", "positions"];
+/** What a file has now for a kind of edit written at once, the edit on its way included. */
+function current(kind, f, maps = state) {
+  if (maps[kind].has(f) && !(kind === "positions" && state.origin.has(f))) return maps[kind].get(f);
+  const x = state.facts.get(f) ?? {};
+  if (kind === "marks") return { rating: x.rating ?? 0, flag: x.flag ?? 0, label: x.label ?? "" };
+  if (kind === "keywords") return x.keywords ?? [];
+  return x.point ?? null;
+}
+const instantMaps = () => Object.fromEntries(INSTANT.map((k) => [k, new Map(state[k])]));
+/** The files of each kind that an edit changed, with what they had before and after it. */
+function changedBy(before) {
+  const out = [];
+  for (const k of INSTANT) {
+    for (const f of new Set([...before[k].keys(), ...state[k].keys()])) {
+      if (k === "positions" && state.origin.has(f)) continue;
+      if (before[k].get(f) === state[k].get(f) && before[k].has(f) === state[k].has(f)) continue;
+      out.push([k, f, current(k, f, before), current(k, f)]);
+    }
+  }
+  return out;
+}
 // The zones of folders belong to the steps too, although they are kept in the settings at once.
-const snapshot = () => [new Map(state.positions), new Map(state.fixes), new Map(state.origin), new Map(state.keywords), new Map(state.marks), { ...settings.zones }];
-const tellUnsaved = () => invoke("set_unsaved", { unsaved: editedFiles().size > 0 });
+const snapshot = () => ({
+  phone: new Map([...state.positions].filter(([f]) => state.origin.has(f))), fixes: new Map(state.fixes), origin: new Map(state.origin),
+  zoneFor: new Set(state.zoneFor), zones: { ...settings.zones }, written: [],
+});
+const tellUnsaved = () => invoke("set_unsaved", { unsaved: editedFiles().size > 0 || !!writeTimer || !!writing });
 
 /** Remembers how things are, so that the next edit can be taken back. */
 function step() {
@@ -1208,9 +1253,13 @@ function step() {
   future.length = 0;
 }
 function setPositions(edit) {
+  const before = instantMaps();
   step();
   edit();
+  const written = changedBy(before);
+  past.at(-1).written = written;
   edits++;
+  if (written.length) writeSoon();
   tellUnsaved();
 }
 /** A change that is not an edit: what came before it is over. */
@@ -1221,15 +1270,74 @@ function settle(edit) {
   tellUnsaved();
 }
 function travel(from, to) {
-  if (!from.length) return;
-  to.push(snapshot());
-  let folderZones;
-  [state.positions, state.fixes, state.origin, state.keywords, state.marks, folderZones] = from.pop();
+  if (!from.length || state.busy) return;
+  const was = from.pop(), now = snapshot();
+  now.written = was.written.map(([k, f, before, after]) => [k, f, after, before]);
+  to.push(now);
+  for (const f of [...state.positions.keys()]) if (state.origin.has(f)) state.positions.delete(f);
+  for (const [f, p] of was.phone) state.positions.set(f, p);
+  Object.assign(state, { fixes: was.fixes, origin: was.origin, zoneFor: was.zoneFor });
+  // Written edits are written back.
+  for (const [k, f, before] of was.written) state[k].set(f, before);
+  if (was.written.length) writeSoon();
   edits++;
   state.note = "";
   tellUnsaved();
-  if (JSON.stringify(folderZones) === JSON.stringify(settings.zones)) return replan();
-  change({ zones: folderZones }).then(() => { renderSide(); replan(); }, failed);
+  if (JSON.stringify(was.zones) === JSON.stringify(settings.zones)) return replan();
+  change({ zones: was.zones }).then(() => { renderSide(); replan(); }, failed);
+}
+
+/* ---------- writing small edits at once ---------- */
+
+let writeTimer = null, writing = null;
+/** Keys pressed quickly one after another end in one write. */
+function writeSoon() {
+  clearTimeout(writeTimer);
+  writeTimer = setTimeout(flush, 600);
+  tellUnsaved();
+}
+const toWrite = () => ({
+  positions: [...state.positions].filter(([f]) => !state.origin.has(f)), keywords: [...state.keywords], marks: [...state.marks],
+});
+/** Writes what waits to be written, and waits for a write that runs. */
+async function flush() {
+  clearTimeout(writeTimer);
+  writeTimer = null;
+  while (writing) await writing;
+  const r = toWrite();
+  if (r.positions.length + r.keywords.length + r.marks.length === 0) return tellUnsaved();
+  writing = writeNow(r);
+  try {
+    await writing;
+  } finally {
+    writing = null;
+  }
+  // Edits made while writing follow.
+  const more = toWrite();
+  if (more.positions.length + more.keywords.length + more.marks.length) return flush();
+  tellUnsaved();
+  renderTabs();
+}
+async function writeNow(r) {
+  const folder = state.folder, mine = generation;
+  const sent = { positions: new Map(r.positions), keywords: new Map(r.keywords), marks: new Map(r.marks) };
+  let w = null, error = null;
+  try {
+    w = await invoke("write_now", { request: { ...r, addZones: false, fixes: [] } });
+  } catch (e) {
+    error = e;
+  }
+  // What was sent is done, written or not; an edit that came after it stays.
+  for (const k of INSTANT) for (const [f, v] of sent[k]) if (state[k].get(f) === v && !(k === "positions" && state.origin.has(f))) state[k].delete(f);
+  if (w && folder === state.folder && mine === generation) {
+    const facts = new Map(state.facts);
+    for (const f of w.facts) facts.set(f.path, f);
+    state.facts = facts;
+  }
+  edits++;
+  if (error) failed(error);
+  else if (w.summary.issues.length) note(t("writeIssues", { n: w.summary.issues.length }), [t("showThem"), () => result("issues", t(w.summary.saved.length ? "res_issues" : "res_none"), t("res_issues_text"), [["files", w.summary.saved.length]], w.summary.issues)]);
+  if (folder === state.folder) await replan();
 }
 
 /* ---------- photos ---------- */
@@ -2621,6 +2729,30 @@ function season(item, offset) {
   return !s || s.winter === s.summer ? "" : offset === s.summer ? t("summerTime") : offset === s.winter ? t("winterTime") : "";
 }
 
+/**
+ * Nothing gets a zone by itself: the user gives it to the selected photos, or to all without one, and the review
+ * then shows what will be written.
+ */
+function zoneAction() {
+  const lacking = (items) => items.filter((i) => plansOf(i).some((p) => p.zone.state === "off"));
+  const some = state.selected.size > 0, target = lacking(some ? [...state.selected] : state.items);
+  const one = state.folders.length < 2 && state.zone, zone = one ? state.zone.id.replaceAll("_", " ") : "";
+  const text = (key) => t(key + (one ? "" : "Own"), { n: num(target.length), zone });
+  return h("div.zone-add", {},
+    target.length
+      ? h("button.btn.small.with-icon", { type: "button", title: t("addZonesTip"), onclick: () => addZone(target) }, icon("clock"), text(some ? "zoneAddSel" : "zoneAddAll"))
+      : h("small", {}, t(some ? "zoneAddNoneSel" : state.facts.size ? "zoneAddNone" : "zoneAddWait")),
+    state.zoneFor.size ? h("small", {}, t("zoneAddComing", { n: num(state.items.filter((i) => i.files.some((f) => state.zoneFor.has(f))).length) }), " ", h("button.link", { type: "button", onclick: forgetZones }, t("zoneAddForget"))) : "");
+}
+function addZone(items) {
+  setPositions(() => filesOf(items).forEach((f) => state.plan.get(f)?.zone.state === "off" && state.zoneFor.add(f)));
+  replan();
+}
+function forgetZones() {
+  setPositions(() => state.zoneFor.clear());
+  replan();
+}
+
 /** Sets the zone of folders, the opened one by default; `null` lets a folder take it over again. */
 async function setZone(zone, ...folders) {
   step();
@@ -2638,7 +2770,7 @@ const hintText = (x) => t("hint", { n: x.files, zone: x.zone.replaceAll("_", " "
 function notices() {
   const many = state.folders.length > 1, lines = [];
   const named = (folder, text) => (many ? [h("b", {}, baseName(folder) + ": "), text] : text);
-  if (state.addZones) for (const x of state.hints) lines.push([named(x.folder, hintText(x)), t("hintUse"), () => setZone(x.zone, x.folder)]);
+  for (const x of state.hints) lines.push([named(x.folder, hintText(x)), t("hintUse"), () => setZone(x.zone, x.folder)]);
   const wrong = wrongZones();
   if (wrong.length) lines.push([t("wrongZones", { n: wrong.length }), t("fixOpen"), () => { select(wrong, wrong[0]); fixDialog(); }]);
   // A photo waits for a check because of a hint above, which then says what to do.
@@ -2786,9 +2918,9 @@ function renderPanel() {
     zonePart.replaceChildren(
       h("div.title", {}, h("h2", {}, t("zone"))),
       z ? zonePicker(z.id, setZone) : "",
-      z ? h("small", {}, t("z_" + z.source, { name: z.folder && baseName(z.folder) }), " ", z.source === "own" && h("button.link", { onclick: () => setZone(null) }, t("z_reset")), state.addZones && [h("br"), explainZone(z.id)]) : "",
+      z ? h("small", {}, t("z_" + z.source, { name: z.folder && baseName(z.folder) }), " ", z.source === "own" && h("button.link", { onclick: () => setZone(null) }, t("z_reset")), [h("br"), explainZone(z.id)]) : "",
       subZones(),
-      h("label.check.add-zones", { title: t("addZonesTip") }, h("input", { type: "checkbox", checked: state.addZones, onchange: (e) => { state.addZones = e.target.checked; replan(); } }), h("span", {}, t("addZones"))),
+      zoneAction(),
       notices());
     clockPart.replaceChildren(
       h("div.title", {}, h("h2", {}, t("t_clock"))),
@@ -3204,9 +3336,9 @@ function videoRows(first, row) {
 
 /** What will happen to these photos; a raw file and its JPEG are one photo, as in the grid. */
 function counts(items) {
-  const all = items.map(plansOf).filter((plans) => plans.some(writes));
+  const all = items.map(plansOf).filter((plans) => plans.some(waits));
   const some = (test) => all.filter((plans) => plans.some(test)).length;
-  return { n: all.length, zones: some((p) => p.zone.state === "add"), fixes: some((p) => p.zone.state === "fix"), points: some(changesPoint), keywords: some(changesKeywords), marks: some(changesMark) };
+  return { n: all.length, zones: some((p) => p.zone.state === "add"), fixes: some((p) => p.zone.state === "fix"), points: some((p) => changesPoint(p) && state.origin.has(p.path)) };
 }
 
 /** What is left to do in the whole folder; the same until the plan or an edit changes. */
@@ -3237,7 +3369,7 @@ function renderStatus() {
 function renderTabs() {
   const bar = $("tabs");
   const read = state.facts.size > 0 && !!state.folder, { all, noZone, wrong, noPoint } = tabCounts();
-  const text = all.n ? [all.fixes && t("getFix", { n: num(all.fixes) }), all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) }), all.keywords && t("getKeywords", { n: num(all.keywords) }), all.marks && t("getMarks", { n: num(all.marks) })].filter(Boolean).join(", ") : read ? t("nothingToSave") : "";
+  const text = all.n ? [all.fixes && t("getFix", { n: num(all.fixes) }), all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) })].filter(Boolean).join(", ") : read ? t(writeTimer || writing ? "writingNow" : "nothingToSave") : "";
   const timeLeft = wrong ? t("st_wrong", { n: wrong }) : noZone ? t("st_noZone", { n: noZone }) : all.zones + all.fixes ? t("st_zoneComing", { n: all.zones + all.fixes }) : t("st_timeOk");
   const pointLeft = noPoint ? t("st_noPoint", { n: noPoint }) : all.points ? t("st_pointComing", { n: all.points }) : t("st_pointOk");
   const now = mode;
@@ -3283,14 +3415,15 @@ function issuesBox(title, issues, isOpen) {
 /** `only`: just the selected photos, when they are not all that would change. */
 async function review(only = false) {
   if (state.busy || !state.folder) return;
+  await flush();
   const chosen = counts([...state.selected]).n, every = counts(state.items).n;
   if (chosen === 0 || chosen === every) only = false;
   const plan = await invoke("review", { request: request(), only: only ? filesOf(state.selected) : null });
-  const list = plan.files.filter(writes);
+  const list = plan.files.filter(waits);
   if (!list.length) return;
   const item = new Map(state.items.flatMap((i) => i.files.map((f) => [f, i])));
   const photos = new Set(list.map((p) => item.get(p.path) ?? p.path)).size;
-  const skipped = plan.files.filter((p) => !writes(p)).map((p) => [p.path, [...new Set(reasons(p))].join(", ")]).filter((x) => x[1]);
+  const skipped = plan.files.filter((p) => !waits(p) && hasEdit(p.path)).map((p) => [p.path, [...new Set(reasons(p))].join(", ")]).filter((x) => x[1]);
   const describe = (p) => {
     if (p.point.state === "set") return h("span.add", {}, p.point.from ? t("newPointFrom", { point: place(p.point.to), from: place(p.point.from) }) : t("newPoint", { point: place(p.point.to) }));
     if (p.point.state === "remove") return h("span.gone", {}, t("pointRemoved", { from: place(p.point.from) }));
@@ -3315,10 +3448,10 @@ async function review(only = false) {
   more();
   cover(
     h("div.review", {},
-      h("div.row", {}, h("h1", {}, t("reviewTitle")), h("div.gap"),
+      h("div.row", {}, h("h1", {}, t("reviewTitle")), h("span.review-folder", { title: state.folder }, icon("folder"), baseName(state.folder)), h("div.gap"),
         chosen > 0 && chosen < every && segment([[false, t("reviewAll", { n: num(every) })], [true, t("reviewSelected", { n: num(chosen) })]], only, review, t("reviewTitle"))),
       h("p.dim", {}, t("backupNote") + (list.some((p) => p.sidecar) ? " " + t("rawNote") : "")),
-      state.addZones && state.hints.length ? h("div.box", {}, state.hints.map((x) => h("div", {}, state.folders.length > 1 && h("b", {}, baseName(x.folder) + ": "), hintText(x)))) : "",
+      state.zoneFor.size && state.hints.length ? h("div.box", {}, state.hints.map((x) => h("div", {}, state.folders.length > 1 && h("b", {}, baseName(x.folder) + ": "), hintText(x)))) : "",
       issuesBox(t("leftOut", { n: skipped.length }), skipped, false) ?? "",
       rows),
     h("div.foot", {}, h("p"), h("div.actions", {},
@@ -3333,6 +3466,7 @@ function busy(phase) {
 }
 
 function progress(p) {
+  if (p.phase === "write") return;
   if (p.phase === "save" || p.phase === "undo" || p.phase === "move" || p.phase === "delete") {
     if (!state.busy || !$("percent")) return;
     const part = p.total ? p.done / p.total : 0;
@@ -3390,6 +3524,7 @@ async function save() {
 }
 
 async function undo(id) {
+  await flush();
   if (!(await ask(t("undoQ"), t("undoText"), t("undo"), t("cancel")))) return;
   busy("undo");
   try {
@@ -3703,7 +3838,11 @@ listen("close-requested", async () => {
     if (!state.busy) return invoke("quit");
     state.busy.quit = true;
     invoke("cancel");
-  } else if (await leave()) invoke("quit");
+  } else {
+    // What is being written is finished first.
+    await flush();
+    if (await leave()) invoke("quit");
+  }
 });
 listen("tauri://drag-drop", (e) => e.payload.paths?.[0] && open(e.payload.paths[0]));
 addEventListener("contextmenu", (e) => e.target.matches("input") || e.preventDefault());

@@ -155,6 +155,7 @@ impl App {
         let wishes = Wishes {
             positions,
             add_zones: request.add_zones,
+            zones_for: request.zones_for.as_ref().map(|v| v.iter().cloned().collect()),
             fixes: request.fixes.iter().cloned().collect(),
             keywords: request.keywords.iter().cloned().collect(),
             marks: request.marks.iter().cloned().collect(),
@@ -173,6 +174,9 @@ struct Request {
     /// New positions; `null` removes the one that the file has.
     positions: Vec<(PathBuf, Option<Point>)>,
     add_zones: bool,
+    /// Only these files get a zone; all of them when it is missing.
+    #[serde(default)]
+    zones_for: Option<Vec<PathBuf>>,
     /// Corrections of wrong clocks.
     #[serde(default)]
     fixes: Vec<(PathBuf, Fix)>,
@@ -350,6 +354,41 @@ fn save(window: AppHandle, app: State<App>) -> Result<Summary, Fail> {
     forget(&app, plan.files.iter().map(|f| &f.path));
     *app.saving.lock().unwrap() = None;
     result.map_err(fail)
+}
+
+#[derive(Serialize)]
+struct Written {
+    summary: Summary,
+    /// The written files as they are now.
+    facts: Vec<Facts>,
+}
+
+/// Writes small edits at once, without a review: stars, flags, labels, keywords and positions set by hand.
+/// Zones and clocks are never written here, they wait for the review.
+#[tauri::command(async)]
+fn write_now(window: AppHandle, app: State<App>, request: Request) -> Result<Written, Fail> {
+    let files: HashSet<PathBuf> =
+        request.positions.iter().map(|p| p.0.clone()).chain(request.keywords.iter().map(|k| k.0.clone())).chain(request.marks.iter().map(|m| m.0.clone())).collect();
+    let request = Request { add_zones: false, zones_for: None, fixes: vec![], ..request };
+    let mut plan = app.plan(&request);
+    plan::only(&mut plan, &files);
+    let tool = app.exiftool();
+    {
+        let mut saving = app.saving.lock().unwrap();
+        if saving.is_some() {
+            return Err(internal("another operation is running"));
+        }
+        *saving = Some(tool.cancel.clone());
+    }
+    app.quiet();
+    let opt = Options { keep_time: app.settings().keep_time };
+    let result = save::run(&tool, &plan.files, &app.backups, &opt, &|_, _| {});
+    forget(&app, plan.files.iter().map(|f| &f.path));
+    *app.saving.lock().unwrap() = None;
+    let summary = result.map_err(fail)?;
+    let touched: Vec<PathBuf> = plan.files.iter().map(|f| f.path.clone()).collect();
+    let facts = app.read(&window, &app.exiftool(), &touched, "write")?;
+    Ok(Written { summary, facts })
 }
 
 fn forget<'a>(app: &App, files: impl Iterator<Item = &'a PathBuf>) {
@@ -916,7 +955,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             start, archive, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
             stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, get_hevc, find_cities, nearest_city, set_unsaved, quit,
-            learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
+            learn_keywords, forget_keyword, write_now, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
             delete_photos, rename_folder, delete_folder, count_files, rename_keyword, check_update, open_release
         ])
         .run(tauri::generate_context!())
