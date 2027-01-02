@@ -496,6 +496,11 @@ const en = {
   homeTitle: "Where is home?",
   homeText: "Its time zone is used for folders without their own, and as the time from home when correcting a camera clock. You can change it in the settings.",
   homeGo: "Continue",
+  authorTitle: "Who takes your photos?",
+  authorText: "The name becomes your copyright, such as © Jana Nováková. Photos never get it by themselves: select them and click Add my copyright in View. You can change it in the settings.",
+  authorName: "Your name",
+  authorSkip: "Skip",
+  authorSave: "Use it",
   tabs: "Modes",
   tab_view: "View",
   tab_time: "Time",
@@ -1246,6 +1251,11 @@ const cs = {
   homeTitle: "Kde je domov?",
   homeText: "Jeho pásmo dostanou složky bez vlastního a při opravě hodin fotoaparátu je to čas z domova. Změnit ho jde v Nastavení.",
   homeGo: "Pokračovat",
+  authorTitle: "Kdo je autorem tvých fotek?",
+  authorText: "Ze jména bude tvůj copyright, třeba © Jana Nováková. Fotky ho nikdy nedostanou samy: vyber je a v Prohlížení klikni na Doplnit můj copyright. Změnit ho jde v Nastavení.",
+  authorName: "Tvoje jméno",
+  authorSkip: "Přeskočit",
+  authorSave: "Použít",
   tabs: "Režimy",
   tab_view: "Prohlížení",
   tab_time: "Čas",
@@ -1510,13 +1520,16 @@ export function setLang(l) {
 export function t(key, vars = {}) {
   let s = languages[lang][key] ?? en[key] ?? key;
   if (typeof s === "object") {
-    s = s[new Intl.PluralRules(lang).select(vars.n)] ?? s.other;
-    vars = { ...vars, n: num(vars.n) };
+    // A count written out already, such as "1,234" or "1 234", is a number again: formatting it twice gave "NaN photos".
+    const n = count(vars.n);
+    s = s[new Intl.PluralRules(lang).select(n)] ?? s.other;
+    vars = { ...vars, n: num(n) };
   }
   return s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? "");
 }
 
 export const num = (n) => new Intl.NumberFormat(lang).format(n);
+const count = (n) => (typeof n === "string" ? Number(n.replace(/[^\d.-]/g, "")) : Number(n ?? 0));
 
 export function size(b) {
   const units = ["B", "KB", "MB", "GB", "TB"];

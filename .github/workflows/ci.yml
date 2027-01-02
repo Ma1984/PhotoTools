@@ -42,6 +42,9 @@ jobs:
           "EXIFTOOL=$env:RUNNER_TEMP\exiftool\exiftool.exe" >> $env:GITHUB_ENV
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --locked -p photo-core -- --nocapture
+      - name: Texts of the window
+        if: runner.os == 'Linux'
+        run: node --test e2e/i18n.test.mjs
 
   windows-app:
     runs-on: windows-latest

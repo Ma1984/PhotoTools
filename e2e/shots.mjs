@@ -58,7 +58,7 @@ for (const [i, kind] of ["forest", "hills", "sea"].entries()) for (let j = 0; j 
 
 const config = path.join(dir, "config");
 fs.mkdirSync(config);
-const settings = (dark) => ({ language: "en", dark, defaultZone: "Europe/Prague", homeAsked: true, tourShown: true, checkUpdates: false, favorites: [trip, home, sea], folder: trip, mode: "view", thumbSize: 190 });
+const settings = (dark) => ({ language: "en", dark, defaultZone: "Europe/Prague", homeAsked: true, authorAsked: true, tourShown: true, checkUpdates: false, favorites: [trip, home, sea], folder: trip, mode: "view", thumbSize: 190 });
 fs.writeFileSync(path.join(config, "config.json"), JSON.stringify(settings(false)));
 const env = { ...process.env, PHOTOTOOLS_DIR: config };
 const win = process.platform === "win32";

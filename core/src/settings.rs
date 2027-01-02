@@ -35,6 +35,8 @@ pub struct Settings {
     pub home_asked: bool,
     /// The tour of the app started once by itself.
     pub tour_shown: bool,
+    /// The user was asked once who took the photos, for the copyright.
+    pub author_asked: bool,
     pub spots: Vec<Spot>,
     /// Photos stand in the order in which they were taken, not by name.
     pub by_time: bool,
@@ -147,6 +149,7 @@ impl Default for Settings {
             library: vec![],
             home_asked: false,
             tour_shown: false,
+            author_asked: false,
             spots: vec![],
             by_time: false,
             phone_library: false,

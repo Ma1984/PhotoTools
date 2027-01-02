@@ -1085,7 +1085,7 @@ async function deleteFolder(path) {
   if (state.busy) return;
   await flush();
   const n = await invoke("count_files", { path }).catch(() => 0);
-  if (!(await ask(t("deleteFolderQ", { name: baseName(path) }), n ? t("deleteFolderText", { n: num(n) }) : t("deleteFolderEmpty"), t("deleteToTrash"), t("cancel"), true))) return;
+  if (!(await ask(t("deleteFolderQ", { name: baseName(path) }), n ? t("deleteFolderText", { n }) : t("deleteFolderEmpty"), t("deleteToTrash"), t("cancel"), true))) return;
   const here = within(path);
   if (here) settle(clearEdits);
   try {
@@ -2139,7 +2139,7 @@ async function editItems(items) {
   items = [...items];
   if (!items.length) return;
   if (!settings.editor && !(await pickEditor())) return;
-  if (items.length > EDIT_MANY && !(await ask(t("editManyQ", { n: num(items.length), app: editorName() }), t("editManyText"), t("editManyYes", { n: num(items.length) }), t("cancel")))) return;
+  if (items.length > EDIT_MANY && !(await ask(t("editManyQ", { n: items.length, app: editorName() }), t("editManyText"), t("editManyYes", { n: items.length }), t("cancel")))) return;
   try {
     await invoke("edit_files", { paths: items.map(editFileOf) });
     note(t("editOpened", { n: items.length, app: editorName() }));
@@ -2525,7 +2525,7 @@ function renderBigPins() {
   bigHint.replaceChildren(h("p", {}, t(list.length ? "bigNoPoints" : "emptyFilter")));
   // Photos without a position are only in the strip; the map says so.
   bigNote.hidden = !without || !state.facts.size;
-  bigNote.textContent = without ? t("bigWithout", { n: num(without) }) : "";
+  bigNote.textContent = without ? t("bigWithout", { n: without }) : "";
 }
 
 async function phoneDialog() {
@@ -2681,7 +2681,7 @@ async function fixDialog(scope) {
   draw();
   let reopen = null;
   await dialog(".big", h("h2", {}, t("fixTitle")), h("p.dim", {}, t("fixText")),
-    some && ((d) => h("div.set", {}, h("b", {}, t("fixFor")), segment([["folder", t("fixForFolder", { n: num(state.items.length) })], ["selected", t("fixForSelected", { n: num(state.selected.size) })]], scope, (v) => {
+    some && ((d) => h("div.set", {}, h("b", {}, t("fixFor")), segment([["folder", t("fixForFolder", { n: state.items.length })], ["selected", t("fixForSelected", { n: state.selected.size })]], scope, (v) => {
       if (v === scope) return;
       reopen = v;
       d.close();
@@ -2871,12 +2871,12 @@ function zoneAction() {
   const lacking = (items) => items.filter((i) => plansOf(i).some((p) => p.zone.state === "off"));
   const some = state.selected.size > 0, target = lacking(some ? [...state.selected] : state.items);
   const one = state.folders.length < 2 && state.zone, zone = one ? state.zone.id.replaceAll("_", " ") : "";
-  const text = (key) => t(key + (one ? "" : "Own"), { n: num(target.length), zone });
+  const text = (key) => t(key + (one ? "" : "Own"), { n: target.length, zone });
   return h("div.zone-add", {},
     target.length
       ? h("button.btn.small.with-icon", { type: "button", title: t("addZonesTip"), onclick: () => addZone(target) }, icon("clock"), text(some ? "zoneAddSel" : "zoneAddAll"))
       : h("small", {}, t(some ? "zoneAddNoneSel" : state.facts.size ? "zoneAddNone" : "zoneAddWait")),
-    state.zoneFor.size ? h("small", {}, t("zoneAddComing", { n: num(state.items.filter((i) => i.files.some((f) => state.zoneFor.has(f))).length) }), " ", h("button.link", { type: "button", onclick: forgetZones }, t("zoneAddForget"))) : "");
+    state.zoneFor.size ? h("small", {}, t("zoneAddComing", { n: state.items.filter((i) => i.files.some((f) => state.zoneFor.has(f))).length }), " ", h("button.link", { type: "button", onclick: forgetZones }, t("zoneAddForget"))) : "");
 }
 function addZone(items) {
   setPositions(() => filesOf(items).forEach((f) => state.plan.get(f)?.zone.state === "off" && state.zoneFor.add(f)));
@@ -2981,8 +2981,8 @@ function renderPreview() {
   previewGrip.title = previewGrip.ariaLabel = t("previewHeight");
   previewPart.style.setProperty("--preview-h", fitPreview(settings.previewHeight || PREVIEW.normal) + "px");
   const item = previewItem(), n = state.selected.size;
-  previewCap.replaceChildren(...(item ? [h("b", {}, item.name), n > 1 ? h("span.dim", {}, t("previewOf", { n: num(n) })) : "",
-    h("button.btn.small.edit-cap", { type: "button", title: editLabel() + " (Ctrl+E)", onclick: editSelected }, icon("pencil"), n > 1 ? t("editN", { n: num(n) }) : t("edit"))] : []));
+  previewCap.replaceChildren(...(item ? [h("b", {}, item.name), n > 1 ? h("span.dim", {}, t("previewOf", { n })) : "",
+    h("button.btn.small.edit-cap", { type: "button", title: editLabel() + " (Ctrl+E)", onclick: editSelected }, icon("pencil"), n > 1 ? t("editN", { n }) : t("edit"))] : []));
   if (folded("p:preview") || (item === previewShown && generation === previewGen)) return;
   previewShown = item;
   previewGen = generation;
@@ -3088,7 +3088,7 @@ function renderPanel() {
       h("div.row", {},
         h("button.btn.small", { disabled: ![...state.selected].some(pointOf), onclick: removePoints }, t("removePoint")),
         files.some((f) => state.positions.has(f)) && h("button.btn.small", { onclick: forgetPoints }, t("undoPoint")))] : [h("small", {}, t("mapHelp"))]));
-    if (n && mode === "place") tools.prepend(h("small", {}, t("mapHelpSel", { n: n })));
+    if (n && mode === "place") tools.prepend(h("small", {}, t("mapHelpSel", { n })));
   }
   renderSpots();
   renderTarget();
@@ -3615,13 +3615,13 @@ function renderStatus() {
   const bar = $("main").querySelector(".status-bar");
   if (!bar) return;
   const shown = visible().length, all = state.items.length, n = state.selected.size;
-  bar.querySelector(".sb-count").textContent = [shown === all ? t("photos", { n: num(all) }) : t("sb_shown", { some: num(shown), all: num(all) }), n ? t("selected", { n: num(n) }) : ""].filter(Boolean).join(" · ");
+  bar.querySelector(".sb-count").textContent = [shown === all ? t("photos", { n: all }) : t("sb_shown", { some: num(shown), all: num(all) }), n ? t("selected", { n }) : ""].filter(Boolean).join(" · ");
   const read = state.facts.size > 0, { noZone, wrong, noPoint } = tabCounts();
   const go = (tab, chip) => () => { setTab(tab); state.filter = chip; renderMain(); update(); };
   bar.querySelector(".sb-missing").replaceChildren(...(!read ? [] : [
-    wrong ? h("button.link.warn", { type: "button", title: t("sb_goTime"), onclick: () => { setTab("time"); select(wrongZones(), wrongZones()[0]); } }, icon("alert"), t("st_wrong", { n: num(wrong) })) : "",
-    noZone ? h("button.link.warn", { type: "button", title: t("sb_goTime"), onclick: go("time", "zone") }, icon("clock"), t("st_noZone", { n: num(noZone) })) : "",
-    noPoint ? h("button.link.warn", { type: "button", title: t("sb_goPlace"), onclick: go("place", "point") }, icon("pin"), t("st_noPoint", { n: num(noPoint) })) : "",
+    wrong ? h("button.link.warn", { type: "button", title: t("sb_goTime"), onclick: () => { setTab("time"); select(wrongZones(), wrongZones()[0]); } }, icon("alert"), t("st_wrong", { n: wrong })) : "",
+    noZone ? h("button.link.warn", { type: "button", title: t("sb_goTime"), onclick: go("time", "zone") }, icon("clock"), t("st_noZone", { n: noZone })) : "",
+    noPoint ? h("button.link.warn", { type: "button", title: t("sb_goPlace"), onclick: go("place", "point") }, icon("pin"), t("st_noPoint", { n: noPoint })) : "",
     !wrong && !noZone && !noPoint ? h("span.ok", {}, icon("check"), t("sb_allOk")) : ""]));
 }
 
@@ -3629,7 +3629,7 @@ function renderStatus() {
 function renderTabs() {
   const bar = $("tabs");
   const read = state.facts.size > 0 && !!state.folder, { all, noZone, wrong, noPoint } = tabCounts();
-  const text = all.n ? [all.fixes && t("getFix", { n: num(all.fixes) }), all.zones && t("getZone", { n: num(all.zones) }), all.points && t("getPoint", { n: num(all.points) })].filter(Boolean).join(", ") : read ? t(writeTimer || writing ? "writingNow" : "nothingToSave") : "";
+  const text = all.n ? [all.fixes && t("getFix", { n: all.fixes }), all.zones && t("getZone", { n: all.zones }), all.points && t("getPoint", { n: all.points })].filter(Boolean).join(", ") : read ? t(writeTimer || writing ? "writingNow" : "nothingToSave") : "";
   const timeLeft = wrong ? t("st_wrong", { n: wrong }) : noZone ? t("st_noZone", { n: noZone }) : all.zones + all.fixes ? t("st_zoneComing", { n: all.zones + all.fixes }) : t("st_timeOk");
   const pointLeft = noPoint ? t("st_noPoint", { n: noPoint }) : all.points ? t("st_pointComing", { n: all.points }) : t("st_pointOk");
   const now = mode;
@@ -3670,7 +3670,7 @@ function issuesBox(title, issues, isOpen) {
   const most = 500;
   return h("details.issues", { open: isOpen }, h("summary", {}, title), h("ul", {},
     issues.slice(0, most).map(([path, why]) => h("li", { title: path }, baseName(path), h("div.dim", {}, why))),
-    issues.length > most && h("li.dim", {}, t("more", { n: num(issues.length - most) }))));
+    issues.length > most && h("li.dim", {}, t("more", { n: issues.length - most }))));
 }
 
 /** `only`: just the selected photos, when they are not all that would change. */
@@ -3710,14 +3710,14 @@ async function review(only = false) {
   cover(
     h("div.review", {},
       h("div.row", {}, h("h1", {}, t("reviewTitle")), h("span.review-folder", { title: state.folder }, icon("folder"), baseName(state.folder)), h("div.gap"),
-        chosen > 0 && chosen < every && segment([[false, t("reviewAll", { n: num(every) })], [true, t("reviewSelected", { n: num(chosen) })]], only, review, t("reviewTitle"))),
+        chosen > 0 && chosen < every && segment([[false, t("reviewAll", { n: every })], [true, t("reviewSelected", { n: chosen })]], only, review, t("reviewTitle"))),
       h("p.dim", {}, t("backupNote") + (list.some((p) => p.sidecar) ? " " + t("rawNote") : "")),
       state.zoneFor.size && state.hints.length ? h("div.box", {}, state.hints.map((x) => h("div", {}, state.folders.length > 1 && h("b", {}, baseName(x.folder) + ": "), hintText(x)))) : "",
       issuesBox(t("leftOut", { n: skipped.length }), skipped, false) ?? "",
       rows),
     h("div.foot", {}, h("p"), h("div.actions", {},
       h("button.btn", { onclick: () => cover() }, t("back")),
-      h("button.btn.primary", { title: t("filesN", { n: num(list.length) }), onclick: save }, t("saveN", { n: photos })))));
+      h("button.btn.primary", { title: t("filesN", { n: list.length }), onclick: save }, t("saveN", { n: photos })))));
 }
 
 function busy(phase) {
@@ -3883,8 +3883,8 @@ async function openSettings(section) {
       ["keywords", [
         line("kwView", segment([["type", t("kv_type")], ["tree", t("kv_tree")]], s.keywordView || "type", async (v) => { await change({ keywordView: v }); draw(); renderKeywords(); }, t("s_kwView")), "s_kwView_hint"),
         line("keywords", keywordLibrary(), "s_kw_hint")]],
-      ["texts", [line("copyright", h("input.set-input", { type: "text", id: "set-copyright", value: s.copyright ?? "", placeholder: t("s_copyright_ph"), "aria-label": t("s_copyright"),
-        onchange: async (e) => { await change({ copyright: e.target.value.trim() }); renderTexts(); } }), "s_copyright_hint")]],
+      ["texts", [line("copyright", h("input.set-input", { type: "text", id: "set-copyright", value: s.copyright?.trim() ? s.copyright : "© ", placeholder: t("s_copyright_ph"), "aria-label": t("s_copyright"),
+        onchange: async (e) => { await change({ copyright: copyrightOf(e.target.value) }); renderTexts(); } }), "s_copyright_hint")]],
       ["saving", [
         line("time", h("label.check", {}, h("input", { type: "checkbox", checked: s.keepTime, onchange: (e) => change({ keepTime: e.target.checked }) }), h("span", {}, t("s_time_check")))),
         line("backups", saves),
@@ -4111,6 +4111,25 @@ async function askHome() {
   await change({ defaultZone: home, homeAsked: true });
 }
 
+/** The copyright text: "©" with the name after it. Only the sign means none. */
+const copyrightOf = (text) => {
+  const v = text.trim();
+  return v === "©" ? "" : v;
+};
+
+/** Once, also for users of older versions without a copyright: who takes the photos. Fills the copyright in the settings, never in photos. */
+async function askAuthor() {
+  let name = "";
+  const input = h("input.set-input", { type: "text", id: "author-name", placeholder: t("authorName"), "aria-label": t("authorName"), autocomplete: "name",
+    oninput: (e) => (name = e.target.value) });
+  const answer = await dialog(".author", h("h2", {}, t("authorTitle")), h("p.dim", {}, t("authorText")),
+    h("form", { method: "dialog", style: "margin:14px 0 4px", onsubmit: (e) => { e.preventDefault(); e.target.closest("dialog").close("yes"); } }, input),
+    (d) => h("div.actions", {}, h("button.btn", { type: "button", onclick: () => d.close("no") }, t("authorSkip")), h("button.btn.primary", { type: "button", onclick: () => d.close("yes") }, t("authorSave"))));
+  // A name typed with its own sign keeps it once.
+  const own = name.trim().replace(/^(©|\(c\))\s*/i, "");
+  await change({ authorAsked: true, ...(answer === "yes" && own ? { copyright: "© " + own } : {}) });
+}
+
 /* ---------- start ---------- */
 
 function render() {
@@ -4149,6 +4168,7 @@ startSplit();
 startMap();
 render();
 if (!settings.homeAsked) await askHome();
+if (!settings.authorAsked && !settings.copyright?.trim()) await askAuthor();
 if (settings.folder) await open(settings.folder).catch(() => {});
 checkUpdate();
 if (await invoke("crashed").catch(() => false)) note(t("rp_crashed"), [t("rp_button"), () => reportProblem(true)]);

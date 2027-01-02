@@ -247,6 +247,13 @@ try {
   check((await count("dialog.home")) === 1, "the first start asks where home is");
   await js("document.querySelector('dialog.home .btn.primary').click()");
   await expect("and remembers it was asked", async () => (await command("set_settings", { change: {} })).ok?.homeAsked, true);
+  // Then once who takes the photos: the name becomes the copyright in the settings, never in photos by itself.
+  for (const end = Date.now() + 15000; !(await count("dialog.author")) && Date.now() < end; ) await sleep(100);
+  check((await count("dialog.author")) === 1, "the first start asks who takes the photos");
+  await js("const i = document.querySelector('#author-name'); i.value = 'Jana Nováková'; i.dispatchEvent(new Event('input')); document.querySelector('dialog.author .btn.primary').click()");
+  await expect("the name becomes the copyright with its sign", async () => { const s = (await command("set_settings", { change: {} })).ok; return [s?.authorAsked, s?.copyright]; }, [true, "© Jana Nováková"]);
+  // The tests below start without a copyright of one's own.
+  await command("set_settings", { change: { copyright: "" } });
   for (const end = Date.now() + 15000; !(await count(".tour")) && Date.now() < end; ) await sleep(100);
   check((await count(".tour")) === 1, "the tour starts by itself the first time");
   await key("Escape");
