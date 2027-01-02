@@ -1061,8 +1061,9 @@ try {
   await command("set_settings", { change: { copyright: "© 2027 Martin" } });
   await js("location.reload()");
   await expect("the photos are open again", () => count(".photo"), 3);
+  await js("document.activeElement?.blur()");
   await key("a", { ctrlKey: true });
-  await expect("several photos show what they share", () => js("return [document.querySelector('#text-title').value, document.querySelector('#text-title').placeholder]"), ["", "různé"]);
+  await expect("several photos show what they share", () => js("return [document.querySelector('#text-title')?.value, document.querySelector('#text-title')?.placeholder]"), ["", "různé"]);
   await js("document.querySelector('#my-copyright').click()");
   await expect("my copyright goes to every selected photo with one click", () => [own("-XMP-dc:Rights", "a.jpg", cull), own("-XMP-dc:Rights", "b.jpg", cull), fs.existsSync(path.join(cull, "c.xmp")) && own("-XMP-dc:Rights", "c.xmp", cull)], ["© 2027 Martin", "© 2027 Martin", "© 2027 Martin"], 20000);
   await expect("the title stays", () => own("-XMP-dc:Title", "a.jpg", cull), "Západ slunce");
