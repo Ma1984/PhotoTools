@@ -611,7 +611,9 @@ try {
   await tick("Kos");
   await expect("a tick gives the keyword to all selected photos", async () => (await tree()).includes("Kos ✓"), true);
   await tick("Kos");
-  await expect("and another takes it from all", async () => (await tree()).includes("Kos"), true);
+  await expect("and another takes it from all", async () => (await tree()).includes("Kos") && !(await js("return document.querySelector('.save .btn.primary').disabled === false")), true);
+  await sleep(300);
+  await expect("and it stays taken", async () => (await tree()).includes("Kos"), true);
   await expect("nothing waits to be saved", () => js("return document.querySelector('.save .btn.primary').disabled"), true);
   await look(".kw-tree-find input", "kos");
   await expect("the tree can be searched", tree, ["Zvířata •", "Ptáci •", "Kos"]);
