@@ -13,7 +13,7 @@ use crate::folder::{self, sidecar, Kind};
 use crate::{Error, Point, Result};
 
 /// Grows when the index stores something new; an older index is then read again.
-const VERSION: u32 = 4;
+const VERSION: u32 = 5;
 /// The index is stored after this many files, so that an interrupted scan goes on where it stopped.
 const STEP: usize = 3000;
 
@@ -30,6 +30,12 @@ pub struct Entry {
     utc: bool,
     bad: bool,
     keywords: Vec<String>,
+    /// The file has a copyright, an author, a title or description; for the check of the archive.
+    rights: bool,
+    author: bool,
+    text: bool,
+    rating: u8,
+    flag: i8,
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
@@ -53,6 +59,13 @@ pub struct FolderSum {
     pub position: usize,
     pub zone: usize,
     pub date: usize,
+    /// Photos without a copyright, an author, a title or description, keywords, stars; and rejected ones.
+    pub rights: usize,
+    pub author: usize,
+    pub text: usize,
+    pub keywords: usize,
+    pub rating: usize,
+    pub rejected: usize,
 }
 
 #[derive(Debug, Default, Serialize)]
@@ -106,6 +119,11 @@ fn entry(f: Facts, state: States) -> Entry {
         utc: f.video_clock && f.offset.is_none(),
         bad: f.error.is_some(),
         keywords: f.keywords,
+        rights: !f.rights.trim().is_empty(),
+        author: f.author.as_deref().is_some_and(|a| !a.trim().is_empty()),
+        text: !f.title.trim().is_empty() || !f.description.trim().is_empty(),
+        rating: f.rating,
+        flag: f.flag,
         path: f.path,
     }
 }
@@ -199,6 +217,14 @@ impl Library {
             s.position += miss(|e| e.point.is_some());
             s.zone += miss(|e| e.zone || e.taken.is_none());
             s.date += miss(|e| e.taken.is_some());
+            // A text, keywords or stars in any file of the photo are enough, as the grid shows them.
+            let lacks = |has: fn(&Entry) -> bool| (i.iter().any(|e| !e.bad) && !i.iter().any(has)) as usize;
+            s.rights += lacks(|e| e.rights);
+            s.author += lacks(|e| e.author);
+            s.text += lacks(|e| e.text);
+            s.keywords += lacks(|e| !e.keywords.is_empty());
+            s.rating += lacks(|e| e.rating > 0);
+            s.rejected += i.iter().any(|e| e.flag < 0) as usize;
         }
         sums.into_values().collect()
     }

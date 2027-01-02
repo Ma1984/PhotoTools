@@ -58,7 +58,7 @@ for (const [i, kind] of ["forest", "hills", "sea"].entries()) for (let j = 0; j 
 
 const config = path.join(dir, "config");
 fs.mkdirSync(config);
-const settings = (dark) => ({ language: "en", dark, defaultZone: "Europe/Prague", homeAsked: true, tourShown: true, checkUpdates: false, favorites: [trip, home, sea], folder: trip, mode: "view", thumbSize: 190 });
+const settings = (dark) => ({ language: "en", dark, defaultZone: "Europe/Prague", homeAsked: true, authorAsked: true, tourShown: true, checkUpdates: false, favorites: [trip, home, sea], folder: trip, mode: "view", thumbSize: 190 });
 fs.writeFileSync(path.join(config, "config.json"), JSON.stringify(settings(false)));
 const env = { ...process.env, PHOTOTOOLS_DIR: config };
 const win = process.platform === "win32";
@@ -158,7 +158,6 @@ async function shot(name, wait = 1500) {
   fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(await page.png(), "base64"));
   console.log("shot  " + name);
 }
-const tab = async (name) => { await js("document.querySelector('[data-tab=' + arguments[0] + ']').click()", name); await sleep(600); };
 const select = (names) => js(`const want = arguments[0];
   [...document.querySelectorAll('.photo')].filter((p) => want.includes(p.querySelector('.name').textContent.trim())).forEach((e, i) => {
     const r = e.getBoundingClientRect(), p = { bubbles: true, button: 0, ctrlKey: i > 0, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 };
@@ -179,12 +178,18 @@ try {
   for (const word of ["Mountains", "Lake"]) { await js("[...document.querySelectorAll('.fp [data-filter=keyword]')].find((b) => b.innerText.includes(arguments[0]))?.click()", word); await sleep(400); }
   await shot("filters");
   await js("[...document.querySelectorAll('button')].find((b) => b.innerText.trim() === 'Clear filters')?.click()");
-  await tab("time");
+  // The date and time of the selected photos; the panel scrolls to it.
   await select(["P70012.JPG", "P70013.JPG", "P70014.JPG"]);
+  await js("document.querySelector('.time-part')?.scrollIntoView({ block: 'start' })");
   await shot("time");
-  await tab("place");
   await select(["P70009.JPG", "P70010.JPG"]);
+  await js("document.querySelector('.part.place')?.scrollIntoView({ block: 'start' })");
   await shot("position", 5000);
+  // Fixing the whole folder, with every change listed before saving.
+  await js("document.querySelector('#fix-folder').click()");
+  await until("What will change");
+  await shot("fix-folder", 2500);
+  await js("[...document.querySelectorAll('.fix-head button')].pop().click()");
   await command("open_folder", { path: root, subfolders: false });
   await command("set_settings", { change: { folder: root, mode: "overview" } });
   await js("location.reload()");
@@ -194,10 +199,11 @@ try {
   await command("open_folder", { path: trip, subfolders: false });
   await command("set_settings", { change: { folder: trip } });
   // The dark theme takes the colours of Lightroom.
-  await command("set_settings", { change: { dark: true, mode: "place" } });
+  await command("set_settings", { change: { dark: true, mode: "view" } });
   await js("location.reload()");
   await until("P70");
   await select(["P70000.JPG", "P70001.JPG", "P70002.JPG", "P70003.JPG", "P70004.JPG"]);
+  await js("document.querySelector('.part.place')?.scrollIntoView({ block: 'start' })");
   await shot("position-dark", 5000);
 } finally {
   await page?.close();

@@ -35,6 +35,8 @@ pub struct Settings {
     pub home_asked: bool,
     /// The tour of the app started once by itself.
     pub tour_shown: bool,
+    /// The user was asked once who took the photos, for the copyright.
+    pub author_asked: bool,
     pub spots: Vec<Spot>,
     /// Photos stand in the order in which they were taken, not by name.
     pub by_time: bool,
@@ -52,8 +54,11 @@ pub struct Settings {
     pub copyright: String,
     /// The folder last shown on the map of photos.
     pub map_folder: String,
-    /// The tab the window was left in: `view`, `time` or `place`.
+    /// The page the window was left on: `view`, or `overview` for the check of the archive.
     pub mode: String,
+    /// What the check of the archive, the status line and the filter "Missing" look for:
+    /// `point`, `zone`, `rights`, `author`, `text`, `keywords`, `rating`, `rejected`.
+    pub watch: Vec<String>,
     /// The view shows the photos on a large map instead of a grid.
     pub view_map: bool,
     /// Asks GitHub once at start whether a newer version is out.
@@ -147,6 +152,7 @@ impl Default for Settings {
             library: vec![],
             home_asked: false,
             tour_shown: false,
+            author_asked: false,
             spots: vec![],
             by_time: false,
             phone_library: false,
@@ -157,6 +163,7 @@ impl Default for Settings {
             copyright: String::new(),
             map_folder: String::new(),
             mode: "view".into(),
+            watch: vec!["point".into(), "zone".into(), "rights".into()],
             view_map: false,
             saved_filters: vec![],
             sort: String::new(),
