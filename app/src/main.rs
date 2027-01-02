@@ -757,7 +757,7 @@ fn learn_from_folder(window: AppHandle, app: State<App>, start: Option<String>) 
 /// Saves the library in the format that Lightroom Classic imports.
 #[tauri::command(async)]
 fn export_keywords(window: AppHandle, app: State<App>) -> Result<Option<PathBuf>, Fail> {
-    let Some(path) = window.dialog().file().add_filter("Lightroom", &["txt"]).set_file_name("PhotoTools keywords.txt").blocking_save_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let Some(path) = window.dialog().file().add_filter("Lightroom", &["txt"]).set_file_name("Stopa keywords.txt").blocking_save_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
     std::fs::write(&path, keywords::export(&app.settings().keywords)).map_err(|e| json!({ "code": "io", "path": path, "text": e.to_string() }))?;
     Ok(Some(path))
 }
@@ -817,7 +817,7 @@ fn check_update() -> Result<update::Release, Fail> {
     let url = std::env::var("PHOTOTOOLS_UPDATE_URL").unwrap_or_else(|_| update::LATEST.into());
     let http: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(10)))
-        .user_agent(concat!("PhotoTools/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Stopa/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     let answer = http.get(&url).header("Accept", "application/vnd.github+json").call().and_then(|mut r| r.body_mut().read_to_string()).map_err(internal)?;
@@ -870,6 +870,8 @@ fn main() {
             // Tests keep everything in a folder of their own.
             let test = std::env::var_os("PHOTOTOOLS_DIR").map(PathBuf::from);
             let test_trash = test.as_ref().map(|d| d.join("trash"));
+            // The folders keep the old name of the program (PhotoTools), so that settings, favorites, keywords
+            // and caches of earlier versions stay. The identifier in tauri.conf.json stays for the same reason.
             let config = test.clone().map_or_else(|| app.path().config_dir().map(|d| d.join("PhotoTools")), Ok)?;
             let data = test.map_or_else(|| app.path().local_data_dir().map(|d| d.join("PhotoTools")), Ok)?;
             let store = Store { path: config.join("config.json"), old: Some(config.join("settings.json")) };

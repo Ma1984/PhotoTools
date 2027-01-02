@@ -234,7 +234,7 @@ async function mark(name) {
 
 try {
   page = await (win ? devtools() : webdriver());
-  await until("PhotoTools");
+  await until("Stopa");
   // The first start asks for home once.
   for (const end = Date.now() + 30000; !(await count("dialog.home")) && Date.now() < end; ) await sleep(100);
   check((await count("dialog.home")) === 1, "the first start asks where home is");
@@ -275,7 +275,7 @@ try {
   await shot("keys");
   check((await text()).includes("Start the tour"), "help offers the tour");
   await js("document.querySelector('#tour-start').click()");
-  await until("Welcome to PhotoTools");
+  await until("Welcome to Stopa");
   check((await count("dialog[open]")) === 0, "the tour replaces the help");
   const tourSteps = async () => { const ids = []; for (let i = 0; i < 20 && (await count(".tour")); i++) { ids.push(await js("return document.querySelector('.tour-bubble').dataset.step")); await key("ArrowRight"); await sleep(50); } return ids; };
   await key("ArrowRight");
@@ -386,7 +386,7 @@ try {
   await key("F1");
   await until("Start the tour");
   await js("document.querySelector('#tour-start').click()");
-  await until("Welcome to PhotoTools");
+  await until("Welcome to Stopa");
   await key("a", { ctrlKey: true });
   check((await count(".photo[aria-selected=true]")) === 0, "keys do not reach the window during the tour");
   for (let i = 0; i < 14 && (await js("return document.querySelector('.tour-bubble').dataset.step")) !== "keywords"; i++) await key("ArrowRight");

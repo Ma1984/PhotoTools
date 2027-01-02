@@ -1,23 +1,25 @@
-# PhotoTools
+# Stopa
+
+_Formerly PhotoTools (until 0.16)._
 
 Adds what cameras leave out: the **time zone** and the **position** of photos and videos.
 
-Cameras store the time without saying where it applies, so photos from a journey sort wrongly next to those from a phone. PhotoTools fills in the zone, corrects a clock that was wrong, and puts photos on a map. It never changes anything else.
+Cameras store the time without saying where it applies, so photos from a journey sort wrongly next to those from a phone. Stopa fills in the zone, corrects a clock that was wrong, and puts photos on a map. It never changes anything else.
 
-It is a companion to photo editors that lack these things, such as Lightroom with local folders, which has no map of the whole collection and only a flat list of keywords. PhotoTools also adds **keywords** in a tree, as Lightroom Classic does.
+It is a companion to photo editors that lack these things, such as Lightroom with local folders, which has no map of the whole collection and only a flat list of keywords. Stopa also adds **keywords** in a tree, as Lightroom Classic does.
 
 A desktop app for Windows and Linux in English and Czech, with a light and a dark theme.
 
-**Download:** the [latest release](../../releases/latest). On Windows unpack the zip and run `PhotoTools.exe`; ExifTool is included. The program is not signed, so Windows may warn about an unknown publisher.
+**Download:** the [latest release](../../releases/latest). On Windows unpack the zip and run `Stopa.exe`; ExifTool is included. The program is not signed, so Windows may warn about an unknown publisher.
 
 ## How it works
 
 1. **Open a folder.** Every photo shows its time zone and whether it has a position. A raw file and its JPEG are one photo.
 2. **Set the zone** of the folder, for example `Asia/Kolkata`. Subfolders take it over, unless they have their own; with *With subfolders* each subfolder is listed with its zone and can get another one. A zone taken over from a parent folder never questions a zone that a photo already has, and where phone photos of a subfolder show another zone, nothing is added until you choose. Each photo gets the offset that applied at that place when it was taken. With `Europe/Prague`, photos from January get +01:00 and photos from July +02:00; EXIF stores this offset, not the name of the zone.
-3. **Place photos on the map**: drag them there, right-click the place, or look for a city or coordinates. Cities are known in many languages and need no network. All photos without a position can be dragged at once. Photos in a larger selection that already have a position keep it, unless you say otherwise. Or let PhotoTools match them with photos taken at the same time by your phone, from one folder or from all favorite folders.
+3. **Place photos on the map**: drag them there, right-click the place, or look for a city or coordinates. Cities are known in many languages and need no network. All photos without a position can be dragged at once. Photos in a larger selection that already have a position keep it, unless you say otherwise. Or let Stopa match them with photos taken at the same time by your phone, from one folder or from all favorite folders.
 4. **Review and save.** The list shows every change before anything is written.
 
-If photos were taken where the clock shows something else than the zone of the folder, PhotoTools says so. The choice stays yours.
+If photos were taken where the clock shows something else than the zone of the folder, Stopa says so. The choice stays yours.
 
 **Order by time** shows the photos as a phone or a photo service will sort them: by the moment they were taken, whatever the time zone, with the changes you are about to save.
 
@@ -41,7 +43,7 @@ If photos were taken where the clock shows something else than the zone of the f
 - **the time of another zone**, for example from home: 08:30 +02:00 becomes 12:00 +05:30
 - **a wrong time**: move it by hand, or set the right time of one photo and the others move by the same difference
 
-No phone photo and no position is needed. If there are positions, PhotoTools also points out photos whose zone does not fit their place.
+No phone photo and no position is needed. If there are positions, Stopa also points out photos whose zone does not fit their place.
 
 ## Map of photos
 
@@ -103,6 +105,8 @@ A power failure cannot be tested this way: data are written out to the disk befo
 |---|---|---|
 | Settings | `%APPDATA%\PhotoTools\config.json` | `~/.config/PhotoTools/config.json` |
 | Backups and caches | `%LOCALAPPDATA%\PhotoTools` | `~/.local/share/PhotoTools` |
+
+The folders keep the old name PhotoTools, so that nothing is lost after the rename.
 
 The map comes from OpenStreetMap or OpenTopoMap, so the part of the map on the screen is known to them. Photos never leave the computer.
 
