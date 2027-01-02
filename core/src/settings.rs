@@ -78,8 +78,13 @@ pub struct Settings {
     pub side_split: f64,
     /// The line under a thumbnail in the view: `exposure`, `camera`, `date`, `keywords` or `none`.
     pub thumb_info: String,
-    /// What a double click on a photo does: `loupe` shows it large, `open` opens it in its program.
+    /// What a double click on a photo does: `loupe` shows it large, `open` opens it in its program,
+    /// `edit` opens it in the editor below.
     pub double_click: String,
+    /// The program that the user chose to edit photos in, such as Photoshop; empty when none.
+    pub editor: String,
+    /// Of a raw file and its JPEG, the editor gets the raw file.
+    pub edit_raw: bool,
 }
 
 /// A saved filter: the values of the filters, and the chip and tab it belongs to.
@@ -145,6 +150,8 @@ impl Default for Settings {
             side_split: 0.42,
             thumb_info: "exposure".into(),
             double_click: "loupe".into(),
+            editor: String::new(),
+            edit_raw: true,
             check_updates: true,
             skip_version: String::new(),
         }

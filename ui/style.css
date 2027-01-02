@@ -682,7 +682,7 @@ dialog.archive[open] { display: flex; flex-direction: column; gap: 10px; }
 .preview-grip { height: 8px; margin: -4px 0; cursor: row-resize; border-radius: 4px; position: relative; }
 .preview-grip::after { content: ""; position: absolute; left: 50%; top: 3px; width: 36px; height: 3px; margin-left: -18px; border-radius: 2px; background: var(--line); }
 .preview-grip:hover::after { background: var(--accent); }
-.preview-cap { display: flex; gap: 8px; align-items: baseline; font-size: 13px; min-height: 1.5em; }
+.preview-cap { display: flex; gap: 8px; align-items: center; font-size: 13px; min-height: 1.5em; }
 .preview-cap b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .details-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: -4px; }
 .part[data-fold] h2 { cursor: pointer; display: flex; align-items: center; gap: 6px; }
@@ -730,3 +730,9 @@ dialog.big.settings { width: 820px; max-width: calc(100vw - 40px); }
 .set-section .set { grid-template-columns: 150px 1fr; }
 .set-select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; max-width: 100%; }
 .set-section:last-child { min-height: 100%; }
+
+/* Edit in the chosen program. */
+.edit-top { margin-right: 6px; }
+.edit-cap { display: inline-flex; align-items: center; gap: 5px; margin-left: auto; }
+.edit-cap svg { width: 13px; height: 13px; }
+.editor-name { font-weight: 600; margin-right: 6px; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
