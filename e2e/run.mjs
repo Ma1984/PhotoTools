@@ -294,6 +294,22 @@ try {
   await expect("without a folder the tour asks to open one", tourSteps, ["welcome", "folders", "tabs", "first", "help"]);
   check((await count(".tour")) === 0, "the last step ends the tour");
   await until("Every photo with its time zone");
+  // Reporting a problem: a form that opens a GitHub issue in the browser, without names of files.
+  for (let i = 0; i < 20 && !(await count("#report-problem")); i++) { await key("F1"); await sleep(150); }
+  await js("document.querySelector('#report-problem').click()");
+  await until("Add technical details");
+  check((await count("dialog.report")) === 1, "help opens the form to report a problem");
+  const tech = await js("return document.querySelector('.rp-tech').value");
+  check(tech.includes("ExifTool") && tech.includes("PhotoTools "), "the report says which versions run");
+  await shot("report");
+  await js("document.querySelector('#rp-send').click()");
+  await until("Write what is wrong in one line.");
+  check((await count("dialog.report")) === 1, "a report needs a title");
+  await key("Escape");
+  const info = (await command("report_info", { log: ["12:00:00 save_failed: C:\\Users\\jana\\Pictures\\IMG_1.JPG: locked", "read /home/jana/Fotky/a.orf failed"] })).ok;
+  check(JSON.stringify(info.log) === JSON.stringify(["12:00:00 save_failed: <path>: locked", "read <path> failed"]), "names of photos and folders stay out of the report");
+  check((await command("crashed")).ok === false, "no crash is reported after a clean start");
+  check((await command("prune_backups")).ok?.sets === 0, "backups can be pruned");
 
   if (process.env.EXIFTOOL) await command("set_settings", { change: { exiftool } });
   await command("open_folder", { path: trip, subfolders: false });

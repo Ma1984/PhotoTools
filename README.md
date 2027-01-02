@@ -1,103 +1,117 @@
 # Shotcase
 
-_Formerly PhotoTools (until 0.16)._
+A small photo and video browser for Windows and Linux, in the spirit of Adobe Bridge. It shows a folder of photos and videos, lets you sort them out with stars, flags, color labels and keywords, and fills in what cameras leave out: the **time zone** and the **position**.
 
-Adds what cameras leave out: the **time zone** and the **position** of photos and videos.
+Shotcase works on your folders as they are. There is no catalog and no import: everything goes into the files themselves, or into `.xmp` sidecars next to raw files, where Lightroom Classic, Lightroom with local folders, Bridge and other programs read it. It never edits the picture itself.
 
-Cameras store the time without saying where it applies, so photos from a journey sort wrongly next to those from a phone. Shotcase fills in the zone, corrects a clock that was wrong, and puts photos on a map. It never changes anything else.
+In English and Czech, with a light and a dark theme.
 
-It is a companion to photo editors that lack these things, such as Lightroom with local folders, which has no map of the whole collection and only a flat list of keywords. Shotcase also adds **keywords** in a tree, as Lightroom Classic does.
+<!-- Screenshot: the View tab with the folder tree and filters on the left, the grid in the middle, the large preview and metadata on the right. -->
+![Shotcase](docs/screenshots/view.png)
 
-A desktop app for Windows and Linux in English and Czech, with a light and a dark theme.
+## Download and first start
 
-**Download:** the [latest release](../../releases/latest). On Windows unpack the zip and run `Shotcase.exe`; ExifTool is included. The program is not signed, so Windows may warn about an unknown publisher.
+Get the [latest release](../../releases/latest).
 
-## How it works
+**Windows 10 and 11:** unpack the zip anywhere and run `Shotcase.exe`. ExifTool is included; nothing is installed. Shotcase is not signed yet, so Windows shows *Windows protected your PC* the first time: click *More info* and then *Run anyway*. The file `SHA256SUMS.txt` of the release lets you check that the download is the one published here.
 
-1. **Open a folder.** Every photo shows its time zone and whether it has a position. A raw file and its JPEG are one photo.
-2. **Set the zone** of the folder, for example `Asia/Kolkata`. Subfolders take it over, unless they have their own; with *With subfolders* each subfolder is listed with its zone and can get another one. A zone taken over from a parent folder never questions a zone that a photo already has, and where phone photos of a subfolder show another zone, nothing is added until you choose. Each photo gets the offset that applied at that place when it was taken. With `Europe/Prague`, photos from January get +01:00 and photos from July +02:00; EXIF stores this offset, not the name of the zone.
-3. **Place photos on the map**: drag them there, right-click the place, or look for a city or coordinates. Cities are known in many languages and need no network. All photos without a position can be dragged at once. Photos in a larger selection that already have a position keep it, unless you say otherwise. Or let Shotcase match them with photos taken at the same time by your phone, from one folder or from all favorite folders.
-4. **Review and save.** The list shows every change before anything is written.
+**Linux:** unpack the archive and run `shotcase`. It needs WebKitGTK 4.1 and ExifTool 13 or newer (on Debian and Ubuntu `libwebkit2gtk-4.1-0` and `libimage-exiftool-perl`; Ubuntu 22.04 ships an older ExifTool, so take the current one from [exiftool.org](https://exiftool.org) and choose it in the settings). Videos open in your player.
 
-If photos were taken where the clock shows something else than the zone of the folder, Shotcase says so. The choice stays yours.
+On the first start Shotcase asks for your home time zone, offers the one of your computer, and shows a short tour, which Help (F1) can start again.
 
-**Order by time** shows the photos as a phone or a photo service will sort them: by the moment they were taken, whatever the time zone, with the changes you are about to save.
+## What it does
 
-| Key | |
-|---|---|
-| Space or double click | Large picture, arrows go on |
-| Ctrl+C, Ctrl+V | Copy a position to other photos |
-| Delete | Remove the position |
-| Alt+1 … Alt+9 | Place at a favorite place |
-| Ctrl+Z, Ctrl+Y | Take back a step that is not saved yet, repeat it |
-| Ctrl+K | Add keywords to the selected photos |
-| Ctrl+Shift+C, Ctrl+Shift+V | Copy the keywords of a photo to other photos |
-| Ctrl+S | Review and save |
-| Right click | All of this and more |
+**Browse.** A folder tree with favorite folders, a grid, a list with columns, or a map. Filters on the left count what the folder holds: stars, flags, labels, kind, camera, lens, ISO, date, keywords, missing zone or position. Several values of one filter can be chosen at once. Filters can be saved under a name. Space shows a photo large; videos play in the window and can be scrubbed by moving the mouse over their thumbnail. A raw file and its JPEG are one photo.
 
-## Correcting the time
+<!-- Screenshot: filter panel with counts and a saved filter. -->
+![Filters](docs/screenshots/filters.png)
 
-*Correct the time* is for photos that a phone or a photo service puts in the wrong order, including photos already exported from an editor. It works for the selected photos, or for the cameras of the folder that you tick, because every camera has its own clock. Say where the photos were taken and what the camera showed:
+**Sort out.** 0 to 5 give stars, P, X and U pick, reject or take the flag away, 6 to 9 give the color labels red, yellow, green and blue, as in Lightroom. Keywords live in a tree like in Lightroom Classic; `Animals > Birds > Blackbird` makes a keyword with its parents, and Ctrl+K gives keywords to all selected photos. The keyword library can be imported from Lightroom Classic and exported back.
 
-- **the right local time**, only the zone in the file is wrong or missing: the time stays and the zone changes
-- **the time of another zone**, for example from home: 08:30 +02:00 becomes 12:00 +05:30
-- **a wrong time**: move it by hand, or set the right time of one photo and the others move by the same difference
+**Time.** Set the time zone of a folder, for example `Asia/Kolkata`, and each photo gets the offset that applied there when it was taken: with `Europe/Prague`, January photos get +01:00 and July photos +02:00. Subfolders take over the zone of their parent unless they have their own. *Correct the time* fixes a camera clock that was wrong or set to another zone, by a fixed difference or from one photo whose right time you know. Only photos without a zone are questioned; a zone a photo already has is never changed unless you correct its time.
 
-No phone photo and no position is needed. If there are positions, Shotcase also points out photos whose zone does not fit their place.
+<!-- Screenshot: the Time tab with the zone of a folder and its subfolders. -->
+![Time](docs/screenshots/time.png)
 
-## Map of photos
+**Position.** Drag photos onto the map, right-click a place, or look for a city or coordinates; cities are known in many languages without a network. Favorite places put photos where you often take them with Alt+1 to Alt+9. Shotcase can also take positions from phone photos taken at the same time. The map of photos shows where the photos of a folder and its subfolders were taken.
 
-See where the photos of a folder were taken, subfolders included. The map starts with the open folder; while it is open, a click on a folder on the left shows the photos of that folder. Click a number to see the photos of that place and to open their folder. The bars below show years and months; a click leaves only those photos on the map. The line at the top says how many photos have a position and opens those that have none.
+<!-- Screenshot: the Position tab with photos on the map. -->
+![Position](docs/screenshots/position.png)
 
-The folders are only read. What was found is remembered, so the next time only new and changed photos are read.
+**Tidy up.** Drag photos to another folder, create, rename and delete folders, and move photos to the trash. Their sidecars (`.xmp`, `.acr`) go with them.
 
-**Favorite places** put the selected photos where you often take them with one click, or with Alt+1 to Alt+9. Save one from the position of a photo, from a found city, or by right-clicking the map with nothing selected; the name of the nearest town is offered. Right-click a place to rename or move it. Their names stay in the settings and are never written to photos.
+## When things are written
 
-## Keywords
-
-Select photos and the panel shows their keywords; one that only some of them have shows how many, and a click gives it to all. Type to add one: the library and the keywords of the folder are offered, and `Animals > Birds > Blackbird` makes a new keyword with its parents. The library can be imported from Lightroom Classic (*Metadata › Export Keywords*) and exported back, in the settings.
-
-Photos get each keyword as a path in `lr:hierarchicalSubject`, which Lightroom Classic reads, and every name on the path in `dc:subject`, which Lightroom with local folders and other programs read. IPTC `Keywords` are rewritten only where a file already has them.
-
-## Stars, flags and color labels
-
-In *View*, 0 to 5 give stars, P, X and U pick, reject or take the flag away, and 6 to 9 give the color labels red, yellow, green and blue, as in Lightroom; purple is in the panel. The same key again takes a label away. Filters find photos by stars and by label.
-
-They are written as Lightroom Classic writes them: `xmp:Rating`, `xmpDM:pick` and `xmpDM:good`, and the label as its English name in `xmp:Label` (`Red`, `Yellow`, `Green`, `Blue`, `Purple`). Lightroom knows a label only by that text, so a Lightroom in another language shows it as a white label. Labels of Bridge and of a Czech or German Lightroom are read as their colors, and are kept until you change them.
-
-## Phones and cameras
-
-Photos of an iPhone (HEIC, HEIF, DNG) keep everything in the file, as Lightroom Classic does with them. Olympus raw files (ORF) get a sidecar. HEIC previews need the system decoder: on Windows the *HEIF Image Extensions* and *HEVC Video Extensions* from the Microsoft Store, on Linux libheif (`heif-dec`). Without them a HEIC photo has no preview, but everything else works.
+- **Small edits are written at once:** stars, flags, labels, keywords and a position set by hand.
+- **Larger changes are reviewed first:** time zones and corrections of the time are listed photo by photo, and written only after you confirm them (Ctrl+S).
+- Shotcase asks before it closes with changes that are not written yet.
 
 ## What is written
 
-| Files | Time zone | Position |
-|---|---|---|
-| JPEG, HEIC, HEIF, TIFF, DNG, PNG | EXIF `OffsetTime`, `OffsetTimeOriginal`, `OffsetTimeDigitized` | EXIF GPS; XMP only if it is already there |
-| MP4, MOV, M4V, 3GP | QuickTime `CreationDate` and XMP `DateTimeOriginal` | XMP, QuickTime `GPSCoordinates` |
-| Raw files (ORF, CR3, NEF, ARW, …) | XMP `DateTimeOriginal`, `DateCreated` in the sidecar `NAME.xmp` | XMP in the sidecar |
+| Files | Time zone | Position | Stars, flags, labels, keywords |
+|---|---|---|---|
+| JPEG, HEIC, HEIF, TIFF, DNG, PNG | EXIF `OffsetTime`, `OffsetTimeOriginal`, `OffsetTimeDigitized` | EXIF GPS; XMP only if it is already there | XMP in the file |
+| MP4, MOV, M4V, 3GP | QuickTime `CreationDate` and XMP `DateTimeOriginal` | XMP, QuickTime `GPSCoordinates` | XMP in the file |
+| Raw files (ORF, CR3, NEF, ARW, RAF, …) | XMP `DateTimeOriginal`, `DateCreated` in the sidecar `NAME.xmp` | XMP in the sidecar | XMP in the sidecar |
 
-- A time zone that a file already has is **never changed**, unless you correct the time of that photo.
-- Correcting the time changes the date of taking and of digitizing with their zones, wherever the file has them: EXIF, XMP and IPTC. The date of the last edit stays.
-- Raw files are **never written**. For Lightroom Classic, use *Metadata › Read Metadata from File* afterwards.
-- Photos without a date, and from the hour that occurs twice when summer time ends, are left out. For the latter you can choose summer or winter time in the settings.
+- Stars, flags and labels are written as Lightroom Classic writes them: `xmp:Rating`, `xmpDM:pick` and `xmpDM:good`, and the label as its English name in `xmp:Label`. A Lightroom in another language shows such a label as white. Labels of Bridge and of a Czech or German Lightroom are read as their colors.
+- Keywords go as paths into `lr:hierarchicalSubject` and as single names into `dc:subject`. IPTC `Keywords` are rewritten only where a file already has them.
+- Raw files are **never written**; only their sidecar is. In Lightroom Classic use *Metadata › Read Metadata from Files* afterwards.
+- Photos without a date, and from the hour that occurs twice when summer time ends, get no zone. For the latter you can choose summer or winter time in the settings.
 - MTS and AVI cannot be written.
+
+## Phones and cameras
+
+Photos of an iPhone (HEIC, HEIF, ProRAW DNG) keep everything in the file, as Lightroom Classic does with them. Shotcase has been used on Olympus and iPhone photos; the tests cover samples of many other cameras (see *Safety*). Reports about other cameras are welcome.
+
+On Windows, HEIC previews need the *HEIF Image Extensions* and iPhone videos (HEVC) the *HEVC Video Extensions* from the Microsoft Store. Without them such a file has no preview or does not play, but everything else works. ProRes videos never play in the window; double-click opens them in their program. On Linux HEIC previews need libheif (`heif-dec`).
 
 ## Safety
 
-- ExifTool writes a **copy** next to the photo. The copy must have the same picture data and the same metadata except for the change you confirmed. Only then does it take the place of the original, in one step.
-- The original goes to the backups, outside the folder with photos. **Any save can be undone**, the latest one also later from the settings. On the same disk a backup needs no copying; it takes the space of the original until you delete it.
+- ExifTool writes a **copy** next to the photo. The copy must have the same picture data and the same metadata except for the change you asked for. Only then does it take the place of the original, in one step.
+- The original goes to the backups, outside the folder with photos. **Any save can be undone**, the latest one also later from the settings. On the same disk a backup needs no copying.
+- **Backups do not grow for ever.** Backups older than 30 days are deleted when Shotcase starts, and the oldest go first when all of them take more than 20 GB; both can be changed in the settings, down to *for ever*. The latest save always stays. Small edits of one photo written at once, such as stars clicked several times, are joined into one backup after a day.
 - A file that changed between the review and the save is left alone. So is a file that changed between a save and its undo.
 - If anything fails, the photo stays as it was and is listed with the reason.
 
 `core/tests/integrity.rs` tries to break this on Windows, Linux and macOS with every change:
 
-- over 50 photos and videos from various cameras are saved and taken back, and compared byte by byte and as decoded pictures
+- over 50 photos and videos from various cameras (the sample files of ExifTool) are saved and taken back, and compared byte by byte and as decoded pictures
 - the program is killed at various moments of saving
 - an ExifTool that cuts files short, changes one byte of the picture, or loses or adds a tag
 - damaged files, write-protected files, strange names, files changed by another program, no room for backups
 
 A power failure cannot be tested this way: data are written out to the disk before a photo is replaced, but the rest is up to the disk.
+
+If your photos sit on a network drive or an external disk, backups are full copies on the disk of your user folder. Keep an eye on their size in the settings, or lower the limit.
+
+## Privacy
+
+Photos never leave your computer. Shotcase connects to the internet only for:
+
+- **map tiles** from OpenStreetMap or OpenTopoMap, so the part of the map on the screen is known to them; tiles are kept for 30 days
+- **the check for a new version** on GitHub at start, which can be turned off in the settings
+
+Nothing else is sent, and there is no tracking.
+
+## Reporting a problem
+
+*Help › Report a problem* (also in the settings, and offered after an error or a crash) opens a short form. Shotcase adds its version, the system, the ExifTool version and the last errors, with names of photos and folders taken out; you see all of it and can change it. The report then opens as a new [issue on GitHub](../../issues) in your browser, where you send it with your GitHub account. Without an account, copy the text and send it another way.
+
+## Keys
+
+| Key | |
+|---|---|
+| Space or double click | Large picture, arrows go on |
+| 0 … 5, P · X · U, 6 … 9 | Stars, flags, color labels |
+| Ctrl+K | Add keywords to the selected photos |
+| Ctrl+Shift+C, Ctrl+Shift+V | Copy the keywords of a photo to other photos |
+| Ctrl+C, Ctrl+V | Copy a position to other photos |
+| Alt+1 … Alt+9 | Place at a favorite place |
+| Ctrl+Z, Ctrl+Y | Take back a step, repeat it |
+| Ctrl+S | Review and write time zones and corrections |
+| F1 | Help, keys and the tour |
+| Right click | All of this and more |
 
 ## Where things are
 
@@ -106,9 +120,7 @@ A power failure cannot be tested this way: data are written out to the disk befo
 | Settings | `%APPDATA%\PhotoTools\config.json` | `~/.config/PhotoTools/config.json` |
 | Backups and caches | `%LOCALAPPDATA%\PhotoTools` | `~/.local/share/PhotoTools` |
 
-The folders keep the old name PhotoTools, so that nothing is lost after the rename.
-
-The map comes from OpenStreetMap or OpenTopoMap, so the part of the map on the screen is known to them. Photos never leave the computer.
+The folders keep the earlier name of the program, PhotoTools, so that settings, favorites, keywords and backups carry over.
 
 ## Development
 

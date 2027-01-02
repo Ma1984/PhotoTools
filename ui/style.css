@@ -755,3 +755,10 @@ dialog.big.settings { width: 820px; max-width: calc(100vw - 40px); }
 .zone-add { display: grid; gap: 4px; justify-items: start; margin-top: 10px; }
 .review-folder { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); font-size: 13px; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .review-folder svg { width: 16px; height: 16px; flex: none; }
+/* Reporting a problem */
+dialog.report { width: 560px; }
+.rp-label { display: grid; gap: 4px; margin: 10px 0; font-weight: 600; }
+.rp-label input, .rp-label textarea { font-weight: 400; width: 100%; box-sizing: border-box; }
+.rp-text { font-family: inherit; font-size: inherit; }
+.rp-tech { margin-top: 6px; font-size: 12px; color: var(--dim); }
+.rp-error { color: var(--warn); min-height: 1em; margin: 4px 0 0; }

@@ -66,9 +66,12 @@ pub struct Summary {
     pub backup: Option<String>,
 }
 
+#[derive(Default)]
 pub struct Options {
     /// Files keep their modification time.
     pub keep_time: bool,
+    /// Small edits written at once: their backups are joined later, see `Backups::prune`.
+    pub quick: bool,
 }
 
 /// A file that disappears unless it was moved to its final place.
@@ -134,6 +137,7 @@ pub fn run(tool: &ExifTool, plan: &[FilePlan], backups: &Backups, opt: &Options,
     let total = folders.values().map(Vec::len).sum();
     let mut out = Summary::default();
     let mut writer = backups.begin();
+    writer.quick = opt.quick;
     let mut done = 0;
     progress(0, total);
     'all: for (dir, files) in folders {

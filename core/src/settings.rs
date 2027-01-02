@@ -84,6 +84,10 @@ pub struct Settings {
     pub show_preview: bool,
     /// How keywords are given to photos: `type` a field with suggestions, `tree` the whole library with check boxes.
     pub keyword_view: String,
+    /// Backups older than this many days are deleted; 0 keeps them for ever.
+    pub backup_days: u32,
+    /// Backups take at most this many gigabytes; the oldest go first. 0 has no limit.
+    pub backup_gb: u32,
 }
 
 /// A saved filter: the values of the filters, and the chip and tab it belongs to.
@@ -160,6 +164,8 @@ impl Default for Settings {
             show_preview: true,
             keyword_view: "type".into(),
             check_updates: true,
+            backup_days: 30,
+            backup_gb: 20,
             skip_version: String::new(),
         }
     }

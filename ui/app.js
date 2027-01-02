@@ -88,7 +88,56 @@ function dialog(kind, ...content) {
 }
 const ask = async (title, text, yes, no, danger) => "yes" === await dialog("", h("h2", {}, title), h("p.dim", {}, text), (d) =>
   h("div.actions", {}, h("button.btn", { onclick: () => d.close("no") }, no), h("button.btn" + (danger ? ".danger" : ""), { onclick: () => d.close("yes") }, yes)));
-const failed = (e) => dialog("", h("h2", {}, t("failed")), h("p", {}, errorText(e)), (d) => h("div.actions", {}, h("button.btn", { onclick: () => d.close() }, "OK")));
+const failed = (e) => {
+  logProblem(e);
+  return dialog("", h("h2", {}, t("failed")), h("p", {}, errorText(e)),
+    (d) => h("div.actions", {}, h("button.btn", { onclick: () => { d.close(); reportProblem(); } }, t("rp_button")), h("button.btn.primary", { autofocus: true, onclick: () => d.close() }, "OK")));
+};
+
+/* ---------- reporting a problem ---------- */
+
+/** The last errors of this run, for a report. Names of files are taken out before anything is shown or sent. */
+const problems = [];
+function logProblem(e, where = "") {
+  const text = e?.code ? `${e.code}${e.text ? ": " + e.text : ""}` : String(e?.stack || e?.message || e);
+  problems.push(`${new Date().toISOString().slice(11, 19)} ${where ? where + " " : ""}${text}`.slice(0, 600));
+  if (problems.length > 20) problems.shift();
+}
+window.addEventListener("error", (e) => logProblem(e.error || e.message, "window"));
+window.addEventListener("unhandledrejection", (e) => logProblem(e.reason, "promise"));
+
+/** A form that becomes a GitHub issue. The browser opens it and the user sends it with an account of their own. */
+async function reportProblem(crashed = false) {
+  if (document.querySelector("dialog")) return;
+  const info = await invoke("report_info", { log: problems }).catch(() => null);
+  const title = h("input.rp-title", { type: "text", placeholder: t("rp_titleHint"), "aria-label": t("rp_title"), value: crashed ? t("rp_crashTitle") : "" });
+  const what = h("textarea.rp-text", { rows: 5, placeholder: t("rp_whatHint"), "aria-label": t("rp_what") });
+  const tech = info ? [
+    `Shotcase ${info.version}, ${info.os}`, `WebView ${info.webview || "?"}`, `ExifTool ${info.exiftool || t("s_notFound")}`,
+    `${t("rp_lang")} ${getLang()}`,
+    ...(info.crash ? ["", "Crash:", info.crash.trim()] : []),
+    ...(info.log.length ? ["", "Errors:", ...info.log] : []),
+  ].join("\n") : "";
+  const details = h("textarea.rp-tech", { rows: 7, spellcheck: false, "aria-label": t("rp_tech") });
+  details.value = tech;
+  const withTech = h("input", { type: "checkbox", checked: true, onchange: () => (details.hidden = !withTech.checked) });
+  const body = () => [what.value.trim() || "…", withTech.checked && details.value.trim() ? "\n\n---\n```\n" + details.value.trim() + "\n```" : ""].join("");
+  const error = h("p.rp-error", { role: "alert" });
+  await dialog(".report", h("h2", {}, t("rp_heading")), h("p.dim", {}, t("rp_intro")),
+    h("label.rp-label", {}, t("rp_title"), title),
+    h("label.rp-label", {}, t("rp_what"), what),
+    h("label.check", {}, withTech, h("span", {}, t("rp_withTech"))), details,
+    h("p.hint", {}, t("rp_privacy")), error,
+    (d) => h("div.actions", {},
+      h("button.btn", { onclick: () => d.close() }, t("cancel")),
+      h("button.btn", { onclick: async () => { await navigator.clipboard?.writeText(`${title.value}\n\n${body()}`).catch(() => {}); note(t("rp_copied")); } }, t("rp_copy")),
+      h("button.btn.primary", { id: "rp-send", onclick: async () => {
+        if (!title.value.trim()) { error.textContent = t("rp_needTitle"); title.focus(); return; }
+        // The whole text stays on the clipboard, in case the address had to cut it short.
+        await navigator.clipboard?.writeText(body()).catch(() => {});
+        try { await invoke("open_issue", { title: title.value, body: body() }); d.close(); note(t("rp_opened")); } catch (x) { error.textContent = errorText(x); }
+      } }, t("rp_send"))));
+}
 
 /* ---------- state ---------- */
 
@@ -2177,7 +2226,7 @@ const Tiles = L.TileLayer.extend({ getTileUrl: (c) => convertFileSrc(`tile/${set
 
 function makeTiles() {
   const topo = settings.map === "topo";
-  return new Tiles("", { maxZoom: 19, maxNativeZoom: topo ? 17 : 19, attribution: "© OpenStreetMap" + (topo ? ", SRTM · © OpenTopoMap (CC-BY-SA)" : "") });
+  return new Tiles("", { maxZoom: 19, maxNativeZoom: topo ? 17 : 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' + (topo ? ", SRTM · © OpenTopoMap (CC-BY-SA)" : "") });
 }
 function setTiles() {
   tiles?.remove();
@@ -3679,7 +3728,21 @@ async function openSettings() {
     saves.replaceChildren(h("div", {}, list.length ? t("s_backups_some", { n: list.length, size: size(list.reduce((a, s) => a + s.bytes, 0)), when: ago(list[0].time) }) : t("s_backups_none")),
       list.length ? h("div.row", { style: "margin-top:8px" },
         h("button.btn.small", { onclick: () => { document.querySelector("dialog").close(); undo(list[0].id); } }, t("s_undoLast")),
-        h("button.btn.small", { onclick: async () => { if (await ask(t("clearQ"), t("clearText"), t("s_clear"), t("cancel"), true)) { await invoke("clear_backups").catch(failed); drawBackups(); } } }, t("s_clear"))) : "");
+        h("button.btn.small", { onclick: async () => { if (await ask(t("clearQ"), t("clearText"), t("s_clear"), t("cancel"), true)) { await invoke("clear_backups").catch(failed); drawBackups(); } } }, t("s_clear"))) : "",
+      h("div.row", { style: "margin-top:8px" },
+        h("span", {}, t("s_keep")),
+        h("select.set-select", { id: "backup-days", "aria-label": t("s_keep"), onchange: (e) => keepBackups({ backupDays: +e.target.value }) },
+          [7, 30, 90, 365, 0].map((d) => h("option", { value: d, selected: (settings.backupDays ?? 30) === d }, d ? t("s_keep_days", { n: d }) : t("s_keep_ever")))),
+        h("span", {}, t("s_keep_most")),
+        h("select.set-select", { id: "backup-gb", "aria-label": t("s_keep_most"), onchange: (e) => keepBackups({ backupGb: +e.target.value }) },
+          [5, 20, 50, 200, 0].map((g) => h("option", { value: g, selected: (settings.backupGb ?? 20) === g }, g ? g + " GB" : t("s_keep_nolimit"))))),
+      h("p.hint", {}, t("s_keep_hint")));
+  }
+  async function keepBackups(c) {
+    await change(c);
+    const r = await invoke("prune_backups").catch(() => null);
+    if (r?.files) note(t("s_keep_freed", { size: size(r.bytes) }));
+    drawBackups();
   }
   const line = (key, content, hint) => h("div.set", {}, h("b", {}, t("s_" + key)), h("div", {}, content, hint && h("p.hint", {}, t(hint))));
   const title = h("h2"), close = h("button.btn", { autofocus: true, onclick: () => close.closest("dialog").close() });
@@ -3718,6 +3781,7 @@ async function openSettings() {
             h("button.btn.small", { id: "update-check", onclick: (e) => checkNow(e.currentTarget) }, t("updateCheck"))),
           h("label.check", { style: "margin-top:8px" }, h("input", { type: "checkbox", checked: s.checkUpdates, onchange: (e) => change({ checkUpdates: e.target.checked }) }), h("span", {}, t("s_updates_auto")))),
           "s_updates_hint"),
+        line("report", h("button.btn.small", { onclick: () => { document.querySelector("dialog").close(); setTimeout(() => reportProblem()); } }, t("rp_button")), "rp_short"),
         line("exiftool", h("div.row", {}, etVersion,
           h("button.btn.small", { onclick: async () => { const p = await invoke("pick_file"); if (p) { await change({ exiftool: p }); reread = true; draw(); check(); } } }, t("s_choose")),
           s.exiftool !== "exiftool" && h("button.btn.small", { onclick: async () => { await change({ exiftool: "exiftool" }); reread = true; draw(); check(); } }, t("s_auto"))))]],
@@ -3778,6 +3842,7 @@ function showKeys() {
   dialog(".keys", h("h2", {}, t("help")),
     (d) => h("div.tour-offer", {}, h("div", {}, h("b", {}, t("tourTitle")), h("p.dim", {}, t("tourText"))),
       h("button.btn.primary", { id: "tour-start", autofocus: true, onclick: () => { d.close(); startTour(); } }, t("tourStart"))),
+    h("div.row", { style: "margin:4px 0 10px" }, h("button.btn.small", { id: "report-problem", onclick: (e) => { e.currentTarget.closest("dialog").close(); setTimeout(() => reportProblem()); } }, t("rp_button")), h("span.dim", {}, t("rp_short"))),
     h("h3", {}, t("keys")),
     h("dl.details", {}, KEYS.flatMap(([k, what]) => [h("dt", {}, h("kbd", {}, k.replace("Space", t("space")))), h("dd", {}, t(what))])),
     (d) => h("div.actions", {}, h("button.btn", { onclick: () => d.close() }, t("close"))));
@@ -3955,6 +4020,8 @@ listen("close-requested", async () => {
 });
 listen("tauri://drag-drop", (e) => e.payload.paths?.[0] && open(e.payload.paths[0]));
 addEventListener("contextmenu", (e) => e.target.matches("input") || e.preventDefault());
+// The link of the map licence opens in the browser, never in this window.
+addEventListener("click", (e) => { if (e.target.closest(".leaflet-control-attribution a")) { e.preventDefault(); invoke("open_map_licence").catch(failed); } });
 
 ({ settings, zones, places, version } = await invoke("start"));
 setLang(settings.language || (navigator.language.startsWith("cs") ? "cs" : "en"));
@@ -3968,6 +4035,7 @@ render();
 if (!settings.homeAsked) await askHome();
 if (settings.folder) await open(settings.folder).catch(() => {});
 checkUpdate();
+if (await invoke("crashed").catch(() => false)) note(t("rp_crashed"), [t("rp_button"), () => reportProblem(true)]);
 // Once, by itself; then from Help.
 if (!settings.tourShown && !document.querySelector("dialog")) {
   change({ tourShown: true });
