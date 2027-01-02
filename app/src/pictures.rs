@@ -58,7 +58,7 @@ impl Pictures {
         let config = ureq::Agent::config_builder()
             .timeout_global(Some(Duration::from_secs(20)))
             // The map services ask applications to say who they are.
-            .user_agent(concat!("Stopa/", env!("CARGO_PKG_VERSION")))
+            .user_agent(concat!("Timepin/", env!("CARGO_PKG_VERSION")))
             .build();
         {
             let (queue, thumbs) = (embedded.clone(), thumbs.clone());
