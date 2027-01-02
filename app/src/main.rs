@@ -606,10 +606,11 @@ fn library(app: State<App>, folder: Option<PathBuf>) -> Overview {
     app.library.lock().unwrap().overview(&map_roots(&app, folder))
 }
 
-/// The whole archive, that is the favorite folders: what is missing in each folder, and all keywords.
+/// A folder and its subfolders, or without one the whole archive, that is the favorite folders:
+/// what is missing in each folder, and all keywords.
 #[tauri::command(async)]
-fn archive(app: State<App>) -> Archive {
-    app.library.lock().unwrap().archive(&roots(&app))
+fn archive(app: State<App>, folder: Option<PathBuf>) -> Archive {
+    app.library.lock().unwrap().archive(&map_roots(&app, folder))
 }
 
 /// Looks for new and changed photos in a folder and its subfolders, or in the favorite folders.

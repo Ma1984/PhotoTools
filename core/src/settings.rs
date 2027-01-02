@@ -80,6 +80,10 @@ pub struct Settings {
     pub thumb_info: String,
     /// What a double click on a photo does: `loupe` shows it large, `open` opens it in its program.
     pub double_click: String,
+    /// The large preview at the top of the panel on the right is shown.
+    pub show_preview: bool,
+    /// How keywords are given to photos: `type` a field with suggestions, `tree` the whole library with check boxes.
+    pub keyword_view: String,
 }
 
 /// A saved filter: the values of the filters, and the chip and tab it belongs to.
@@ -92,7 +96,15 @@ pub struct SavedFilter {
     /// `view`, `time` or `place`.
     pub mode: String,
     /// Only filters that are on, by their names in the window, such as `stars` or `isoMin`.
-    pub values: BTreeMap<String, String>,
+    pub values: BTreeMap<String, FilterValue>,
+}
+
+/// The value of one filter: one value, or several of which a photo has any (filters before 0.17 had one).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum FilterValue {
+    One(String),
+    Many(Vec<String>),
 }
 
 /// A favorite place. The name is only for the user and is never written to photos.
@@ -145,6 +157,8 @@ impl Default for Settings {
             side_split: 0.42,
             thumb_info: "exposure".into(),
             double_click: "loupe".into(),
+            show_preview: true,
+            keyword_view: "type".into(),
             check_updates: true,
             skip_version: String::new(),
         }
@@ -269,6 +283,26 @@ mod tests {
         for key in ["\"sort\"", "sortDesc", "listView", "previewHeight", "closedParts", "hiddenDetails"] {
             assert!(text.contains(key), "{key}");
         }
+    }
+
+    #[test]
+    fn saved_filters_keep_one_value_or_several() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = Store { path: dir.path().join("config.json"), old: None };
+        // A filter saved by 0.16 has one text per filter; the preview and the keyword field stay as they were.
+        std::fs::write(&store.path, r#"{ "savedFilters": [{ "name": "Canon", "chip": "all", "mode": "view", "values": { "camera": "Canon EOS R6" } }] }"#).unwrap();
+        let s = store.load();
+        assert_eq!(s.saved_filters[0].values["camera"], FilterValue::One("Canon EOS R6".into()));
+        assert!(s.show_preview);
+        assert_eq!(s.keyword_view, "type");
+        let mut values = BTreeMap::new();
+        values.insert("keyword".to_string(), FilterValue::Many(vec!["Rodina|Anna".into(), "Hory".into()]));
+        values.insert("stars".to_string(), FilterValue::One("3".into()));
+        let s = Settings { saved_filters: vec![SavedFilter { name: "Rodina nebo hory".into(), chip: "all".into(), mode: "view".into(), values }], show_preview: false, keyword_view: "tree".into(), ..s };
+        store.save(&s).unwrap();
+        assert_eq!(store.load(), s);
+        let text = std::fs::read_to_string(&store.path).unwrap();
+        assert!(text.contains("showPreview") && text.contains("keywordView") && text.contains("Rodina|Anna"), "{text}");
     }
 
     #[test]

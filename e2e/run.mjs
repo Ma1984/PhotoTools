@@ -309,7 +309,7 @@ try {
 
   // Three tabs; time and position say what is missing, saving is next to them.
   const tabs = () => js("return [...document.querySelectorAll('#tabs .tab')].map((s) => s.innerText.replace(/\\s+/g, ' ').trim())");
-  await expect("three tabs with plain names, no badges", tabs, ["View", "Time", "Position"]);
+  await expect("four tabs with plain names, no badges", tabs, ["View", "Time", "Position", "Overview"]);
   check(await js("return !!document.querySelector('#tabs .save .btn.primary') && [...document.querySelectorAll('#panel .folder-part h2')].map((e) => e.innerText).join('|') === 'Time zone|Camera clock'"), "saving is next to the tabs, the time panel has the zone and the clock");
   const bar = () => js("return [document.querySelector('.status-bar .sb-count').innerText, [...document.querySelectorAll('.status-bar .sb-missing > *')].map((e) => e.innerText.trim())]");
   const [, missing0] = await bar();
@@ -598,6 +598,33 @@ try {
   check(list("-XMP-lr:HierarchicalSubject", "kos.jpg") === "Praha, Rodina A|Jan, Zvířata|Ptáci|Sýkora", "Lightroom Classic gets the tree: " + list("-XMP-lr:HierarchicalSubject", "kos.jpg"));
   check(list("-XMP-dc:Subject", "sykora.jpg") === "Jan, Praha, Ptáci, Rodina A, Sýkora, Zvířata", "other programs get every name: " + list("-XMP-dc:Subject", "sykora.jpg"));
   check((await command("start")).ok.settings.keywords.includes("Zvířata|Ptáci|Sýkora"), "a new keyword goes to the library");
+  // The second way, chosen in the settings: the whole library as a tree with check boxes.
+  await command("set_settings", { change: { keywordView: "tree" } });
+  await js("location.reload()");
+  await until("Select photos to see");
+  await click("Select all");
+  await until("2 selected");
+  const tree = () => js("return [...document.querySelectorAll('.kw-node')].map((n) => { const b = n.querySelector('input'); return n.querySelector('.check span').innerText + (b.checked ? ' ✓' : b.indeterminate ? ' –' : '') + (n.classList.contains('inside') ? ' •' : ''); })");
+  await expect("the tree ticks what all selected photos have and opens where they have something", async () => { const t = await tree(); return ["Praha ✓", "Rodina A •", "Jan ✓", "Zvířata •", "Ptáci •", "Kos", "Sýkora ✓"].filter((x) => !t.includes(x)).concat(t.length ? [] : ["(empty)"]).join(" / ") || "all there"; }, "all there");
+  check(await js("return document.querySelector('.kw-chips').hidden && !document.querySelector('.keywords input').hidden"), "the chips give way to the tree; the field for typing stays");
+  const tick = (name) => js("[...document.querySelectorAll('.kw-node')].find((n) => n.querySelector('.check span').innerText === arguments[0]).querySelector('input').click()", name);
+  await tick("Kos");
+  await expect("a tick gives the keyword to all selected photos", async () => (await tree()).includes("Kos ✓"), true);
+  await tick("Kos");
+  await expect("and another takes it from all", async () => (await tree()).includes("Kos"), true);
+  await expect("nothing waits to be saved", () => js("return document.querySelector('.save .btn.primary').disabled"), true);
+  await look(".kw-tree-find input", "kos");
+  await expect("the tree can be searched", tree, ["Zvířata •", "Ptáci •", "Kos"]);
+  await shot("keywords-tree");
+  await look(".kw-tree-find input", "");
+  await command("set_settings", { change: { keywordView: "type" } });
+  // The large preview can be switched off.
+  await expect("the preview is at the top of the panel", () => count("#panel .preview-part"), 1);
+  await command("set_settings", { change: { showPreview: false } });
+  await js("location.reload()");
+  await until("Select photos to see");
+  await expect("and gone when switched off", async () => [await count("#panel .preview-part"), await count("#panel .keywords")], [0, 1]);
+  await command("set_settings", { change: { showPreview: true } });
 
   // A folder with winter and summer photos, where nothing tells the position.
   await command("open_folder", { path: mixed, subfolders: false });
@@ -801,6 +828,21 @@ try {
   await key("Escape");
   await key("g");
   await expect("G goes back to the grid", () => count(".big-map"), 0);
+  // Several values of one filter show the photos that have any of them, as in Bridge.
+  await filterBy("camera", "Apple iPhone 15");
+  await expect("one camera", () => names(), ["IMG_2.jpg"]);
+  const otherCamera = await js("return [...document.querySelectorAll('.fp [data-filter=camera]')].map((b) => b.dataset.value).find((v) => v !== 'Apple iPhone 15')");
+  await filterBy("camera", otherCamera);
+  const both = (await names()).length;
+  await expect("both values are on, each with a tick", () => js("return document.querySelectorAll('.fp [data-filter=camera].on .fp-box').length"), 2);
+  await expect("and one pill names both", () => js("return document.querySelector('.pill').innerText.includes('Apple iPhone 15, ')"), true);
+  await js("document.querySelector('.fp [data-filter=camera][data-value=\"Apple iPhone 15\"]').click()");
+  const only = (await names()).length;
+  check(only > 0 && both === only + 1, `two cameras show the photos of either (${only} + 1 = ${both})`);
+  await shot("filter-two-cameras");
+  await js("document.querySelector('.pill .x').click()");
+  await expect("the stars still take one value", async () => { await filterBy("stars", "1"); await filterBy("stars", "3"); return js("return [...document.querySelectorAll('.fp [data-filter=stars].on')].map((b) => b.dataset.value)"); }, ["3"]);
+  await js("document.querySelector('.pill .x').click()");
   await js("document.querySelector('.subs-check input').click()");
   const near = (await command("suggest", { folder: null, minutes: 15 })).ok;
   check(near.known === 4, `photos of favorite folders tell positions of others (${near.known})`);
@@ -1087,21 +1129,22 @@ try {
 
   // The overview of the archive: what is missing in each year and month, a click away.
   await command("set_settings", { change: { favorites: [archive], subfolders: false } });
+  await command("open_folder", { path: archive, subfolders: false });
   await js("location.reload()");
   await sleep(500);
-  await expect("the overview is in the sidebar", () => count(".archive-btn"), 1);
-  await until("Přehled archivu");
-  await js("document.querySelector('.archive-btn').click()");
+  await expect("the overview is a tab", () => count("[data-tab=overview]"), 1);
+  await tab("overview");
   await until("Aktuální", 60000);
+  await expect("it shows neither filters nor the panel", () => js("return [document.querySelector('.fp').hidden, document.querySelector('#panel').hidden]"), [true, true]);
   const rows = () => js("return [...document.querySelectorAll('.archive-table tbody tr')].map((r) => [...r.cells].map((c) => c.innerText.trim() || (c.querySelector('.ok-n') ? '✓' : '')).join(' | '))");
   await expect("the overview sums years and hides complete months", rows, ["Archive | 456 | 453 | 3", "2019 | 453 | 450 | ✓", "2020 | 3 | 3 | 3"]);
   await js("document.querySelector('.archive-table .twist[aria-expanded=false]').click()");
   await expect("a year unfolds into its months", rows, ["Archive | 456 | 453 | 3", "2019 | 453 | 450 | ✓", "2019-07 | 451 | 450 | ✓", "2020 | 3 | 3 | 3"]);
-  await js("document.querySelector('.archive input[type=checkbox]').click()");
+  await js("document.querySelector('.overview input[type=checkbox]').click()");
   await expect("complete months can be shown too", async () => (await rows()).some((r) => r.startsWith("2019-08 | 2 | ✓ | ✓")), true);
   await shot("archive");
   await js("[...document.querySelectorAll('.archive-table tr')].find((r) => r.cells[0].innerText.trim() === '2019-07').querySelector('button.n').click()");
-  await expect("a click opens the month with its photos without a position", async () => [await count("dialog"), await js("return document.querySelector('#main h1').innerText"), await js("return document.querySelector('.tab[aria-selected=true]').dataset.tab"), await chip("Bez polohy")], [0, "2019-07", "place", "450"]);
+  await expect("a click opens the month with its photos without a position", async () => [await count(".overview"), await js("return document.querySelector('#main h1').innerText"), await js("return document.querySelector('.tab[aria-selected=true]').dataset.tab"), await chip("Bez polohy")], [0, "2019-07", "place", "450"]);
   // Only the rows near the view are made; scrolling and keys still reach every photo.
   const made = await count(".photo");
   check(made > 0 && made < 300, `a large folder makes only the photos in view (${made} of 450)`);
@@ -1116,10 +1159,15 @@ try {
   await expect("Ctrl+A selects all of them", () => js("return document.querySelector('#panel').innerText.includes('450')"), true);
   await shot("large-folder");
   await key("Escape");
-  // A keyword of the archive shows all its photos.
-  await js("document.querySelector('.archive-btn').click()");
+  // The overview covers the open folder: only this month now, and it has no keywords.
+  await tab("overview");
+  await expect("the overview follows the open folder", rows, ["2019-07 | 451 | 450 | ✓"], 60000);
+  await js("[...document.querySelectorAll('.overview .seg button')].find((b) => b.innerText === 'Klíčová slova').click()");
+  await until("Žádná fotka tady nemá klíčové slovo.");
+  await shot("overview-month");
+  // A folder clicked in the tree is covered with its subfolders; a keyword there shows all its photos.
+  await js("[...document.querySelectorAll('.dir .name')].find((b) => b.innerText.trim() === 'Archive').click()");
   await until("Klíčová slova");
-  await js("[...document.querySelectorAll('dialog.archive .seg button')].find((b) => b.innerText === 'Klíčová slova').click()");
   await expect("the archive lists its keywords", () => js("return [...document.querySelectorAll('.archive-word')].map((w) => w.innerText.replace(/\\s+/g, ' ').trim())"), ["Hory 2"]);
   await js("document.querySelector('.archive-word').click()");
   await expect("a keyword opens the archive with its photos", async () => [await js("return document.querySelector('#main h1').innerText"), (await names()).sort(), await js("return [...document.querySelectorAll('.pill')].map((p) => p.innerText.trim())")], ["Archive", ["hory1.jpg", "hory2.jpg"], ["Klíčová slova: Hory"]]);
