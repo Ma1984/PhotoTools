@@ -986,6 +986,17 @@ fn the_archive_counts_gaps_and_keywords() {
 }
 
 #[test]
+fn the_archive_counts_what_the_check_watches() {
+    let d = Desk::new(&[("tiny.jpg", "a.jpg"), ("tiny.jpg", "b.jpg"), ("tiny.jpg", "c.jpg")]);
+    d.exif(&["-XMP-dc:Rights=© Jan", "-XMP-dc:Creator=Jan", "-XMP-dc:Title=Sněžka", "-XMP:Rating=3", "-XMP:Subject=Hory"], "a.jpg");
+    d.exif(&["-XMP-dc:Description=Chata", "-XMP-xmpDM:Pick=-1"], "b.jpg");
+    let mut l = Library::load(&d.backup_dir.join("library.json"));
+    l.scan(&d.tool, Some(&d.cache), &[d.photos.clone()], &|_, _| {}).unwrap();
+    let f = &l.archive(&[d.photos.clone()]).folders[0];
+    assert_eq!((f.photos, f.rights, f.author, f.text, f.keywords, f.rating, f.rejected), (3, 2, 2, 1, 2, 2, 1));
+}
+
+#[test]
 fn video_details_from_real_files() {
     let d = Desk::new(&[("tiny.mp4", "camera.mp4"), ("hevc.mov", "IMG_0001.MOV"), ("tiny.jpg", "a.jpg")]);
     let facts = d.read();

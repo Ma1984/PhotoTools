@@ -21,17 +21,21 @@ On the first start Shotcase asks for your home time zone, offers the one of your
 
 ## What it does
 
-**Browse.** A folder tree with favorite folders, a grid, a list with columns, or a map. Filters on the left count what the folder holds: stars, flags, labels, kind, camera, lens, ISO, date, keywords, missing zone or position. Several values of one filter can be chosen at once. Filters can be saved under a name. Space shows a photo large; videos play in the window and can be scrubbed by moving the mouse over their thumbnail. A raw file and its JPEG are one photo.
+**Browse.** A folder tree with favorite folders, a grid, a list with columns, or a map. Everything is on one screen: the folders and filters on the left, the photos in the middle, and on the right only what belongs to the selected photos. Filters on the left count what the folder holds: what the photos lack (a position, a time zone, a copyright…), flags, stars, labels, kind, camera, lens, ISO, date and keywords. Several values of one filter can be chosen at once. Filters can be saved under a name. Space shows a photo large; videos play in the window and can be scrubbed by moving the mouse over their thumbnail. A raw file and its JPEG are one photo.
 
 ![Filters](docs/screenshots/filters.png)
 
 **Sort out.** 0 to 5 give stars, P, X and U pick, reject or take the flag away, 6 to 9 give the color labels red, yellow, green and blue, as in Lightroom. Keywords live in a tree like in Lightroom Classic; `Animals > Birds > Blackbird` makes a keyword with its parents, and Ctrl+K gives keywords to all selected photos. The keyword library can be imported from Lightroom Classic and exported back.
 
-**Time.** Set the time zone of a folder, for example `Asia/Kolkata`, and each photo gets the offset that applied there when it was taken: with `Europe/Prague`, January photos get +01:00 and July photos +02:00. Subfolders take over the zone of their parent unless they have their own. *Correct the time* fixes a camera clock that was wrong or set to another zone, by a fixed difference or from one photo whose right time you know. Only photos without a zone are questioned; a zone a photo already has is never changed unless you correct its time.
+**Time.** *Date and time* on the right says when the selected photos were taken and whether they have a time zone; one click gives them the zone of their folder. Each photo gets the offset that applied there when it was taken: with `Europe/Prague`, January photos get +01:00 and July photos +02:00. *Correct the time* fixes a camera clock that was wrong or set to another zone, by a fixed difference or from one photo whose right time you know. A zone a photo already has is never changed unless you correct its time.
+
+**Fix folder.** Changes for many photos at once have a screen of their own: add the missing time zones (the zone of the folder and of each subfolder is set there, for example `Asia/Kolkata`), correct the camera clock, take positions from phone photos taken at the same time, or give your copyright to photos without one. On the right you see every change, photo by photo, and nothing is written until you save.
+
+![Fix folder](docs/screenshots/fix-folder.png)
 
 ![Time](docs/screenshots/time.png)
 
-**Position.** Drag photos onto the map, right-click a place, or look for a city or coordinates; cities are known in many languages without a network. Favorite places put photos where you often take them with Alt+1 to Alt+9. Shotcase can also take positions from phone photos taken at the same time. The map of photos shows where the photos of a folder and its subfolders were taken.
+**Position.** Drag photos onto the map on the right, right-click a place, or look for a city or coordinates; cities are known in many languages without a network. Favorite places put photos where you often take them with Alt+1 to Alt+9. The Map view shows where the photos of a folder and its subfolders were taken.
 
 ![Position](docs/screenshots/position.png)
 
@@ -39,9 +43,9 @@ On the first start Shotcase asks for your home time zone, offers the one of your
 
 **Describe.** A title, a description and your copyright for the selected photos, written as Lightroom and Bridge read them (`dc:title`, `dc:description`, `dc:rights`, with the IPTC twins where a file has them). The copyright text is kept in the settings and given to photos with one click, never by itself.
 
-**Overview.** The Overview tab lists the subfolders of a folder, such as years and months, with how many of their photos lack a position or a time zone, and shows which keywords are used where.
+**Archive check.** The shield next to Help and Settings lists the subfolders of a folder, such as years and months, with how many of their photos lack what you chose to watch: a position, a time zone and a copyright by default, an author, a title or description, keywords or stars if you want, and rejected photos. A click on a number opens the folder with those photos. The same choice decides what the status line and the *Missing* filter count.
 
-![Overview](docs/screenshots/overview.png)
+![Archive check](docs/screenshots/overview.png)
 
 **Edit elsewhere.** Choose your editor in the settings, such as Lightroom or Photoshop; the pencil, Ctrl+E or a double-click (if you want it so) opens the selected photos in it. Shotcase itself never changes the pixels.
 
@@ -50,7 +54,8 @@ On the first start Shotcase asks for your home time zone, offers the one of your
 ## When things are written
 
 - **Small edits are written at once:** stars, flags, labels, keywords and a position set by hand.
-- **Larger changes are reviewed first:** time zones and corrections of the time are listed photo by photo, and written only after you confirm them (Ctrl+S).
+- **A time zone for the selected photos** is written at once too, and the line above the photos offers to undo it.
+- **Changes for the whole folder are reviewed first:** in *Fix folder*, time zones, corrections of the time, positions from the phone and your copyright are listed photo by photo, and written only after you save them.
 - Shotcase asks before it closes with changes that are not written yet.
 
 ## What is written
@@ -116,7 +121,7 @@ Nothing else is sent, and there is no tracking.
 | Ctrl+C, Ctrl+V | Copy a position to other photos |
 | Alt+1 … Alt+9 | Place at a favorite place |
 | Ctrl+Z, Ctrl+Y | Take back a step, repeat it |
-| Ctrl+S | Review and write time zones and corrections |
+| Del | Move the selected photos to the trash |
 | F1 | Help, keys and the tour |
 | Right click | All of this and more |
 

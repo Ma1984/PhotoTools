@@ -1,6 +1,6 @@
 [package]
 name = "phototools"
-version = "0.18.0"
+version = "0.19.0"
 edition = "2021"
 description = "Shotcase: a small manager for photos and videos (time zone, position, keywords)"
 
