@@ -2,13 +2,14 @@
 
 mod pictures;
 
-use photo_core::backup::{Backups, Set, Undone};
+use photo_core::backup::{Backups, Keep, Pruned, Set, Undone};
 use photo_core::cache::Cache;
 use photo_core::cities::{self, City};
 use photo_core::exiftool::{locate, ExifTool};
 use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder::{self, Dir, Item};
 use photo_core::keywords;
+use photo_core::report;
 use photo_core::library::{Archive, Library, Overview, Scan};
 use photo_core::moving::{self, Moved};
 use photo_core::nearby::{self, Suggestion};
@@ -342,7 +343,7 @@ fn save(window: AppHandle, app: State<App>) -> Result<Summary, Fail> {
         *saving = Some(tool.cancel.clone());
     }
     app.quiet();
-    let opt = Options { keep_time: app.settings().keep_time };
+    let opt = Options { keep_time: app.settings().keep_time, ..Default::default() };
     let result = save::run(&tool, &plan.files, &app.backups, &opt, &|done, total| {
         let _ = window.emit("progress", json!({ "phase": "save", "done": done, "total": total }));
     });
@@ -677,6 +678,27 @@ fn undo(window: AppHandle, app: State<App>, id: String) -> Result<Undone, Fail> 
     r.map_err(fail)
 }
 
+/// Deletes backups that are older or more than the settings allow. Nothing while a save or an undo runs.
+fn prune(app: &App) -> Pruned {
+    {
+        let mut saving = app.saving.lock().unwrap();
+        if saving.is_some() {
+            return Pruned::default();
+        }
+        *saving = Some(Default::default());
+    }
+    let s = app.settings();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+    let r = app.backups.prune(&Keep { days: s.backup_days, bytes: u64::from(s.backup_gb) << 30, now });
+    *app.saving.lock().unwrap() = None;
+    r
+}
+
+#[tauri::command(async)]
+fn prune_backups(app: State<App>) -> Pruned {
+    prune(&app)
+}
+
 #[tauri::command(async)]
 fn clear_backups(app: State<App>) -> Result<(), Fail> {
     if app.saving.lock().unwrap().is_some() {
@@ -833,6 +855,65 @@ fn open_release(url: String) -> Result<(), Fail> {
     folder::show(Path::new(&url)).map_err(internal)
 }
 
+/// Where a panic of the last run is written down, for the next report of a problem.
+static CRASH_FILE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// What a report of a problem says about the computer, with names of folders and files taken out.
+#[tauri::command(async)]
+fn report_info(app: State<App>, log: Vec<String>) -> Value {
+    let log: Vec<String> = log.iter().map(|l| report::hide_paths(l)).collect();
+    let crash = CRASH_FILE.get().and_then(|f| std::fs::read_to_string(f).ok()).map(|t| report::hide_paths(&t));
+    json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "os": format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
+        "webview": tauri::webview_version().unwrap_or_default(),
+        "exiftool": app.exiftool().version(),
+        "crash": crash,
+        "log": log,
+    })
+}
+
+/// The licence of the map, which OpenStreetMap asks to link to.
+#[tauri::command(async)]
+fn open_map_licence() -> Result<(), Fail> {
+    folder::show(Path::new("https://www.openstreetmap.org/copyright")).map_err(internal)
+}
+
+/// PhotoTools stopped the last time and nobody reported it yet.
+#[tauri::command(async)]
+fn crashed() -> bool {
+    CRASH_FILE.get().is_some_and(|f| f.exists())
+}
+
+/// Opens the form of a new GitHub issue in the browser; the user sends it there, or not.
+#[tauri::command(async)]
+fn open_issue(title: String, body: String) -> Result<(), Fail> {
+    let url = report::issue_url(&title, &body);
+    if !report::is_issue_url(&url) {
+        return Err(internal("not an issue of PhotoTools"));
+    }
+    folder::show(Path::new(&url)).map_err(internal)?;
+    // Reported: the next report does not bring it up again.
+    if let Some(f) = CRASH_FILE.get() {
+        let _ = std::fs::remove_file(f);
+    }
+    Ok(())
+}
+
+/// Writes a panic down; the window can be gone by then.
+fn remember_panics(file: PathBuf) {
+    let _ = CRASH_FILE.set(file.clone());
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let what = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_default();
+        let at = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+        let thread = std::thread::current().name().unwrap_or("?").to_string();
+        let _ = std::fs::write(&file, format!("PhotoTools {} stopped at {now} (seconds since 1970)\nthread {thread} at {at}\n{what}\n", env!("CARGO_PKG_VERSION")));
+        before(info);
+    }));
+}
+
 #[tauri::command]
 fn quit(app: AppHandle) {
     app.exit(0);
@@ -874,6 +955,8 @@ fn main() {
             let data = test.map_or_else(|| app.path().local_data_dir().map(|d| d.join("PhotoTools")), Ok)?;
             let store = Store { path: config.join("config.json"), old: Some(config.join("settings.json")) };
             let settings = store.load();
+            let _ = std::fs::create_dir_all(&data);
+            remember_panics(data.join("last-crash.txt"));
             let handle = app.handle().clone();
             app.manage(App {
                 settings: Mutex::new(settings),
@@ -902,6 +985,8 @@ fn main() {
                 window = window.additional_browser_args(&args);
             }
             window.build()?;
+            let handle = app.handle().clone();
+            std::thread::spawn(move || prune(&handle.state::<App>()));
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -915,7 +1000,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             start, archive, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
-            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, get_hevc, find_cities, nearest_city, set_unsaved, quit,
+            stop_scan, backups, undo, prune_backups, clear_backups, pick_folder, pick_file, open_file, reveal_file, get_hevc, find_cities, nearest_city, set_unsaved, quit, report_info, open_issue, crashed, open_map_licence,
             learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
             delete_photos, rename_folder, delete_folder, count_files, rename_keyword, check_update, open_release
         ])

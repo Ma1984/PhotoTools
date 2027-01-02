@@ -87,7 +87,7 @@ impl Desk {
         plan::make(&facts, &Wishes { positions: at, add_zones: true, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc })
     }
     fn save(&self, plan: &Plan) -> Summary {
-        let s = save::run(&self.tool, &plan.files, &self.backups, &Options { keep_time: true }, &|_, _| {}).unwrap();
+        let s = save::run(&self.tool, &plan.files, &self.backups, &Options { keep_time: true, ..Default::default() }, &|_, _| {}).unwrap();
         // As the application does: a saved file can keep its size and time, and on Windows even its creation time.
         self.cache.forget(plan.files.iter().map(|f| &f.path));
         s
@@ -587,7 +587,7 @@ fn cancelling_and_a_missing_exiftool() {
     let s = d.save(&plan);
     assert!(s.cancelled && s.saved.is_empty() && s.backup.is_none());
     let nothing = ExifTool::new(d.path("no exiftool"));
-    let e = save::run(&nothing, &plan.files, &d.backups, &Options { keep_time: true }, &|_, _| {}).unwrap_err();
+    let e = save::run(&nothing, &plan.files, &d.backups, &Options { keep_time: true, ..Default::default() }, &|_, _| {}).unwrap_err();
     assert!(matches!(e, Error::ExifToolMissing { .. }));
     assert_eq!(d.snapshot(), before);
     assert!(d.backups.sets().is_empty());
@@ -624,7 +624,7 @@ fn a_spoiled_copy_never_replaces_the_photo() {
         let d = Desk::new(&[("tiny.jpg", "a.jpg"), ("tiny.mp4", "b.mp4")]);
         let before = d.snapshot();
         let tool = saboteur(&d, &damage);
-        let s = save::run(&tool, &d.plan(&[]).files, &d.backups, &Options { keep_time: true }, &|_, _| {}).unwrap();
+        let s = save::run(&tool, &d.plan(&[]).files, &d.backups, &Options { keep_time: true, ..Default::default() }, &|_, _| {}).unwrap();
         assert_eq!((s.saved.len(), s.issues.len()), (0, 2), "{what}: {:?}", s);
         assert_eq!(d.snapshot(), before, "{what}");
         assert!(d.backups.sets().is_empty(), "{what}");
@@ -713,7 +713,7 @@ fn killed_child() {
     let zones = BTreeMap::new();
     let plan = plan::make(&facts, &Wishes { add_zones: true, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
     std::fs::write(root.join("started"), "").unwrap();
-    save::run(&tool, &plan.files, &Backups::new(root.join("backups")), &Options { keep_time: true }, &|_, _| {}).unwrap();
+    save::run(&tool, &plan.files, &Backups::new(root.join("backups")), &Options { keep_time: true, ..Default::default() }, &|_, _| {}).unwrap();
 }
 
 #[test]

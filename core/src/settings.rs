@@ -80,6 +80,10 @@ pub struct Settings {
     pub thumb_info: String,
     /// What a double click on a photo does: `loupe` shows it large, `open` opens it in its program.
     pub double_click: String,
+    /// Backups older than this many days are deleted; 0 keeps them for ever.
+    pub backup_days: u32,
+    /// Backups take at most this many gigabytes; the oldest go first. 0 has no limit.
+    pub backup_gb: u32,
 }
 
 /// A saved filter: the values of the filters, and the chip and tab it belongs to.
@@ -146,6 +150,8 @@ impl Default for Settings {
             thumb_info: "exposure".into(),
             double_click: "loupe".into(),
             check_updates: true,
+            backup_days: 30,
+            backup_gb: 20,
             skip_version: String::new(),
         }
     }
