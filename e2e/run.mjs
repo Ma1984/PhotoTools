@@ -365,7 +365,7 @@ try {
   await expect("the status line counts the shown photos", async () => (await bar())[0], await count(".photo") === 15 ? "15 photos" : `${await count(".photo")} of 15 photos`);
   await js("document.querySelector('.pill .x').click()");
   await expect("and its cross shows all again", () => count(".photo"), 15);
-  check(await js("return document.querySelector('.photo .state').innerText.includes('ISO 200')"), "photos show their exposure");
+  await expect("photos show their exposure", () => js("return document.querySelector('.photo .state')?.innerText.includes('ISO 200')"), true);
   await expect("no chips above the photos", () => count("#chips .chip[aria-pressed]"), 0);
   await expect("filters offer what the photos lack and what tells them apart", () => js("return [...document.querySelectorAll('.fp .fp-head span')].map((s) => s.innerText)"), ["Missing", "Rating", "Type"]);
   await expect("missing are the position, the zone and the copyright", () => js("return [...document.querySelectorAll('.fp-val[data-filter=missing]')].map((b) => b.dataset.value)"), ["point", "zone", "rights"]);
