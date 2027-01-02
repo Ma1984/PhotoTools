@@ -78,7 +78,8 @@ pub struct Settings {
     pub side_split: f64,
     /// The line under a thumbnail in the view: `exposure`, `camera`, `date`, `keywords` or `none`.
     pub thumb_info: String,
-    /// What a double click on a photo does: `loupe` shows it large, `open` opens it in its program.
+    /// What a double click on a photo does: `loupe` shows it large, `open` opens it in its program,
+    /// `edit` opens it in the editor below.
     pub double_click: String,
     /// The large preview at the top of the panel on the right is shown.
     pub show_preview: bool,
@@ -88,6 +89,10 @@ pub struct Settings {
     pub backup_days: u32,
     /// Backups take at most this many gigabytes; the oldest go first. 0 has no limit.
     pub backup_gb: u32,
+    /// The program that the user chose to edit photos in, such as Photoshop; empty when none.
+    pub editor: String,
+    /// Of a raw file and its JPEG, the editor gets the raw file.
+    pub edit_raw: bool,
 }
 
 /// A saved filter: the values of the filters, and the chip and tab it belongs to.
@@ -163,6 +168,8 @@ impl Default for Settings {
             double_click: "loupe".into(),
             show_preview: true,
             keyword_view: "type".into(),
+            editor: String::new(),
+            edit_raw: true,
             check_updates: true,
             backup_days: 30,
             backup_gb: 20,

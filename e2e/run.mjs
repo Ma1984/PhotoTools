@@ -1087,8 +1087,8 @@ try {
   await until("Pod náhledy");
   await expect("settings have sections", () => js("return [...document.querySelectorAll('.set-nav button')].map((b) => b.innerText)"), ["Obecné", "Prohlížení", "Mapa", "Klíčová slova", "Ukládání a čas", "O aplikaci"]);
   check(!(await js("return document.querySelector('dialog').innerText")).includes("[object"), "the version of the app is shown as text");
-  await js("const s = document.querySelector('dialog .set-select'); s.value = 'date'; s.dispatchEvent(new Event('change'))");
-  await js("[...document.querySelectorAll('dialog .seg button')].find((b) => b.innerText === 'Otevře ji v jejím programu').click()");
+  await js("const s = document.querySelector('dialog .set-select:not(.dc-select)'); s.value = 'date'; s.dispatchEvent(new Event('change'))");
+  await js("const s = document.querySelector('dialog .dc-select'); s.value = 'open'; s.dispatchEvent(new Event('change'))");
   await expect("both are remembered", async () => { const s = (await command("set_settings", { change: {} })).ok; return [s.thumbInfo, s.doubleClick]; }, ["date", "open"]);
   await js("document.querySelector('dialog').close()");
   await tab("view");
@@ -1117,7 +1117,59 @@ try {
   await js("document.querySelector('dialog.loupe').close()");
   await js("const e = document.querySelector('.lrow'), r = e.getBoundingClientRect(); e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.x + 80, clientY: r.y + 10, button: 2 }))");
   await expect("a row has the menu of a photo", () => count(".menu"), 1);
+  await expect("the menu offers to choose an editor while there is none", () => js("return [...document.querySelectorAll('.menu button')].some((b) => b.innerText.includes('Upravit v… (vybrat program)'))"), true);
   await key("Escape");
+
+  // Editing in a program of one's own choice: Ctrl+E, the button, a double click; of RAW + JPG the raw file goes by default.
+  const editorOut = path.join(dir, "edited.txt");
+  const editor = path.join(dir, win ? "editor.cmd" : "editor.sh");
+  fs.writeFileSync(editor, win ? `@echo %* > "${editorOut}"\r\n` : `#!/bin/sh\nprintf '%s\\n' "$@" > '${editorOut}'\n`, { mode: 0o755 });
+  const edited = async () => {
+    for (const end = Date.now() + 10000; Date.now() < end; await sleep(100)) {
+      const got = fs.existsSync(editorOut) && fs.readFileSync(editorOut, "utf8").match(/\b\w+\.(ORF|jpg)\b/g);
+      if (got) return fs.rmSync(editorOut), got.sort();
+    }
+    return null;
+  };
+  await command("set_settings", { change: { editor } });
+  await js("location.reload()");
+  await expect("the list is back", () => names(), ["a.jpg", "c", "b.jpg"]);
+  await mark("c");
+  await press(".marked");
+  await key("e", { ctrlKey: true });
+  check(JSON.stringify(await edited()) === JSON.stringify(["c.ORF"]), "Ctrl+E opens the raw file of a pair in the editor");
+  await expect("the button says where it edits", () => js("const b = document.querySelector('#edit-top'); b.dispatchEvent(new PointerEvent('pointerenter')); return b.title"), "Upravit v editor (Ctrl+E)");
+  await js("[...document.querySelectorAll('.brand .icon')].pop().click()");
+  await until("Pod náhledy");
+  await click("Prohlížení");
+  await expect("the settings show the chosen editor", () => js("return document.querySelector('dialog .editor-name')?.innerText"), "editor");
+  await shot("editor-settings");
+  await js("[...document.querySelectorAll('dialog label.check')].find((l) => l.innerText.includes('RAW + JPG')).querySelector('input').click()");
+  await js("const s = document.querySelector('dialog .dc-select'); s.value = 'edit'; s.dispatchEvent(new Event('change'))");
+  await expect("both are remembered", async () => { const s = (await command("set_settings", { change: {} })).ok; return [s.editRaw, s.doubleClick]; }, [false, "edit"]);
+  await js("document.querySelector('dialog').close()");
+  await js("document.querySelector('.lrow[aria-selected=true]').dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))");
+  check(JSON.stringify(await edited()) === JSON.stringify(["c.jpg"]), "a double click opens the JPEG in the editor when the settings say so");
+  check(!(await count("dialog.loupe")), "and no large view opens");
+  await key("a", { ctrlKey: true });
+  await expect("the preview offers to edit all selected", () => js("return document.querySelector('.edit-cap')?.innerText.trim()"), "Upravit 3");
+  await shot("edit-button");
+  await js("document.querySelector('#edit-top').click()");
+  check(JSON.stringify(await edited()) === JSON.stringify(["a.jpg", "b.jpg", "c.jpg"]), "the Edit button opens all selected photos");
+  await until("3 fotky se otevírají v editor");
+  await command("set_settings", { change: { editor: path.join(dir, "gone.exe") } });
+  await js("location.reload()");
+  await expect("the list is back", () => names(), ["a.jpg", "c", "b.jpg"]);
+  await mark("c");
+  await press(".marked");
+  await key("e", { ctrlKey: true });
+  await until("gone se nespustil");
+  await click("Zrušit");
+  await command("set_settings", { change: { editor: "", editRaw: true, doubleClick: "loupe" } });
+  await js("location.reload()");
+  await expect("the list is back", () => names(), ["a.jpg", "c", "b.jpg"]);
+  await mark("c");
+  await press(".marked");
   await tab("time");
   await expect("the time tab keeps the list and shows the zone", async () => [await count(".list-head [data-col=zone]"), await count(".lrow [data-col=zone]")], [1, 3]);
   await tab("view");

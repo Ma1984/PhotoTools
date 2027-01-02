@@ -838,6 +838,33 @@ fn open_file(app: State<App>, path: PathBuf) -> Result<(), Fail> {
     folder::show(&path).map_err(internal)
 }
 
+/// Opens photos in the editor chosen in the settings; only photos of the open folder or of the map.
+#[tauri::command(async)]
+fn edit_files(app: State<App>, paths: Vec<PathBuf>) -> Result<(), Fail> {
+    {
+        let (open, library) = (app.open.lock().unwrap(), app.library.lock().unwrap());
+        if paths.is_empty() || paths.iter().any(|p| !open.contains(p) && !library.contains(p)) {
+            return Err(internal("not in the folder"));
+        }
+    }
+    let editor = PathBuf::from(app.settings().editor);
+    folder::edit(&editor, &paths).map_err(|e| json!({ "code": "editor", "path": editor, "text": e.to_string() }))
+}
+
+/// Asks for the program to edit photos in.
+#[tauri::command(async)]
+fn pick_editor(window: AppHandle) -> Option<PathBuf> {
+    let dialog = window.dialog().file();
+    let dialog = if cfg!(windows) {
+        dialog.add_filter("Program", &["exe"])
+    } else if cfg!(target_os = "macos") {
+        dialog.add_filter("Application", &["app"]).set_directory("/Applications")
+    } else {
+        dialog
+    };
+    dialog.blocking_pick_file()?.into_path().ok()
+}
+
 /// Opens the Microsoft Store at the extension that lets Windows play HEVC videos from phones.
 #[tauri::command(async)]
 fn get_hevc() -> Result<(), Fail> {
@@ -1042,7 +1069,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             start, archive, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
-            stop_scan, backups, undo, prune_backups, clear_backups, pick_folder, pick_file, open_file, reveal_file, get_hevc, find_cities, nearest_city, set_unsaved, quit, report_info, open_issue, crashed, open_map_licence,
+            stop_scan, backups, undo, prune_backups, clear_backups, pick_folder, pick_file, open_file, edit_files, pick_editor, reveal_file, get_hevc, find_cities, nearest_city, set_unsaved, quit, report_info, open_issue, crashed, open_map_licence,
             learn_keywords, forget_keyword, write_now, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
             delete_photos, rename_folder, delete_folder, count_files, rename_keyword, check_update, open_release
         ])

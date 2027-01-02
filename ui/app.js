@@ -51,6 +51,7 @@ const icons = {
   play: "M8 5.5v13l10.5-6.5z",
   list: "M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1",
   plus: "M12 5v14M5 12h14",
+  pencil: "M4 20l1-4.5L16 4.5l3.5 3.5L8.5 19zM14 7l3.5 3.5",
   sortUp: "M8 19V5M4 9l4-4 4 4M14 8h6M14 12h5M14 16h4",
   sortDown: "M8 5v14M4 15l4 4 4-4M14 8h4M14 12h5M14 16h6",
 };
@@ -1819,6 +1820,7 @@ function renderMain(keep = null) {
         iconButton("star", t(favorite ? "removeFavorite" : "addFavorite"), () => toggleFavorite(state.folder), favorite),
         iconButton("reload", t("reload") + " (F5)", reload),
         h("div.gap"),
+        h("button.icon.edit-top", { id: "edit-top", type: "button", title: editLabel() + " (Ctrl+E)", "aria-label": t("edit"), onpointerenter: (e) => (e.currentTarget.title = editLabel() + " (Ctrl+E)"), onclick: () => (state.selected.size ? editSelected() : note(t("editNone"))) }, icon("pencil")),
         h("div.arrange", { title: t(mode === "view" ? "arrangeTip" : "arrangeTip2") + (mode === "view" ? " (G · L · M)" : " (G · L)") },
           segment([["grid", [icon("grid"), t("asGrid")]], ["list", [icon("list"), t("asList")]], mode === "view" && ["map", [icon("map"), t("asMap")]]].filter(Boolean), how, setArrange, t("arrangeTip")))),
       noteLine,
@@ -2007,6 +2009,7 @@ addEventListener("keydown", (e) => {
     else select([to], to);
     reveal(to);
   } else if (ctrl && key === "a") select(list);
+  else if (ctrl && key === "e" && !e.shiftKey && state.selected.size) editSelected();
   else if (ctrl && key === "s") review();
   else if (ctrl && (key === "y" || (key === "z" && e.shiftKey))) travel(future, past);
   else if (ctrl && key === "z") travel(past, future);
@@ -2075,6 +2078,7 @@ function photoMenu(e, item) {
   menu(e, [
     [t("preview"), () => preview(item), t("space")],
     [t("openFile"), () => invoke("open_file", { path }).catch(failed)],
+    [editLabel() + (settings.editor ? "" : "…"), editSelected, "Ctrl+E"],
     [t("reveal"), () => invoke("reveal_file", { path }).catch(failed)],
     ...(mode === "place" ? [["-"],
       [t("copyPoint"), copyPoint, "Ctrl+C", ![...state.selected].some(pointOf)],
@@ -2112,13 +2116,47 @@ function forgetSelected() {
   replan();
 }
 
+/* ---------- editing in another program ---------- */
+
+/** The name of the editor chosen in the settings, such as "Photoshop"; empty when none is. */
+const editorName = () => (settings.editor ? baseName(settings.editor).replace(/\.(exe|app|cmd|bat|sh|appimage)$/i, "") : "");
+const editLabel = () => (settings.editor ? t("editIn", { app: editorName() }) : t("editPick"));
+/** The file that goes to the editor: of a raw file and its JPEG the raw one (it comes last), unless the settings say the JPEG. */
+const editFileOf = (item) => (item.raw && settings.editRaw !== false ? item.files.at(-1) : item.files[0]);
+const EDIT_MANY = 10;
+/** Asks for the program to edit photos in and remembers it; false when the user chose none. */
+async function pickEditor() {
+  const path = await invoke("pick_editor").catch(failed);
+  if (!path) return false;
+  await change({ editor: path });
+  return true;
+}
+/** Opens photos in the chosen editor; without one, asks for it first. */
+async function editItems(items) {
+  items = [...items];
+  if (!items.length) return;
+  if (!settings.editor && !(await pickEditor())) return;
+  if (items.length > EDIT_MANY && !(await ask(t("editManyQ", { n: num(items.length), app: editorName() }), t("editManyText"), t("editManyYes", { n: num(items.length) }), t("cancel")))) return;
+  try {
+    await invoke("edit_files", { paths: items.map(editFileOf) });
+    note(t("editOpened", { n: items.length, app: editorName() }));
+  } catch (e) {
+    if (e?.code !== "editor") failed(e);
+    else if ((await ask(t("editorGoneQ", { app: editorName() }), t("editorGoneText", { path: settings.editor }), t("editorOther"), t("cancel"))) && (await pickEditor())) editItems(items);
+  }
+}
+const editSelected = () => editItems(state.selected);
+
 /** Shows a photo of the grid; moving on moves the selection too. */
-/** A double click shows the photo large, or opens it in the program of the system, as the settings say. */
-const doubleClick = (item) => (settings.doubleClick === "open" ? invoke("open_file", { path: item.files[0] }).catch(failed) : preview(item));
+/** A double click shows the photo large, opens it in the program of the system or in the editor, as the settings say. */
+const doubleClick = (item) =>
+  settings.doubleClick === "open" ? invoke("open_file", { path: item.files[0] }).catch(failed)
+  : settings.doubleClick === "edit" ? editItems([item])
+  : preview(item);
 function preview(item) {
   const list = visible().includes(item) ? visible() : grid.items;
   loupe(list.map((i) => ({
-    path: i.files[0], name: i.name, video: i.kind.startsWith("video"), codec: videoOf(i)?.codec,
+    item: i, path: i.files[0], name: i.name, video: i.kind.startsWith("video"), codec: videoOf(i)?.codec,
     text: () => {
       const time = localTime(i), z = plansOf(i).map((p) => p.zone).find((x) => x.offset), p = pointOf(i);
       return [time ? when(time) + " " + (z?.offset ?? "") : t("zs_noDate"), p ? place(p) : t("noPoint")];
@@ -2142,7 +2180,8 @@ function loupe(list, at, moved) {
     const after = list[at + 1];
     if (after && !after.video) setTimeout(() => { if (mine === at && pic.isConnected) new Image().src = large(after.path); }, 300);
     text.replaceChildren(h("b", {}, p.name), ...p.text().map((x) => h("span.dim", {}, x)), h("div.gap"), h("span.dim", {}, t("ofPhotos", { some: num(at + 1), all: num(list.length) })),
-      h("button.btn.small", { type: "button", onclick: () => invoke("open_file", { path: p.path }).catch(failed) }, t("openFile")));
+      h("button.btn.small", { type: "button", onclick: () => invoke("open_file", { path: p.path }).catch(failed) }, t("openFile")),
+      p.item && h("button.btn.small.edit-btn", { type: "button", title: "Ctrl+E", onclick: () => editItems([p.item]) }, editLabel()));
     back.disabled = !at;
     next.disabled = at === list.length - 1;
   }
@@ -2939,7 +2978,8 @@ function renderPreview() {
   previewGrip.title = previewGrip.ariaLabel = t("previewHeight");
   previewPart.style.setProperty("--preview-h", fitPreview(settings.previewHeight || PREVIEW.normal) + "px");
   const item = previewItem(), n = state.selected.size;
-  previewCap.replaceChildren(...(item ? [h("b", {}, item.name), n > 1 ? h("span.dim", {}, t("previewOf", { n: num(n) })) : ""] : []));
+  previewCap.replaceChildren(...(item ? [h("b", {}, item.name), n > 1 ? h("span.dim", {}, t("previewOf", { n: num(n) })) : "",
+    h("button.btn.small.edit-cap", { type: "button", title: editLabel() + " (Ctrl+E)", onclick: editSelected }, icon("pencil"), n > 1 ? t("editN", { n: num(n) }) : t("edit"))] : []));
   if (folded("p:preview") || (item === previewShown && generation === previewGen)) return;
   previewShown = item;
   previewGen = generation;
@@ -3761,7 +3801,13 @@ async function openSettings() {
         line("thumbInfo", h("select.set-select", { "aria-label": t("s_thumbInfo"), onchange: async (e) => { await change({ thumbInfo: e.target.value }); renderMain(); update(); } },
           ["exposure", "camera", "date", "keywords", "none"].map((v) => h("option", { value: v, selected: (s.thumbInfo || "exposure") === v }, t("ti_" + v)))), "s_thumbInfo_hint"),
         line("preview", h("label.check", {}, h("input", { type: "checkbox", checked: s.showPreview !== false, onchange: async (e) => { await change({ showPreview: e.target.checked }); renderPanel(); } }), h("span", {}, t("s_preview_check"))), "s_preview_hint"),
-        line("doubleClick", segment([["loupe", t("dc_loupe")], ["open", t("dc_open")]], s.doubleClick || "loupe", async (v) => { await change({ doubleClick: v }); draw(); }, t("s_doubleClick"))),
+        line("doubleClick", h("select.set-select.dc-select", { "aria-label": t("s_doubleClick"), onchange: async (e) => { await change({ doubleClick: e.target.value }); draw(); } },
+          ["loupe", "open", "edit"].map((v) => h("option", { value: v, selected: (s.doubleClick || "loupe") === v }, t("dc_" + v))))),
+        line("editor", h("div", {},
+          h("div.row", {}, h("span.editor-name", { title: s.editor || "" }, s.editor ? editorName() : t("s_editorNone")),
+            h("button.btn.small", { id: "editor-pick", onclick: async () => { await pickEditor(); draw(); } }, s.editor ? t("s_editorOther") : t("s_editorPick")),
+            s.editor && h("button.btn.small", { onclick: async () => { await change({ editor: "", doubleClick: s.doubleClick === "edit" ? "loupe" : s.doubleClick }); draw(); } }, t("s_editorRemove"))),
+          h("label.check", { style: "margin-top:8px" }, h("input", { type: "checkbox", checked: s.editRaw !== false, onchange: (e) => change({ editRaw: e.target.checked }) }), h("span", {}, t("s_editRaw")))), "s_editor_hint"),
         line("layoutReset", h("button.btn.small", { onclick: async () => {
           await change({ sideWidth: SIDE.normal, sideSplit: .42, panelWidth: PANEL.normal, thumbSize: THUMB.normal, previewHeight: PREVIEW.normal, closedParts: [], hiddenDetails: [] });
           sizes(); renderSide(); renderMain(); update(); note(t("s_layoutDone"));
@@ -3836,7 +3882,7 @@ function checkUpdate() {
 /* ---------- help and the first start ---------- */
 
 const KEYS = [["Ctrl+S", "k_save"], ["Ctrl+Z · Ctrl+Y", "k_undo"], ["Ctrl+A · Esc", "k_select"], ["Ctrl / Shift + click", "k_more"], ["←  →  ↑  ↓", "k_move"],
-  ["Space", "k_large"], ["0 … 5", "k_rate"], ["P · X · U", "k_flag"], ["6 … 9", "k_label"], ["G · L · M", "k_grid"], ["Del", "k_delete"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Ctrl+Shift+C · V", "k_kwCopy"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["Alt+← →", "k_tabs"], ["F5", "k_reload"], ["F1", "k_keys"]];
+  ["Space", "k_large"], ["0 … 5", "k_rate"], ["P · X · U", "k_flag"], ["6 … 9", "k_label"], ["G · L · M", "k_grid"], ["Del", "k_delete"], ["Ctrl+C · Ctrl+V", "k_copy"], ["Ctrl+K", "k_kw"], ["Ctrl+E", "k_edit"], ["Ctrl+Shift+C · V", "k_kwCopy"], ["Del", "k_remove"], ["Alt+1 … 9", "k_spot"], ["+ · − · Ctrl+wheel", "k_size"], ["Alt+← →", "k_tabs"], ["F5", "k_reload"], ["F1", "k_keys"]];
 function showKeys() {
   if (document.querySelector("dialog") || tour.on) return;
   dialog(".keys", h("h2", {}, t("help")),
