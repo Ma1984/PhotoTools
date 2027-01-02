@@ -12,7 +12,7 @@ use photo_core::keywords;
 use photo_core::library::{Archive, Library, Overview, Scan};
 use photo_core::moving::{self, Moved};
 use photo_core::nearby::{self, Suggestion};
-use photo_core::plan::{self, Mark, Plan, Rules, Wishes};
+use photo_core::plan::{self, Mark, Plan, Rules, Texts, Wishes};
 use photo_core::save::{self, Options, Summary};
 use photo_core::settings::{Settings, Store};
 use photo_core::update;
@@ -159,6 +159,7 @@ impl App {
             fixes: request.fixes.iter().cloned().collect(),
             keywords: request.keywords.iter().cloned().collect(),
             marks: request.marks.iter().cloned().collect(),
+            texts: request.texts.iter().cloned().collect(),
         };
         plan::make(&facts, &wishes, &rules(&s))
     }
@@ -186,6 +187,9 @@ struct Request {
     /// Stars and flags that photos are to have.
     #[serde(default)]
     marks: Vec<(PathBuf, Mark)>,
+    /// Titles, descriptions and copyrights that photos are to have.
+    #[serde(default)]
+    texts: Vec<(PathBuf, Texts)>,
 }
 
 #[derive(Serialize)]
@@ -368,7 +372,9 @@ struct Written {
 #[tauri::command(async)]
 fn write_now(window: AppHandle, app: State<App>, request: Request) -> Result<Written, Fail> {
     let files: HashSet<PathBuf> =
-        request.positions.iter().map(|p| p.0.clone()).chain(request.keywords.iter().map(|k| k.0.clone())).chain(request.marks.iter().map(|m| m.0.clone())).collect();
+        request.positions.iter().map(|p| p.0.clone()).chain(request.keywords.iter().map(|k| k.0.clone())).chain(request.marks.iter().map(|m| m.0.clone()))
+        .chain(request.texts.iter().map(|t| t.0.clone()))
+        .collect();
     let request = Request { add_zones: false, zones_for: None, fixes: vec![], ..request };
     let mut plan = app.plan(&request);
     plan::only(&mut plan, &files);
