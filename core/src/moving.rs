@@ -73,7 +73,7 @@ fn in_use(e: &std::io::Error) -> bool {
 }
 
 /// Tries again for a while when the file is in use: such locks usually go away within moments.
-fn patiently(mut step: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+pub(crate) fn patiently(mut step: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
     let mut tries = 0;
     loop {
         match step() {

@@ -110,15 +110,20 @@ pub(crate) fn replace(new: &Path, old: &Path) -> std::io::Result<()> {
         let (a, b) = (wide(old), wide(new));
         // Keeps the date of creation, access rights and other streams of the old file.
         let flags = REPLACEFILE_IGNORE_ACL_ERRORS | REPLACEFILE_IGNORE_MERGE_ERRORS;
-        // SAFETY: both strings end with a zero and live until the call returns.
-        if unsafe { ReplaceFileW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), PCWSTR::null(), flags, None, None) }.is_ok() {
-            return Ok(());
+        // Another program can hold the file for a moment (a viewer, the thumbnail cache, a virus scanner).
+        for tries in 0.. {
+            // SAFETY: both strings end with a zero and live until the call returns.
+            match unsafe { ReplaceFileW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), PCWSTR::null(), flags, None, None) } {
+                Ok(()) => return Ok(()),
+                Err(e) if matches!(e.code().0 as u32 & 0xFFFF, 5 | 32 | 33) && tries < 20 => std::thread::sleep(std::time::Duration::from_millis(150)),
+                Err(_) => break,
+            }
         }
         if !new.exists() {
             return Err(std::io::Error::other("the new file is missing"));
         }
     }
-    fs::rename(new, old)?;
+    crate::moving::patiently(|| fs::rename(new, old))?;
     if let Some(dir) = old.parent() {
         sync_dir(dir);
     }
