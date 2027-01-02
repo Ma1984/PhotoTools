@@ -122,6 +122,7 @@ const state = {
   origin: new Map(), // path → where a suggested position comes from
   keywords: new Map(), // unsaved: path → all keywords the file is to have
   marks: new Map(), // unsaved: path → { rating, flag } the file is to have
+  texts: new Map(), // on its way: path → { title, description, rights } the file is to have
   zoneFor: new Set(), // unsaved: files that are to get the zone of their folder
   selected: new Set(), // items
   anchor: null,
@@ -274,7 +275,7 @@ const sideSplit = h("div.side-split", { role: "separator", "aria-orientation": "
     resize({ sideSplit: Math.max(.15, Math.min((settings.sideSplit || .42) + by, .85)) });
   } });
 
-const request = () => ({ positions: [...state.positions].map(([f, p]) => [f, p]), addZones: true, zonesFor: [...state.zoneFor], fixes: [...state.fixes], keywords: [...state.keywords], marks: [...state.marks] });
+const request = () => ({ positions: [...state.positions].map(([f, p]) => [f, p]), addZones: true, zonesFor: [...state.zoneFor], fixes: [...state.fixes], keywords: [...state.keywords], marks: [...state.marks], texts: [...state.texts] });
 const plansOf = (item) => item.files.map((f) => state.plan.get(f)).filter(Boolean);
 /** The place an item will have; `undefined` while it is not known. */
 function pointOf(item) {
@@ -1217,13 +1218,14 @@ async function replan() {
  * are written back, so a step also keeps what these files had before and after it.
  */
 const past = [], future = [];
-const INSTANT = ["marks", "keywords", "positions"];
+const INSTANT = ["marks", "keywords", "positions", "texts"];
 /** What a file has now for a kind of edit written at once, the edit on its way included. */
 function current(kind, f, maps = state) {
   if (maps[kind].has(f) && !(kind === "positions" && state.origin.has(f))) return maps[kind].get(f);
   const x = state.facts.get(f) ?? {};
   if (kind === "marks") return { rating: x.rating ?? 0, flag: x.flag ?? 0, label: x.label ?? "" };
   if (kind === "keywords") return x.keywords ?? [];
+  if (kind === "texts") return { title: x.title ?? "", description: x.description ?? "", rights: x.rights ?? "" };
   return x.point ?? null;
 }
 const instantMaps = () => Object.fromEntries(INSTANT.map((k) => [k, new Map(state[k])]));
@@ -1298,15 +1300,16 @@ function writeSoon() {
   tellUnsaved();
 }
 const toWrite = () => ({
-  positions: [...state.positions].filter(([f]) => !state.origin.has(f)), keywords: [...state.keywords], marks: [...state.marks],
+  positions: [...state.positions].filter(([f]) => !state.origin.has(f)), keywords: [...state.keywords], marks: [...state.marks], texts: [...state.texts],
 });
+const waiting = (r) => r.positions.length + r.keywords.length + r.marks.length + r.texts.length;
 /** Writes what waits to be written, and waits for a write that runs. */
 async function flush() {
   clearTimeout(writeTimer);
   writeTimer = null;
   while (writing) await writing;
   const r = toWrite();
-  if (r.positions.length + r.keywords.length + r.marks.length === 0) return tellUnsaved();
+  if (!waiting(r)) return tellUnsaved();
   writing = writeNow(r);
   try {
     await writing;
@@ -1315,13 +1318,13 @@ async function flush() {
   }
   // Edits made while writing follow.
   const more = toWrite();
-  if (more.positions.length + more.keywords.length + more.marks.length) return flush();
+  if (waiting(more)) return flush();
   tellUnsaved();
   renderTabs();
 }
 async function writeNow(r) {
   const folder = state.folder, mine = generation;
-  const sent = { positions: new Map(r.positions), keywords: new Map(r.keywords), marks: new Map(r.marks) };
+  const sent = { positions: new Map(r.positions), keywords: new Map(r.keywords), marks: new Map(r.marks), texts: new Map(r.texts) };
   let w = null, error = null;
   try {
     w = await invoke("write_now", { request: { ...r, addZones: false, fixes: [] } });
@@ -2907,7 +2910,7 @@ function renderPanel() {
   panel.hidden = $("split").hidden = !state.folder;
   document.body.style.gridTemplateColumns = state.folder ? "" : "var(--side-w, 248px) minmax(0, 1fr)";
   if (!state.folder) return;
-  const parts = { view: settings.viewMap ? [previewPart, markPart, detailPart, kwPart] : [previewPart, markPart, detailPart, kwPart, placePart], time: [previewPart, zonePart, clockPart, detailPart], place: [previewPart, phonePart, placePart, detailPart] }[mode];
+  const parts = { view: settings.viewMap ? [previewPart, markPart, textPart, detailPart, kwPart] : [previewPart, markPart, textPart, detailPart, kwPart, placePart], time: [previewPart, zonePart, clockPart, detailPart], place: [previewPart, phonePart, placePart, detailPart] }[mode];
   if (parts.some((el, i) => panel.children[i] !== el) || panel.childElementCount !== parts.length) panel.replaceChildren(...parts);
   for (const p of parts) if (p.dataset.fold) p.classList.toggle("folded", folded(p.dataset.fold));
   placePart.classList.toggle("readonly", mode !== "place");
@@ -2951,6 +2954,7 @@ function renderPanel() {
   renderTarget();
   renderKeywords();
   renderMarks();
+  renderTexts();
   renderDetails();
   renderPreview();
 }
@@ -3197,6 +3201,68 @@ function renderMarks() {
     h("div.labels", { role: "group", "aria-label": t("label") },
       LABELS.map(([name, c], n) => h("button.swatch.c-" + c + (color === c ? ".on" : ""), { type: "button", title: t("c_" + c) + (n < 4 ? ` (${n + 6})` : ""), "aria-label": t("c_" + c), "aria-pressed": String(color === c), onclick: () => labelSelected(name) })),
       color === "other" ? h("small.dim", { title: all[0].label }, labelText(all[0].label)) : color === null ? h("small.dim", {}, t("markMixed")) : ""));
+}
+
+/* ---------- title, description and copyright ---------- */
+
+/** What an item will have: `{ title, description, rights }`, from its first file that has a text. */
+function textsOf(item) {
+  for (const f of item.files) if (state.texts.has(f)) return state.texts.get(f);
+  const all = item.files.map((f) => current("texts", f));
+  const pick = (k) => all.find((x) => x[k])?.[k] ?? "";
+  return { title: pick("title"), description: pick("description"), rights: pick("rights") };
+}
+const TEXT_KEYS = ["title", "description", "rights"];
+
+/** Gives the selected photos one text, such as the copyright; the other texts stay. Written at once, Ctrl+Z takes it back. */
+function textSelected(key, value) {
+  const items = markable();
+  value = value.replace(/\s*[\r\n]+\s*/g, " ").trim();
+  if (!items.length || items.every((i) => textsOf(i)[key] === value)) return;
+  setPositions(() => items.forEach((i) => {
+    const next = { ...textsOf(i), [key]: value };
+    for (const f of i.files) {
+      const x = state.facts.get(f);
+      if (!x || x.error) continue;
+      if (TEXT_KEYS.every((k) => (x[k] ?? "") === next[k])) state.texts.delete(f);
+      else state.texts.set(f, next);
+    }
+  }));
+  replan();
+  note(t(value ? "textSetN" : "textClearedN", { n: items.length, what: t("tx_" + key) }));
+}
+
+const textPart = h("div.part.text-part.chosen", { "data-fold": "p:texts" });
+function renderTexts() {
+  const items = markable();
+  textPart.hidden = !items.length;
+  // Do not pull the field from under the user's hands.
+  if (!items.length || textPart.contains(document.activeElement) && document.activeElement.matches("input, textarea")) return;
+  const all = items.map(textsOf);
+  const field = (key, multi) => {
+    const same = all.every((x) => x[key] === all[0][key]);
+    const attrs = {
+      id: "text-" + key, "data-text": key, spellcheck: key !== "rights", value: same ? all[0][key] : "",
+      placeholder: same ? t("tx_" + key + "_ph") : t("markMixed"), "aria-label": t("tx_" + key),
+      onchange: (e) => textSelected(key, e.target.value),
+      onkeydown: (e) => {
+        if (e.key === "Escape") { e.target.value = same ? all[0][key] : ""; e.target.blur(); }
+        else if (e.key === "Enter" && (!multi || e.ctrlKey)) { e.preventDefault(); e.target.blur(); }
+        e.stopPropagation();
+      },
+      onblur: () => setTimeout(renderTexts),
+    };
+    const input = multi ? h("textarea", { ...attrs, rows: 2 }) : h("input", { type: "text", ...attrs });
+    if (multi) input.value = attrs.value;
+    return h("label.text-field", { for: attrs.id }, h("span", {}, t("tx_" + key)), input);
+  };
+  const mine = (settings.copyright ?? "").trim();
+  textPart.replaceChildren(
+    h("div.title", {}, h("h2", {}, t("texts"))),
+    field("title"), field("description", true), field("rights"),
+    h("div.row.text-actions", {}, mine
+      ? h("button.btn.small", { type: "button", id: "my-copyright", title: mine, disabled: all.every((x) => x.rights === mine), onclick: () => textSelected("rights", mine) }, t("tx_mine"))
+      : h("button.link", { type: "button", onclick: () => openSettings("texts") }, t("tx_setMine"))));
 }
 
 /* ---------- a keyword in all photos of the folder ---------- */
@@ -3551,7 +3617,8 @@ function ended() {
 
 /* ---------- settings ---------- */
 
-async function openSettings() {
+/** `section` such as `texts` opens the settings there. */
+async function openSettings(section) {
   // Not under a review or a save: they rely on the plan and the backups as they are.
   if (state.busy || !$("cover").hidden) return;
   const etVersion = h("span.dim");
@@ -3599,6 +3666,8 @@ async function openSettings() {
         } }, t("s_layoutButton")), "s_layoutReset_hint")]],
       ["map", [line("map", segment(["osm", "topo"].map((v) => [v, t("m_" + v)]), s.map, async (v) => { await set({ map: v }); setTiles(); }, t("s_map")))]],
       ["keywords", [line("keywords", keywordLibrary(), "s_kw_hint")]],
+      ["texts", [line("copyright", h("input.set-input", { type: "text", id: "set-copyright", value: s.copyright ?? "", placeholder: t("s_copyright_ph"), "aria-label": t("s_copyright"),
+        onchange: async (e) => { await change({ copyright: e.target.value.trim() }); renderTexts(); } }), "s_copyright_hint")]],
       ["saving", [
         line("time", h("label.check", {}, h("input", { type: "checkbox", checked: s.keepTime, onchange: (e) => change({ keepTime: e.target.checked }) }), h("span", {}, t("s_time_check")))),
         line("backups", saves),
@@ -3643,6 +3712,7 @@ async function openSettings() {
   draw();
   check();
   drawBackups();
+  if (typeof section === "string") setTimeout(() => { at = section; draw(); body.querySelector(`[data-section=${section}]`)?.scrollIntoView({ block: "start" }); body.querySelector("#set-copyright")?.focus(); });
   await dialog(".big.settings", title, h("div.set-layout", {}, nav, body), (d) => h("div.actions", {}, close));
   if (reread) reload();
   else if (replanned) replan();
