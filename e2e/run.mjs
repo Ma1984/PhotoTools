@@ -259,7 +259,7 @@ try {
   await click("English");
   await click("Light");
   await until("Saving and time");
-  check((await count("dialog .set-section")) === 6, "six sections of settings");
+  check((await count("dialog .set-section")) === 7, "seven sections of settings");
   await until("version ");
   await click("Close");
   await until("Every photo with its time zone");
@@ -985,6 +985,31 @@ try {
   await expect("labels are written in English, as Lightroom in English reads them", () => [own("-XMP-xmp:Label", "a.jpg", cull), own("-XMP-xmp:Label", "c.xmp", cull), own("-XMP-xmp:Label", "b.jpg", cull)], ["Red", "Green", ""]);
   await expect("and they are read back", async () => [await chip("Označené"), await chip("Zamítnuté")], ["1", "1"]);
 
+  // Title, description and copyright, written at once where Lightroom Classic reads them.
+  const typeText = (sel, v) => js("const e = document.querySelector(arguments[0]); e.focus(); e.value = arguments[1]; e.dispatchEvent(new Event('change', { bubbles: true })); e.blur();", sel, v);
+  await mark("a.jpg");
+  await press(".marked");
+  await expect("the view has a part for the texts", () => js("return [!!document.querySelector('#text-title'), !!document.querySelector('#text-description'), !!document.querySelector('#text-rights'), document.querySelector('#text-title').placeholder]"), [true, true, true, "Bez názvu"]);
+  await expect("without a copyright of one's own it points to the settings", () => js("return !document.querySelector('#my-copyright') && !!document.querySelector('.text-actions .link')"), true);
+  await typeText("#text-title", "Západ slunce");
+  await typeText("#text-description", "Na Sněžce\nv zimě");
+  await expect("the title is in the file at once", () => own("-XMP-dc:Title", "a.jpg", cull), "Západ slunce", 20000);
+  await expect("and the description, on one line", () => own("-XMP-dc:Description", "a.jpg", cull), "Na Sněžce v zimě", 20000);
+  await key("z", { ctrlKey: true });
+  await expect("Ctrl+Z takes the description back", () => own("-XMP-dc:Description", "a.jpg", cull), "", 20000);
+  await expect("and the field follows", () => js("return document.querySelector('#text-description').value"), "");
+  await command("set_settings", { change: { copyright: "© 2027 Martin" } });
+  await js("location.reload()");
+  await expect("the photos are open again", () => count(".photo"), 3);
+  await key("a", { ctrlKey: true });
+  await expect("several photos show what they share", () => js("return [document.querySelector('#text-title').value, document.querySelector('#text-title').placeholder]"), ["", "různé"]);
+  await js("document.querySelector('#my-copyright').click()");
+  await expect("my copyright goes to every selected photo with one click", () => [own("-XMP-dc:Rights", "a.jpg", cull), own("-XMP-dc:Rights", "b.jpg", cull), fs.existsSync(path.join(cull, "c.xmp")) && own("-XMP-dc:Rights", "c.xmp", cull)], ["© 2027 Martin", "© 2027 Martin", "© 2027 Martin"], 20000);
+  await expect("the title stays", () => own("-XMP-dc:Title", "a.jpg", cull), "Západ slunce");
+  await expect("the button knows it is done", () => js("return document.querySelector('#my-copyright').disabled"), true);
+  await shot("texts");
+  await key("Escape");
+
   // The filter panel counts with the other filters on; a second click takes a value away.
   const fpCount = (k, v) => js(`return document.querySelector('.fp [data-filter=${k}][data-value="${v}"] .fp-n')?.innerText`);
   await expect("the panel counts stars as 'or more'", async () => [await fpCount("stars", "0"), await fpCount("stars", "1"), await fpCount("stars", "3"), await fpCount("stars", "5")], ["1", "2", "1", "0"]);
@@ -1025,7 +1050,7 @@ try {
   // Settings: sections, what stands under thumbnails, what a double click does.
   await js("[...document.querySelectorAll('.brand .icon')].pop().click()");
   await until("Pod náhledy");
-  await expect("settings have sections", () => js("return [...document.querySelectorAll('.set-nav button')].map((b) => b.innerText)"), ["Obecné", "Prohlížení", "Mapa", "Klíčová slova", "Ukládání a čas", "O aplikaci"]);
+  await expect("settings have sections", () => js("return [...document.querySelectorAll('.set-nav button')].map((b) => b.innerText)"), ["Obecné", "Prohlížení", "Mapa", "Klíčová slova", "Copyright", "Ukládání a čas", "O aplikaci"]);
   check(!(await js("return document.querySelector('dialog').innerText")).includes("[object"), "the version of the app is shown as text");
   await js("const s = document.querySelector('dialog .set-select'); s.value = 'date'; s.dispatchEvent(new Event('change'))");
   await js("[...document.querySelectorAll('dialog .seg button')].find((b) => b.innerText === 'Otevře ji v jejím programu').click()");
