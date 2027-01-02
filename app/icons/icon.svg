@@ -1,9 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b8f8a"/><stop offset="1" stop-color="#0b5a66"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f3a48"/><stop offset="1" stop-color="#171c24"/></linearGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcf7a"/><stop offset="1" stop-color="#f08a4b"/></linearGradient>
+    <clipPath id="ph"><rect x="92" y="122" width="268" height="212" rx="22"/></clipPath>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#g)"/>
-  <path d="M256 84c-79 0-142 62-142 140 0 98 142 212 142 212s142-114 142-212c0-78-63-140-142-140z" fill="#fff"/>
-  <circle cx="256" cy="226" r="88" fill="#0f7078"/>
-  <path d="M256 178v50l34 24" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g transform="rotate(-7 226 228)">
+    <rect x="78" y="108" width="296" height="240" rx="30" fill="#f4f1ea"/>
+    <g clip-path="url(#ph)">
+      <rect x="92" y="122" width="268" height="212" fill="url(#sky)"/>
+      <circle cx="292" cy="180" r="28" fill="#fff4d6"/>
+      <path d="M92 334 L170 232 L214 282 L262 218 L360 334 Z" fill="#3c5a6e"/>
+      <path d="M92 334 L170 232 L196 266 L150 334 Z" fill="#2c4556"/>
+    </g>
+  </g>
+  <path d="M370 222c-52 0-92 40-92 91 0 66 92 140 92 140s92-74 92-140c0-51-40-91-92-91z" fill="#f08a4b" stroke="#171c24" stroke-width="14"/>
+  <circle cx="370" cy="312" r="46" fill="#f4f1ea"/>
+  <path d="M370 284v30l20 14" fill="none" stroke="#2c4556" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>

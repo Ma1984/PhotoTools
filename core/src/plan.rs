@@ -79,6 +79,48 @@ pub enum MarkChange {
     Unreadable,
 }
 
+/// The title, the description (caption) and the copyright of a photo, as Lightroom Classic has them.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct Texts {
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub rights: String,
+}
+
+impl Texts {
+    /// Without spaces around, and on one line: ExifTool gets its arguments line by line.
+    fn clean(&self) -> Texts {
+        let one = |s: &str| s.split(['\r', '\n']).map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(" ");
+        Texts { title: one(&self.title), description: one(&self.description), rights: one(&self.rights) }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum TextChange {
+    Keep,
+    Set { to: Texts, from: Texts },
+    ReadOnly,
+    Unreadable,
+}
+
+/// The copies of one text: XMP, then IPTC with its longest value in bytes, and EXIF.
+struct TextPlace {
+    xmp: &'static str,
+    iptc: &'static str,
+    iptc_max: usize,
+    exif: Option<&'static str>,
+}
+
+const TEXT_PLACES: [TextPlace; 3] = [
+    TextPlace { xmp: "XMP-dc:Title", iptc: "IPTC:ObjectName", iptc_max: 64, exif: None },
+    TextPlace { xmp: "XMP-dc:Description", iptc: "IPTC:Caption-Abstract", iptc_max: 2000, exif: Some("IFD0:ImageDescription") },
+    TextPlace { xmp: "XMP-dc:Rights", iptc: "IPTC:CopyrightNotice", iptc_max: 128, exif: Some("IFD0:Copyright") },
+];
+
 /// What happens to one file.
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -88,6 +130,7 @@ pub struct FilePlan {
     pub point: PointChange,
     pub keywords: KeywordChange,
     pub mark: MarkChange,
+    pub texts: TextChange,
     /// The changes go to this file next to a raw file.
     pub sidecar: Option<PathBuf>,
     pub new_sidecar: bool,
@@ -104,11 +147,15 @@ pub struct Wishes {
     /// New places, `None` removes the position. Files that are not in it keep theirs.
     pub positions: HashMap<PathBuf, Option<Point>>,
     pub add_zones: bool,
+    /// When given, zones are added only to these files; the others stay as they are.
+    pub zones_for: Option<HashSet<PathBuf>>,
     pub fixes: HashMap<PathBuf, Fix>,
     /// All keywords that a photo is to have, as paths.
     pub keywords: HashMap<PathBuf, Vec<String>>,
     /// Stars and flags that photos are to have.
     pub marks: HashMap<PathBuf, Mark>,
+    /// Titles, descriptions and copyrights that photos are to have.
+    pub texts: HashMap<PathBuf, Texts>,
 }
 
 fn iso(t: jiff::civil::DateTime) -> String {
@@ -131,8 +178,38 @@ impl FilePlan {
     pub fn marks(&self) -> bool {
         matches!(self.mark, MarkChange::Set { .. })
     }
+    pub fn titles(&self) -> bool {
+        matches!(self.texts, TextChange::Set { .. })
+    }
     pub fn writes(&self) -> bool {
-        self.adds_zone() || self.fixes() || self.moves() || self.tags() || self.marks()
+        self.adds_zone() || self.fixes() || self.moves() || self.tags() || self.marks() || self.titles()
+    }
+    /// The tags with the title, the description and the copyright that are written, with their new values.
+    /// Copies in IPTC and EXIF are kept in step where the file has them; IPTC loses a text that it cannot hold.
+    pub fn text_args(&self) -> Vec<(&'static str, String)> {
+        let TextChange::Set { to, from } = &self.texts else { return vec![] };
+        let inside = self.sidecar.is_none() && self.facts.kind != Some(Kind::Video);
+        let t = self.facts.text_tags;
+        let has = [(t.iptc_title, false), (t.iptc_description, t.exif_description), (t.iptc_rights, t.exif_rights)];
+        let mut out = vec![];
+        for (((place, new), old), (iptc, exif)) in TEXT_PLACES.iter().zip([&to.title, &to.description, &to.rights]).zip([&from.title, &from.description, &from.rights]).zip(has) {
+            if new == old {
+                continue;
+            }
+            out.push((place.xmp, new.clone()));
+            if inside && iptc {
+                let fits = new.len() <= place.iptc_max && (self.facts.iptc_utf8 || new.is_ascii());
+                out.push((place.iptc, if fits { new.clone() } else { String::new() }));
+            }
+            if let (true, true, Some(tag)) = (inside, exif, place.exif) {
+                out.push((tag, new.clone()));
+            }
+        }
+        out
+    }
+    /// The IPTC block changes because of the texts.
+    pub fn iptc_texts(&self) -> bool {
+        self.text_args().iter().any(|(k, _)| k.starts_with("IPTC:"))
     }
     /// The IPTC keywords are written too: the file has them, and they can hold the new ones.
     pub fn iptc_keywords(&self) -> bool {
@@ -216,7 +293,8 @@ impl FilePlan {
                 a.push(format!("-XMP-xmp:Label={}", to.label));
             }
         }
-        if self.facts.iptc_digest && (self.fixes() && self.dates.iter().any(|(d, _)| d.tag.starts_with("IPTC")) || self.iptc_keywords()) {
+        a.extend(self.text_args().into_iter().map(|(k, v)| format!("-{k}={v}")));
+        if self.facts.iptc_digest && (self.fixes() && self.dates.iter().any(|(d, _)| d.tag.starts_with("IPTC")) || self.iptc_keywords() || self.iptc_texts()) {
             // Programs would otherwise think that someone else edited the IPTC block and prefer it to the rest.
             a.push("-Photoshop:IPTCDigest=new".into());
         }
@@ -283,7 +361,7 @@ pub struct Plan {
 }
 
 pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
-    let Wishes { positions, add_zones, fixes, keywords, marks } = wishes;
+    let Wishes { positions, add_zones, zones_for, fixes, keywords, marks, texts } = wishes;
     let mut folders: HashMap<PathBuf, FolderZone> = HashMap::new();
     let mut shared: HashMap<PathBuf, usize> = HashMap::new();
     for f in facts.iter().filter(|f| f.kind == Some(Kind::Raw)) {
@@ -396,6 +474,17 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             }
         };
 
+        let texts = match texts.get(&f.path) {
+            None => TextChange::Keep,
+            Some(_) if f.error.is_some() => TextChange::Unreadable,
+            Some(_) if read_only => TextChange::ReadOnly,
+            Some(to) => {
+                let to = to.clean();
+                let from = Texts { title: f.title.clone(), description: f.description.clone(), rights: f.rights.clone() };
+                if to == from { TextChange::Keep } else { TextChange::Set { to, from } }
+            }
+        };
+
         // Compare the clock at the place with the clock of the folder, at the moment of the photo.
         let here = match &point {
             PointChange::Set { to, .. } => Some(*to),
@@ -414,7 +503,8 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             }
         }
 
-        if !add_zones && matches!(zone_change, ZoneChange::Add { .. }) {
+        let asked = *add_zones && zones_for.as_ref().is_none_or(|only| only.contains(&f.path));
+        if !asked && matches!(zone_change, ZoneChange::Add { .. }) {
             zone_change = ZoneChange::Off;
         }
         files.push(FilePlan {
@@ -423,6 +513,7 @@ pub fn make(facts: &[Facts], wishes: &Wishes, rules: &Rules) -> Plan {
             point,
             keywords,
             mark,
+            texts,
             dates,
             new_sidecar: side.is_some() && f.sidecar.is_none(),
             sidecar: side,
@@ -564,6 +655,21 @@ mod tests {
         // Berlin is another zone with the same clock.
         assert_eq!(plan(&[facts("a.jpg", t)], &[("a.jpg", Point::new(52.5, 13.4))]).hints, []);
         assert_eq!(plan(&[facts("a.jpg", t)], &[("a.jpg", Some(DELHI))]).hints[0].files, 1);
+    }
+
+    #[test]
+    fn zones_are_added_only_to_the_files_asked_for() {
+        let zones = BTreeMap::new();
+        let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
+        let all = [facts("a.jpg", "2026-07-15T12:00:00"), facts("b.jpg", "2026-07-15T12:00:00")];
+        let only = Wishes { add_zones: true, zones_for: Some([PathBuf::from("/p/a.jpg")].into()), ..Default::default() };
+        let p = make(&all, &only, &rules);
+        assert!(matches!(p.files[0].zone, ZoneChange::Add { .. }));
+        assert_eq!(p.files[1].zone, ZoneChange::Off);
+        assert!(!p.files[1].writes());
+        // Nobody asked: nothing is added, and the photos still say that they have no zone.
+        let none = make(&all, &Wishes { add_zones: true, zones_for: Some(HashSet::new()), ..Default::default() }, &rules);
+        assert!(none.files.iter().all(|f| f.zone == ZoneChange::Off));
     }
 
     fn trip(zones: &[(&str, &str)], facts: &[Facts]) -> Plan {
@@ -785,5 +891,38 @@ mod tests {
         assert_eq!(get("c.orf").args(), ["-XMP-xmp:Label="]);
         assert!(get("c.orf").new_sidecar);
         assert_eq!(get("d.jpg").args(), ["-XMP-xmp:Rating=4", "-XMP-xmp:Label=Blue"], "stars leave the flag alone");
+    }
+
+    #[test]
+    fn titles_descriptions_and_copyrights() {
+        use crate::facts::TextTags;
+        let zones = BTreeMap::new();
+        let rules = Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc };
+        let tags = TextTags { iptc_title: true, iptc_description: true, iptc_rights: true, exif_description: true, exif_rights: true };
+        let all = [
+            Facts { title: "Old".into(), text_tags: tags, ..facts("a.jpg", "") },
+            Facts { text_tags: tags, iptc_utf8: true, ..facts("b.jpg", "") },
+            Facts { rights: "© Me".into(), ..facts("c.orf", "") },
+            Facts { ..facts("d.mp4", "") },
+            Facts { title: "Same".into(), ..facts("e.jpg", "") },
+        ];
+        let t = |name: &str, title: &str, description: &str, rights: &str| {
+            (PathBuf::from("/p").join(name), Texts { title: title.into(), description: description.into(), rights: rights.into() })
+        };
+        let long = "x".repeat(65);
+        let texts = [t("a.jpg", "Old", "Léto", "© Me"), t("b.jpg", &long, "Léto\r\n  u vody ", ""), t("c.orf", "Hory", "", "© Me"), t("d.mp4", "Film", "", ""), t("e.jpg", " Same ", "", "")];
+        let p = make(&all, &Wishes { texts: texts.into_iter().collect(), ..Default::default() }, &rules);
+        let get = |n: &str| p.files.iter().find(|f| f.path.ends_with(n)).unwrap();
+        // Only what changed; IPTC without UTF-8 cannot hold other letters and loses its copy.
+        assert_eq!(
+            get("a.jpg").args(),
+            ["-XMP-dc:Description=Léto", "-IPTC:Caption-Abstract=", "-IFD0:ImageDescription=Léto", "-XMP-dc:Rights=© Me", "-IPTC:CopyrightNotice=", "-IFD0:Copyright=© Me"]
+        );
+        // One line, and a title too long for IPTC.
+        assert_eq!(get("b.jpg").args(), [format!("-XMP-dc:Title={long}"), "-IPTC:ObjectName=".into(), "-XMP-dc:Description=Léto u vody".into(), "-IPTC:Caption-Abstract=Léto u vody".into(), "-IFD0:ImageDescription=Léto u vody".into()]);
+        assert_eq!(get("c.orf").args(), ["-XMP-dc:Title=Hory"], "a raw file gets XMP in a sidecar");
+        assert!(get("c.orf").new_sidecar);
+        assert_eq!(get("d.mp4").args(), ["-XMP-dc:Title=Film"]);
+        assert_eq!(get("e.jpg").texts, TextChange::Keep, "spaces around are not a change");
     }
 }

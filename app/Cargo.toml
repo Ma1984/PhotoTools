@@ -1,8 +1,8 @@
 [package]
 name = "phototools"
-version = "0.16.0"
+version = "0.18.0"
 edition = "2021"
-description = "Adds the missing time zone and position to photos"
+description = "Shotcase: a small manager for photos and videos (time zone, position, keywords)"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

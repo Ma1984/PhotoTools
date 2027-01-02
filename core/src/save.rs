@@ -60,15 +60,20 @@ pub struct Summary {
     pub keywords: usize,
     /// Photos with new stars or flags.
     pub marks: usize,
+    /// Photos with a new title, description or copyright.
+    pub texts: usize,
     pub issues: Vec<Issue>,
     pub cancelled: bool,
     /// The backup to undo this save.
     pub backup: Option<String>,
 }
 
+#[derive(Default)]
 pub struct Options {
     /// Files keep their modification time.
     pub keep_time: bool,
+    /// Small edits written at once: their backups are joined later, see `Backups::prune`.
+    pub quick: bool,
 }
 
 /// A file that disappears unless it was moved to its final place.
@@ -110,15 +115,20 @@ pub(crate) fn replace(new: &Path, old: &Path) -> std::io::Result<()> {
         let (a, b) = (wide(old), wide(new));
         // Keeps the date of creation, access rights and other streams of the old file.
         let flags = REPLACEFILE_IGNORE_ACL_ERRORS | REPLACEFILE_IGNORE_MERGE_ERRORS;
-        // SAFETY: both strings end with a zero and live until the call returns.
-        if unsafe { ReplaceFileW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), PCWSTR::null(), flags, None, None) }.is_ok() {
-            return Ok(());
+        // Another program can hold the file for a moment (a viewer, the thumbnail cache, a virus scanner).
+        for tries in 0.. {
+            // SAFETY: both strings end with a zero and live until the call returns.
+            match unsafe { ReplaceFileW(PCWSTR(a.as_ptr()), PCWSTR(b.as_ptr()), PCWSTR::null(), flags, None, None) } {
+                Ok(()) => return Ok(()),
+                Err(e) if matches!(e.code().0 as u32 & 0xFFFF, 5 | 32 | 33) && tries < 20 => std::thread::sleep(std::time::Duration::from_millis(150)),
+                Err(_) => break,
+            }
         }
         if !new.exists() {
             return Err(std::io::Error::other("the new file is missing"));
         }
     }
-    fs::rename(new, old)?;
+    crate::moving::patiently(|| fs::rename(new, old))?;
     if let Some(dir) = old.parent() {
         sync_dir(dir);
     }
@@ -134,6 +144,7 @@ pub fn run(tool: &ExifTool, plan: &[FilePlan], backups: &Backups, opt: &Options,
     let total = folders.values().map(Vec::len).sum();
     let mut out = Summary::default();
     let mut writer = backups.begin();
+    writer.quick = opt.quick;
     let mut done = 0;
     progress(0, total);
     'all: for (dir, files) in folders {
@@ -274,6 +285,7 @@ fn save_batch(tool: &ExifTool, dir: &Path, batch: &[&FilePlan], writer: &mut Wri
                 out.fixed += f.fixes() as usize;
                 out.keywords += f.tags() as usize;
                 out.marks += f.marks() as usize;
+                out.texts += f.titles() as usize;
                 out.saved.push(f.path.clone());
             }
             Err(problem) => out.issues.push(Issue { path: f.path.clone(), problem }),
@@ -364,7 +376,10 @@ fn intended(f: &FilePlan, key: &str) -> bool {
             _ => false,
         };
     let mark = f.marks() && matches!(key, "XMP-xmp:Rating" | "XMP-xmpDM:Pick" | "XMP-xmpDM:Good" | "XMP-xmp:Label");
-    zone || fix || keywords || mark || f.moves() && tag.starts_with("GPS")
+    let texts = f.titles()
+        && (f.text_args().iter().any(|(k, _)| *k == key)
+            || f.iptc_texts() && (key == "IPTC:ApplicationRecordVersion" || f.facts.iptc_digest && tag == "IPTCDigest"));
+    zone || fix || keywords || mark || texts || f.moves() && tag.starts_with("GPS")
 }
 
 /// All values of each tag. Tags can repeat, and their order is not the point.

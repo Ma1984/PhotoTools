@@ -2,17 +2,18 @@
 
 mod pictures;
 
-use photo_core::backup::{Backups, Set, Undone};
+use photo_core::backup::{Backups, Keep, Pruned, Set, Undone};
 use photo_core::cache::Cache;
 use photo_core::cities::{self, City};
 use photo_core::exiftool::{locate, ExifTool};
 use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder::{self, Dir, Item};
 use photo_core::keywords;
+use photo_core::report;
 use photo_core::library::{Archive, Library, Overview, Scan};
 use photo_core::moving::{self, Moved};
 use photo_core::nearby::{self, Suggestion};
-use photo_core::plan::{self, Mark, Plan, Rules, Wishes};
+use photo_core::plan::{self, Mark, Plan, Rules, Texts, Wishes};
 use photo_core::save::{self, Options, Summary};
 use photo_core::settings::{Settings, Store};
 use photo_core::update;
@@ -155,9 +156,11 @@ impl App {
         let wishes = Wishes {
             positions,
             add_zones: request.add_zones,
+            zones_for: request.zones_for.as_ref().map(|v| v.iter().cloned().collect()),
             fixes: request.fixes.iter().cloned().collect(),
             keywords: request.keywords.iter().cloned().collect(),
             marks: request.marks.iter().cloned().collect(),
+            texts: request.texts.iter().cloned().collect(),
         };
         plan::make(&facts, &wishes, &rules(&s))
     }
@@ -173,6 +176,9 @@ struct Request {
     /// New positions; `null` removes the one that the file has.
     positions: Vec<(PathBuf, Option<Point>)>,
     add_zones: bool,
+    /// Only these files get a zone; all of them when it is missing.
+    #[serde(default)]
+    zones_for: Option<Vec<PathBuf>>,
     /// Corrections of wrong clocks.
     #[serde(default)]
     fixes: Vec<(PathBuf, Fix)>,
@@ -182,6 +188,9 @@ struct Request {
     /// Stars and flags that photos are to have.
     #[serde(default)]
     marks: Vec<(PathBuf, Mark)>,
+    /// Titles, descriptions and copyrights that photos are to have.
+    #[serde(default)]
+    texts: Vec<(PathBuf, Texts)>,
 }
 
 #[derive(Serialize)]
@@ -342,7 +351,7 @@ fn save(window: AppHandle, app: State<App>) -> Result<Summary, Fail> {
         *saving = Some(tool.cancel.clone());
     }
     app.quiet();
-    let opt = Options { keep_time: app.settings().keep_time };
+    let opt = Options { keep_time: app.settings().keep_time, ..Default::default() };
     let result = save::run(&tool, &plan.files, &app.backups, &opt, &|done, total| {
         let _ = window.emit("progress", json!({ "phase": "save", "done": done, "total": total }));
     });
@@ -350,6 +359,43 @@ fn save(window: AppHandle, app: State<App>) -> Result<Summary, Fail> {
     forget(&app, plan.files.iter().map(|f| &f.path));
     *app.saving.lock().unwrap() = None;
     result.map_err(fail)
+}
+
+#[derive(Serialize)]
+struct Written {
+    summary: Summary,
+    /// The written files as they are now.
+    facts: Vec<Facts>,
+}
+
+/// Writes small edits at once, without a review: stars, flags, labels, keywords and positions set by hand.
+/// Zones and clocks are never written here, they wait for the review.
+#[tauri::command(async)]
+fn write_now(window: AppHandle, app: State<App>, request: Request) -> Result<Written, Fail> {
+    let files: HashSet<PathBuf> =
+        request.positions.iter().map(|p| p.0.clone()).chain(request.keywords.iter().map(|k| k.0.clone())).chain(request.marks.iter().map(|m| m.0.clone()))
+        .chain(request.texts.iter().map(|t| t.0.clone()))
+        .collect();
+    let request = Request { add_zones: false, zones_for: None, fixes: vec![], ..request };
+    let mut plan = app.plan(&request);
+    plan::only(&mut plan, &files);
+    let tool = app.exiftool();
+    {
+        let mut saving = app.saving.lock().unwrap();
+        if saving.is_some() {
+            return Err(internal("another operation is running"));
+        }
+        *saving = Some(tool.cancel.clone());
+    }
+    app.quiet();
+    let opt = Options { keep_time: app.settings().keep_time, quick: true };
+    let result = save::run(&tool, &plan.files, &app.backups, &opt, &|_, _| {});
+    forget(&app, plan.files.iter().map(|f| &f.path));
+    *app.saving.lock().unwrap() = None;
+    let summary = result.map_err(fail)?;
+    let touched: Vec<PathBuf> = plan.files.iter().map(|f| f.path.clone()).collect();
+    let facts = app.read(&window, &app.exiftool(), &touched, "write")?;
+    Ok(Written { summary, facts })
 }
 
 fn forget<'a>(app: &App, files: impl Iterator<Item = &'a PathBuf>) {
@@ -606,10 +652,11 @@ fn library(app: State<App>, folder: Option<PathBuf>) -> Overview {
     app.library.lock().unwrap().overview(&map_roots(&app, folder))
 }
 
-/// The whole archive, that is the favorite folders: what is missing in each folder, and all keywords.
+/// A folder and its subfolders, or without one the whole archive, that is the favorite folders:
+/// what is missing in each folder, and all keywords.
 #[tauri::command(async)]
-fn archive(app: State<App>) -> Archive {
-    app.library.lock().unwrap().archive(&roots(&app))
+fn archive(app: State<App>, folder: Option<PathBuf>) -> Archive {
+    app.library.lock().unwrap().archive(&map_roots(&app, folder))
 }
 
 /// Looks for new and changed photos in a folder and its subfolders, or in the favorite folders.
@@ -675,6 +722,27 @@ fn undo(window: AppHandle, app: State<App>, id: String) -> Result<Undone, Fail> 
     }
     *app.saving.lock().unwrap() = None;
     r.map_err(fail)
+}
+
+/// Deletes backups that are older or more than the settings allow. Nothing while a save or an undo runs.
+fn prune(app: &App) -> Pruned {
+    {
+        let mut saving = app.saving.lock().unwrap();
+        if saving.is_some() {
+            return Pruned::default();
+        }
+        *saving = Some(Default::default());
+    }
+    let s = app.settings();
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+    let r = app.backups.prune(&Keep { days: s.backup_days, bytes: u64::from(s.backup_gb) << 30, now });
+    *app.saving.lock().unwrap() = None;
+    r
+}
+
+#[tauri::command(async)]
+fn prune_backups(app: State<App>) -> Pruned {
+    prune(&app)
 }
 
 #[tauri::command(async)]
@@ -757,7 +825,7 @@ fn learn_from_folder(window: AppHandle, app: State<App>, start: Option<String>) 
 /// Saves the library in the format that Lightroom Classic imports.
 #[tauri::command(async)]
 fn export_keywords(window: AppHandle, app: State<App>) -> Result<Option<PathBuf>, Fail> {
-    let Some(path) = window.dialog().file().add_filter("Lightroom", &["txt"]).set_file_name("PhotoTools keywords.txt").blocking_save_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let Some(path) = window.dialog().file().add_filter("Lightroom", &["txt"]).set_file_name("Shotcase keywords.txt").blocking_save_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
     std::fs::write(&path, keywords::export(&app.settings().keywords)).map_err(|e| json!({ "code": "io", "path": path, "text": e.to_string() }))?;
     Ok(Some(path))
 }
@@ -774,6 +842,33 @@ fn open_file(app: State<App>, path: PathBuf) -> Result<(), Fail> {
         return Err(internal("not in the folder"));
     }
     folder::show(&path).map_err(internal)
+}
+
+/// Opens photos in the editor chosen in the settings; only photos of the open folder or of the map.
+#[tauri::command(async)]
+fn edit_files(app: State<App>, paths: Vec<PathBuf>) -> Result<(), Fail> {
+    {
+        let (open, library) = (app.open.lock().unwrap(), app.library.lock().unwrap());
+        if paths.is_empty() || paths.iter().any(|p| !open.contains(p) && !library.contains(p)) {
+            return Err(internal("not in the folder"));
+        }
+    }
+    let editor = PathBuf::from(app.settings().editor);
+    folder::edit(&editor, &paths).map_err(|e| json!({ "code": "editor", "path": editor, "text": e.to_string() }))
+}
+
+/// Asks for the program to edit photos in.
+#[tauri::command(async)]
+fn pick_editor(window: AppHandle) -> Option<PathBuf> {
+    let dialog = window.dialog().file();
+    let dialog = if cfg!(windows) {
+        dialog.add_filter("Program", &["exe"])
+    } else if cfg!(target_os = "macos") {
+        dialog.add_filter("Application", &["app"]).set_directory("/Applications")
+    } else {
+        dialog
+    };
+    dialog.blocking_pick_file()?.into_path().ok()
 }
 
 /// Opens the Microsoft Store at the extension that lets Windows play HEVC videos from phones.
@@ -817,7 +912,7 @@ fn check_update() -> Result<update::Release, Fail> {
     let url = std::env::var("PHOTOTOOLS_UPDATE_URL").unwrap_or_else(|_| update::LATEST.into());
     let http: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(10)))
-        .user_agent(concat!("PhotoTools/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Shotcase/", env!("CARGO_PKG_VERSION")))
         .build()
         .into();
     let answer = http.get(&url).header("Accept", "application/vnd.github+json").call().and_then(|mut r| r.body_mut().read_to_string()).map_err(internal)?;
@@ -831,6 +926,65 @@ fn open_release(url: String) -> Result<(), Fail> {
         return Err(internal("not a page of a release"));
     }
     folder::show(Path::new(&url)).map_err(internal)
+}
+
+/// Where a panic of the last run is written down, for the next report of a problem.
+static CRASH_FILE: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+
+/// What a report of a problem says about the computer, with names of folders and files taken out.
+#[tauri::command(async)]
+fn report_info(app: State<App>, log: Vec<String>) -> Value {
+    let log: Vec<String> = log.iter().map(|l| report::hide_paths(l)).collect();
+    let crash = CRASH_FILE.get().and_then(|f| std::fs::read_to_string(f).ok()).map(|t| report::hide_paths(&t));
+    json!({
+        "version": env!("CARGO_PKG_VERSION"),
+        "os": format!("{} {}", std::env::consts::OS, std::env::consts::ARCH),
+        "webview": tauri::webview_version().unwrap_or_default(),
+        "exiftool": app.exiftool().version(),
+        "crash": crash,
+        "log": log,
+    })
+}
+
+/// The licence of the map, which OpenStreetMap asks to link to.
+#[tauri::command(async)]
+fn open_map_licence() -> Result<(), Fail> {
+    folder::show(Path::new("https://www.openstreetmap.org/copyright")).map_err(internal)
+}
+
+/// Shotcase stopped the last time and nobody reported it yet.
+#[tauri::command(async)]
+fn crashed() -> bool {
+    CRASH_FILE.get().is_some_and(|f| f.exists())
+}
+
+/// Opens the form of a new GitHub issue in the browser; the user sends it there, or not.
+#[tauri::command(async)]
+fn open_issue(title: String, body: String) -> Result<(), Fail> {
+    let url = report::issue_url(&title, &body);
+    if !report::is_issue_url(&url) {
+        return Err(internal("not an issue of Shotcase"));
+    }
+    folder::show(Path::new(&url)).map_err(internal)?;
+    // Reported: the next report does not bring it up again.
+    if let Some(f) = CRASH_FILE.get() {
+        let _ = std::fs::remove_file(f);
+    }
+    Ok(())
+}
+
+/// Writes a panic down; the window can be gone by then.
+fn remember_panics(file: PathBuf) {
+    let _ = CRASH_FILE.set(file.clone());
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let what = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_default();
+        let at = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default().as_secs();
+        let thread = std::thread::current().name().unwrap_or("?").to_string();
+        let _ = std::fs::write(&file, format!("Shotcase {} stopped at {now} (seconds since 1970)\nthread {thread} at {at}\n{what}\n", env!("CARGO_PKG_VERSION")));
+        before(info);
+    }));
 }
 
 #[tauri::command]
@@ -870,10 +1024,14 @@ fn main() {
             // Tests keep everything in a folder of their own.
             let test = std::env::var_os("PHOTOTOOLS_DIR").map(PathBuf::from);
             let test_trash = test.as_ref().map(|d| d.join("trash"));
+            // The folders keep the old name of the program (PhotoTools), so that settings, favorites, keywords
+            // and caches of earlier versions stay. The identifier in tauri.conf.json stays for the same reason.
             let config = test.clone().map_or_else(|| app.path().config_dir().map(|d| d.join("PhotoTools")), Ok)?;
             let data = test.map_or_else(|| app.path().local_data_dir().map(|d| d.join("PhotoTools")), Ok)?;
             let store = Store { path: config.join("config.json"), old: Some(config.join("settings.json")) };
             let settings = store.load();
+            let _ = std::fs::create_dir_all(&data);
+            remember_panics(data.join("last-crash.txt"));
             let handle = app.handle().clone();
             app.manage(App {
                 settings: Mutex::new(settings),
@@ -902,6 +1060,8 @@ fn main() {
                 window = window.additional_browser_args(&args);
             }
             window.build()?;
+            let handle = app.handle().clone();
+            std::thread::spawn(move || prune(&handle.state::<App>()));
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -915,8 +1075,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             start, archive, exiftool_version, set_settings, set_zone, list_dirs, open_folder, read_folder, make_plan, review, save, cancel, suggest, library, scan_library,
-            stop_scan, backups, undo, clear_backups, pick_folder, pick_file, open_file, reveal_file, get_hevc, find_cities, nearest_city, set_unsaved, quit,
-            learn_keywords, forget_keyword, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
+            stop_scan, backups, undo, prune_backups, clear_backups, pick_folder, pick_file, open_file, edit_files, pick_editor, reveal_file, get_hevc, find_cities, nearest_city, set_unsaved, quit, report_info, open_issue, crashed, open_map_licence,
+            learn_keywords, forget_keyword, write_now, import_keywords, export_keywords, learn_from_folder, move_photos, undo_move, make_folder,
             delete_photos, rename_folder, delete_folder, count_files, rename_keyword, check_update, open_release
         ])
         .run(tauri::generate_context!())

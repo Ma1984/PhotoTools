@@ -7,7 +7,7 @@ use photo_core::exiftool::{locate, ExifTool};
 use photo_core::facts::{self, Facts, Fix};
 use photo_core::folder;
 use photo_core::library::Library;
-use photo_core::plan::{self, Mark, Plan, Rules, Wishes, ZoneChange};
+use photo_core::plan::{self, Mark, Plan, Rules, Texts, Wishes, ZoneChange};
 use photo_core::save::{self, Options, Problem, Summary};
 use photo_core::zone::{TwiceHour, VideoTime};
 use photo_core::{Error, Point};
@@ -87,7 +87,7 @@ impl Desk {
         plan::make(&facts, &Wishes { positions: at, add_zones: true, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc })
     }
     fn save(&self, plan: &Plan) -> Summary {
-        let s = save::run(&self.tool, &plan.files, &self.backups, &Options { keep_time: true }, &|_, _| {}).unwrap();
+        let s = save::run(&self.tool, &plan.files, &self.backups, &Options { keep_time: true, ..Default::default() }, &|_, _| {}).unwrap();
         // As the application does: a saved file can keep its size and time, and on Windows even its creation time.
         self.cache.forget(plan.files.iter().map(|f| &f.path));
         s
@@ -289,6 +289,48 @@ fn stars_and_flags_are_written_as_lightroom_classic_does() {
     assert_eq!(s3.issues.len(), 0, "{:?}", s3.issues);
     assert_eq!(d.tag("-XMP-xmpDM:Pick", "a.jpg"), "", "no flag leaves nothing behind");
     d.undo(&s3);
+    d.undo(&s2);
+    d.undo(&s);
+    assert_eq!(d.snapshot(), before);
+}
+
+#[test]
+fn title_description_and_copyright_are_written_as_lightroom_classic_does() {
+    let d = Desk::new(&ALL);
+    // A camera text, an old caption in IPTC that must follow, and a copyright in EXIF.
+    d.exif(&["-IFD0:ImageDescription=OLYMPUS DIGITAL CAMERA", "-IPTC:Caption-Abstract=old", "-IPTC:CodedCharacterSet=UTF8", "-IFD0:Copyright=old ©", "-XMP-xmp:Rating=3"], "a.jpg");
+    let facts = d.read();
+    let a = facts.iter().find(|f| f.path.ends_with("a.jpg")).unwrap();
+    assert_eq!((a.title.as_str(), a.description.as_str(), a.rights.as_str()), ("", "old", "old ©"));
+    let before = d.snapshot();
+    let set = |d: &Desk, t: &Texts| {
+        let facts = d.read();
+        let texts = facts.iter().filter(|f| !f.path.ends_with("undated.jpg")).map(|f| (f.path.clone(), t.clone())).collect();
+        let zones = BTreeMap::new();
+        let plan = plan::make(&facts, &Wishes { texts, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
+        d.save(&plan)
+    };
+    let new = Texts { title: "Západ slunce".into(), description: "Na Sněžce\nv zimě".into(), rights: "© 2027 Martin".into() };
+    let s = set(&d, &new);
+    assert_eq!((s.issues.len(), s.texts), (0, 4), "{:?}", s.issues);
+    for f in d.read().iter().filter(|f| !f.path.ends_with("undated.jpg")) {
+        assert_eq!((f.title.as_str(), f.description.as_str(), f.rights.as_str()), ("Západ slunce", "Na Sněžce v zimě", "© 2027 Martin"), "{}", f.path.display());
+    }
+    assert_eq!(d.tag("-XMP-dc:Title", "a.jpg"), "Západ slunce");
+    assert_eq!(d.tag("-IPTC:Caption-Abstract", "a.jpg"), "Na Sněžce v zimě", "IPTC agrees");
+    assert_eq!(d.tag("-IFD0:ImageDescription", "a.jpg"), "Na Sněžce v zimě", "the camera text is replaced");
+    assert_eq!(d.tag("-IFD0:Copyright", "a.jpg"), "© 2027 Martin");
+    assert_eq!(d.tag("-IPTC:ObjectName", "a.jpg"), "", "no new IPTC copies");
+    assert_eq!(d.tag("-XMP-xmp:Rating", "a.jpg"), "3", "the rest stays");
+    assert_eq!(d.tag("-XMP-dc:Rights", "b.xmp"), "© 2027 Martin", "raw files get a sidecar");
+    // Only the copyright changes; the title stays, and clearing the description clears every copy.
+    let s2 = set(&d, &Texts { description: String::new(), ..new.clone() });
+    assert_eq!((s2.issues.len(), s2.texts), (0, 4), "{:?}", s2.issues);
+    assert!(d.read().iter().filter(|f| !f.path.ends_with("undated.jpg")).all(|f| f.description.is_empty() && f.title == "Západ slunce"));
+    assert_eq!(d.tag("-IPTC:Caption-Abstract", "a.jpg"), "");
+    assert_eq!(d.tag("-IFD0:ImageDescription", "a.jpg"), "");
+    let s3 = set(&d, &Texts { description: String::new(), ..new.clone() });
+    assert_eq!(s3.texts, 0, "nothing new");
     d.undo(&s2);
     d.undo(&s);
     assert_eq!(d.snapshot(), before);
@@ -587,7 +629,7 @@ fn cancelling_and_a_missing_exiftool() {
     let s = d.save(&plan);
     assert!(s.cancelled && s.saved.is_empty() && s.backup.is_none());
     let nothing = ExifTool::new(d.path("no exiftool"));
-    let e = save::run(&nothing, &plan.files, &d.backups, &Options { keep_time: true }, &|_, _| {}).unwrap_err();
+    let e = save::run(&nothing, &plan.files, &d.backups, &Options { keep_time: true, ..Default::default() }, &|_, _| {}).unwrap_err();
     assert!(matches!(e, Error::ExifToolMissing { .. }));
     assert_eq!(d.snapshot(), before);
     assert!(d.backups.sets().is_empty());
@@ -624,7 +666,7 @@ fn a_spoiled_copy_never_replaces_the_photo() {
         let d = Desk::new(&[("tiny.jpg", "a.jpg"), ("tiny.mp4", "b.mp4")]);
         let before = d.snapshot();
         let tool = saboteur(&d, &damage);
-        let s = save::run(&tool, &d.plan(&[]).files, &d.backups, &Options { keep_time: true }, &|_, _| {}).unwrap();
+        let s = save::run(&tool, &d.plan(&[]).files, &d.backups, &Options { keep_time: true, ..Default::default() }, &|_, _| {}).unwrap();
         assert_eq!((s.saved.len(), s.issues.len()), (0, 2), "{what}: {:?}", s);
         assert_eq!(d.snapshot(), before, "{what}");
         assert!(d.backups.sets().is_empty(), "{what}");
@@ -713,7 +755,7 @@ fn killed_child() {
     let zones = BTreeMap::new();
     let plan = plan::make(&facts, &Wishes { add_zones: true, ..Default::default() }, &Rules { zones: &zones, default_zone: "Europe/Prague", twice: TwiceHour::Skip, video: VideoTime::Utc });
     std::fs::write(root.join("started"), "").unwrap();
-    save::run(&tool, &plan.files, &Backups::new(root.join("backups")), &Options { keep_time: true }, &|_, _| {}).unwrap();
+    save::run(&tool, &plan.files, &Backups::new(root.join("backups")), &Options { keep_time: true, ..Default::default() }, &|_, _| {}).unwrap();
 }
 
 #[test]

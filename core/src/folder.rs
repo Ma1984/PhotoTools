@@ -186,6 +186,35 @@ pub fn show(path: &Path) -> std::io::Result<()> {
     std::process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(path).spawn().map(|_| ())
 }
 
+/// How an editor is started with photos: a program gets them as arguments; an application bundle of macOS is
+/// started by `open -a`, which hands them to it also when it runs already.
+pub fn edit_command(editor: &Path, files: &[PathBuf]) -> std::process::Command {
+    let bundle = editor.extension().is_some_and(|e| e.eq_ignore_ascii_case("app"));
+    let mut c = if bundle {
+        let mut c = std::process::Command::new("open");
+        c.arg("-a").arg(editor);
+        c
+    } else {
+        std::process::Command::new(editor)
+    };
+    c.args(files);
+    if let Some(dir) = files.first().and_then(|f| f.parent()) {
+        c.current_dir(dir);
+    }
+    c
+}
+
+/// Opens photos in the editor that the user chose.
+pub fn edit(editor: &Path, files: &[PathBuf]) -> std::io::Result<()> {
+    if editor.as_os_str().is_empty() {
+        return Err(std::io::Error::other("no editor chosen"));
+    }
+    if !editor.exists() {
+        return Err(std::io::Error::new(std::io::ErrorKind::NotFound, "the editor is not there any more"));
+    }
+    edit_command(editor, files).spawn().map(|_| ())
+}
+
 /// Shows a file in the file manager.
 pub fn reveal(path: &Path) -> std::io::Result<()> {
     #[cfg(windows)]
@@ -202,6 +231,38 @@ pub fn reveal(path: &Path) -> std::io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_editor_gets_the_photos() {
+        let c = edit_command(Path::new("/opt/gimp/gimp"), &[PathBuf::from("/photos/a.orf"), PathBuf::from("/photos/b.jpg")]);
+        assert_eq!(c.get_program(), "/opt/gimp/gimp");
+        assert_eq!(c.get_args().collect::<Vec<_>>(), ["/photos/a.orf", "/photos/b.jpg"]);
+        assert_eq!(c.get_current_dir(), Some(Path::new("/photos")));
+        let c = edit_command(Path::new("/Applications/Adobe Photoshop 2026.App"), &[PathBuf::from("/p/a.jpg")]);
+        assert_eq!(c.get_program(), "open");
+        assert_eq!(c.get_args().collect::<Vec<_>>(), ["-a", "/Applications/Adobe Photoshop 2026.App", "/p/a.jpg"]);
+        assert!(edit(Path::new(""), &[]).is_err());
+        assert_eq!(edit(Path::new("/no/such/editor"), &[]).unwrap_err().kind(), std::io::ErrorKind::NotFound);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_editor_is_started() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let (editor, out) = (dir.path().join("editor.sh"), dir.path().join("out.txt"));
+        std::fs::write(&editor, format!("#!/bin/sh\nprintf '%s\\n' \"$@\" > '{}'\n", out.display())).unwrap();
+        std::fs::set_permissions(&editor, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let photo = dir.path().join("a photo.orf");
+        edit(&editor, &[photo.clone()]).unwrap();
+        for _ in 0..100 {
+            if std::fs::read_to_string(&out).is_ok_and(|s| !s.is_empty()) {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        assert_eq!(std::fs::read_to_string(&out).unwrap().trim_end(), photo.display().to_string());
+    }
 
     #[test]
     fn pairs_filters_and_subfolders() {
