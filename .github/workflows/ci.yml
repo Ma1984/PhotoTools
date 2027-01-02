@@ -99,16 +99,6 @@ jobs:
         with:
           name: readme-screenshots
           path: docs/screenshots
-      - name: Print the screenshots (temporary, for the README)
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          Get-ChildItem docs/screenshots/*.png | ForEach-Object {
-            "SHOT-BEGIN $($_.Name)"
-            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
-            for ($i = 0; $i -lt $b.Length; $i += 4000) { "B64 " + $b.Substring($i, [Math]::Min(4000, $b.Length - $i)) }
-            "SHOT-END $($_.Name)"
-          }
 
   linux-app:
     # An older system, so that the program also runs on others.
