@@ -1143,7 +1143,8 @@ async function leave() {
 async function open(path, keep, filter, view) {
   // The review is a page of its own: nothing opens under it.
   if (state.busy || (!keep && !$("cover").hidden)) return;
-  await flush();
+  // Only when something is written: waiting would let settings that are on their way overtake these.
+  if (writeTimer || writing) await flush();
   if (!keep && !(await leave())) return;
   const mine = ++generation;
   let o;
@@ -2620,7 +2621,7 @@ async function saveSpots(list) {
   renderTarget();
 }
 async function removeSpot(s) {
-  if (await ask(t("spotRemove", s), t("spotRemoveText"), t("spotRemoveYes"), t("cancel"), true)) saveSpots(settings.spots.filter((x) => x !== s));
+  if (await ask(t("spotRemove", s), t("spotRemoveText"), t("spotRemoveYes"), t("cancel"), true)) saveSpots(settings.spots.filter((x) => x.name !== s.name || x.lat !== s.lat || x.lon !== s.lon));
 }
 
 /** Saves a new place, or renames `old`. The name of the next town is offered. */
