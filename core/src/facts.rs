@@ -75,6 +75,23 @@ pub struct Facts {
     /// Text in the IPTC block is UTF-8, so any keyword can be written there.
     #[serde(skip)]
     pub iptc_utf8: bool,
+    /// The title, the description (caption) and the copyright, as Lightroom shows them; empty without one.
+    pub title: String,
+    pub description: String,
+    pub rights: String,
+    /// Other places in the file that hold the same texts and have to agree with XMP.
+    #[serde(skip)]
+    pub text_tags: TextTags,
+}
+
+/// Which copies of the title, the description and the copyright a file has besides XMP.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct TextTags {
+    pub iptc_title: bool,
+    pub iptc_description: bool,
+    pub iptc_rights: bool,
+    pub exif_description: bool,
+    pub exif_rights: bool,
 }
 
 /// How a video was recorded.
@@ -107,6 +124,7 @@ const TAGS: &[&str] = &[
     "-DateCreated", "-TimeCreated", "-DigitalCreationDate", "-DigitalCreationTime", "-IPTCDigest",
     "-SubSecTimeOriginal", "-Artist", "-Creator", "-By-line", "-Subject", "-HierarchicalSubject", "-Keywords", "-CodedCharacterSet#",
     "-XMP:Rating#", "-EXIF:Rating#", "-XMP:Pick#", "-XMP:Good#", "-XMP:Label",
+    "-XMP:Title", "-XMP:Description", "-XMP:Rights", "-IPTC:ObjectName", "-IPTC:Caption-Abstract", "-IPTC:CopyrightNotice", "-EXIF:ImageDescription", "-EXIF:Copyright",
     "-VideoFrameRate#", "-CompressorID", "-VideoCodec", "-VideoStreamType", "-TransferCharacteristics#", "-Rotation#",
 ];
 const BATCH: usize = 60;
@@ -321,6 +339,21 @@ fn marks(m: &Map<String, Value>) -> Option<(u8, i8)> {
     Some((r.clamp(0.0, 5.0).round() as u8, flag))
 }
 
+/// Texts that cameras put into `ImageDescription` by themselves; nobody wrote them.
+fn camera_text(s: &str) -> bool {
+    let s = s.trim().to_uppercase();
+    s.is_empty() || s.chars().all(|c| c == '.' || c.is_whitespace()) || s == "DEFAULT" || ["DIGITAL CAMERA", "SONY DSC", "DIGITAL STILL CAMERA"].iter().any(|j| s.ends_with(j))
+}
+
+/// The title, the description and the copyright: XMP wins, as in Lightroom, then IPTC and EXIF.
+fn texts(m: &Map<String, Value>) -> (Option<String>, Option<String>, Option<String>) {
+    let title = text(m, "XMP", "Title").or_else(|| text(m, "IPTC", "ObjectName"));
+    let exif_description = text(m, "EXIF", "ImageDescription").filter(|d| !camera_text(d));
+    let description = text(m, "XMP", "Description").or_else(|| text(m, "IPTC", "Caption-Abstract")).or(exif_description);
+    let rights = text(m, "XMP", "Rights").or_else(|| text(m, "IPTC", "CopyrightNotice")).or_else(|| text(m, "EXIF", "Copyright"));
+    (title, description, rights)
+}
+
 /// The color label as Lightroom and Bridge write it: the name of the label in their set, not a color.
 fn label(m: &Map<String, Value>) -> Option<String> {
     text(m, "XMP", "Label").map(|l| l.trim().to_string())
@@ -389,6 +422,15 @@ fn fill(f: &mut Facts, m: &Map<String, Value>) {
     (f.rating, f.flag) = marks(m).unwrap_or_default();
     f.label = label(m).unwrap_or_default();
     f.iptc_keywords = m.contains_key("IPTC:Keywords");
+    let (title, description, rights) = texts(m);
+    (f.title, f.description, f.rights) = (title.unwrap_or_default(), description.unwrap_or_default(), rights.unwrap_or_default());
+    f.text_tags = TextTags {
+        iptc_title: m.contains_key("IPTC:ObjectName"),
+        iptc_description: m.contains_key("IPTC:Caption-Abstract"),
+        iptc_rights: m.contains_key("IPTC:CopyrightNotice"),
+        exif_description: m.contains_key("EXIF:ImageDescription"),
+        exif_rights: m.contains_key("EXIF:Copyright"),
+    };
     // ExifTool writes 0x1b 0x25 0x47 as the text `\x1b%G`.
     f.iptc_utf8 = m.get("IPTC:CodedCharacterSet").and_then(Value::as_str).is_some_and(|c| c.contains("%G"));
     f.fraction = text(m, "EXIF", "SubSecTimeOriginal").filter(|s| s.bytes().all(|b| b.is_ascii_digit())).map(|s| format!(".{s}")).unwrap_or_default();
@@ -488,6 +530,16 @@ fn overlay(f: &mut Facts, m: &Map<String, Value>) {
     }
     if let Some(l) = label(m) {
         f.label = l;
+    }
+    // The raw file is never written, so only XMP in the sidecar counts as a new text.
+    if let Some(t) = text(m, "XMP", "Title") {
+        f.title = t;
+    }
+    if let Some(d) = text(m, "XMP", "Description") {
+        f.description = d;
+    }
+    if let Some(r) = text(m, "XMP", "Rights") {
+        f.rights = r;
     }
     if let Some(d) = f.dates.iter().find(|d| d.tag == "XMP-exif:DateTimeOriginal" || d.tag == "XMP-photoshop:DateCreated") {
         f.fraction = d.fraction.clone();
@@ -651,6 +703,22 @@ mod tests {
         assert_eq!(f.label, "Modrá");
         overlay(&mut f, json!({ "XMP:Rating": 1 }).as_object().unwrap());
         assert_eq!(f.label, "Modrá", "a sidecar without a label keeps it");
+    }
+
+    #[test]
+    fn titles_descriptions_and_copyrights() {
+        let f = facts("a.jpg", json!({ "EXIF:ImageDescription": "OLYMPUS DIGITAL CAMERA         ", "EXIF:Copyright": "© Cam", "IPTC:ObjectName": "Iptc" }));
+        assert_eq!((f.title.as_str(), f.description.as_str(), f.rights.as_str()), ("Iptc", "", "© Cam"), "a camera text is no description");
+        assert!(f.text_tags.exif_description && f.text_tags.iptc_title && !f.text_tags.iptc_rights);
+        let f = facts("a.jpg", json!({ "XMP:Title": "Xmp", "IPTC:ObjectName": "Iptc", "XMP:Description": "D", "EXIF:ImageDescription": "E", "XMP:Rights": "R", "IPTC:CopyrightNotice": "I" }));
+        assert_eq!((f.title.as_str(), f.description.as_str(), f.rights.as_str()), ("Xmp", "D", "R"), "XMP wins");
+        let mut f = facts("a.orf", json!({ "EXIF:Copyright": "© Cam" }));
+        overlay(&mut f, json!({ "XMP:Title": "T", "XMP:Rights": "© Me" }).as_object().unwrap());
+        assert_eq!((f.title.as_str(), f.rights.as_str()), ("T", "© Me"), "the sidecar wins");
+        for junk in ["SONY DSC", "KODAK Digital Still Camera", "  ", "..."] {
+            assert!(camera_text(junk), "{junk}");
+        }
+        assert!(!camera_text("Na Sněžce"));
     }
 
     #[test]

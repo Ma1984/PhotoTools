@@ -48,6 +48,8 @@ pub struct Settings {
     pub keywords: Vec<String>,
     /// Keywords given to photos lately, the last first.
     pub recent_keywords: Vec<String>,
+    /// The copyright that photos get with one click, such as `© 2027 Martin`; never by itself.
+    pub copyright: String,
     /// The folder last shown on the map of photos.
     pub map_folder: String,
     /// The tab the window was left in: `view`, `time` or `place`.
@@ -152,6 +154,7 @@ impl Default for Settings {
             thumb_size: 158,
             keywords: vec![],
             recent_keywords: vec![],
+            copyright: String::new(),
             map_folder: String::new(),
             mode: "view".into(),
             view_map: false,

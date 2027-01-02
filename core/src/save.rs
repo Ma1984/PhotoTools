@@ -60,6 +60,8 @@ pub struct Summary {
     pub keywords: usize,
     /// Photos with new stars or flags.
     pub marks: usize,
+    /// Photos with a new title, description or copyright.
+    pub texts: usize,
     pub issues: Vec<Issue>,
     pub cancelled: bool,
     /// The backup to undo this save.
@@ -283,6 +285,7 @@ fn save_batch(tool: &ExifTool, dir: &Path, batch: &[&FilePlan], writer: &mut Wri
                 out.fixed += f.fixes() as usize;
                 out.keywords += f.tags() as usize;
                 out.marks += f.marks() as usize;
+                out.texts += f.titles() as usize;
                 out.saved.push(f.path.clone());
             }
             Err(problem) => out.issues.push(Issue { path: f.path.clone(), problem }),
@@ -373,7 +376,10 @@ fn intended(f: &FilePlan, key: &str) -> bool {
             _ => false,
         };
     let mark = f.marks() && matches!(key, "XMP-xmp:Rating" | "XMP-xmpDM:Pick" | "XMP-xmpDM:Good" | "XMP-xmp:Label");
-    zone || fix || keywords || mark || f.moves() && tag.starts_with("GPS")
+    let texts = f.titles()
+        && (f.text_args().iter().any(|(k, _)| *k == key)
+            || f.iptc_texts() && (key == "IPTC:ApplicationRecordVersion" || f.facts.iptc_digest && tag == "IPTCDigest"));
+    zone || fix || keywords || mark || texts || f.moves() && tag.starts_with("GPS")
 }
 
 /// All values of each tag. Tags can repeat, and their order is not the point.
