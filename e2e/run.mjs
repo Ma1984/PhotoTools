@@ -1061,8 +1061,8 @@ try {
   await command("set_settings", { change: { copyright: "© 2027 Martin" } });
   await js("location.reload()");
   await expect("the photos are open again", () => count(".photo"), 3);
-  await js("document.activeElement?.blur()");
-  await key("a", { ctrlKey: true });
+  // Just after a reload the keys may not be listened to yet, so select all until all are selected.
+  for (let i = 0; i < 50 && (await count(".photo[aria-selected=true]")) < 3; i++) { await js("document.activeElement?.blur()"); await key("a", { ctrlKey: true }); await sleep(200); }
   await expect("several photos show what they share", () => js("return [document.querySelector('#text-title')?.value, document.querySelector('#text-title')?.placeholder]"), ["", "různé"]);
   await js("document.querySelector('#my-copyright').click()");
   await expect("my copyright goes to every selected photo with one click", () => [own("-XMP-dc:Rights", "a.jpg", cull), own("-XMP-dc:Rights", "b.jpg", cull), fs.existsSync(path.join(cull, "c.xmp")) && own("-XMP-dc:Rights", "c.xmp", cull)], ["© 2027 Martin", "© 2027 Martin", "© 2027 Martin"], 20000);
