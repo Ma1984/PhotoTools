@@ -4,9 +4,9 @@ A small photo and video browser for Windows and Linux, in the spirit of Adobe Br
 
 Shotcase works on your folders as they are. There is no catalog and no import: everything goes into the files themselves, or into `.xmp` sidecars next to raw files, where Lightroom Classic, Lightroom with local folders, Bridge and other programs read it. It never edits the picture itself.
 
-In English and Czech, with a light and a dark theme.
+In English and Czech, with a light theme and a dark one in the colors of Lightroom.
 
-<!-- Screenshot: the View tab with the folder tree and filters on the left, the grid in the middle, the large preview and metadata on the right. -->
+
 ![Shotcase](docs/screenshots/view.png)
 
 ## Download and first start
@@ -23,20 +23,27 @@ On the first start Shotcase asks for your home time zone, offers the one of your
 
 **Browse.** A folder tree with favorite folders, a grid, a list with columns, or a map. Filters on the left count what the folder holds: stars, flags, labels, kind, camera, lens, ISO, date, keywords, missing zone or position. Several values of one filter can be chosen at once. Filters can be saved under a name. Space shows a photo large; videos play in the window and can be scrubbed by moving the mouse over their thumbnail. A raw file and its JPEG are one photo.
 
-<!-- Screenshot: filter panel with counts and a saved filter. -->
 ![Filters](docs/screenshots/filters.png)
 
 **Sort out.** 0 to 5 give stars, P, X and U pick, reject or take the flag away, 6 to 9 give the color labels red, yellow, green and blue, as in Lightroom. Keywords live in a tree like in Lightroom Classic; `Animals > Birds > Blackbird` makes a keyword with its parents, and Ctrl+K gives keywords to all selected photos. The keyword library can be imported from Lightroom Classic and exported back.
 
 **Time.** Set the time zone of a folder, for example `Asia/Kolkata`, and each photo gets the offset that applied there when it was taken: with `Europe/Prague`, January photos get +01:00 and July photos +02:00. Subfolders take over the zone of their parent unless they have their own. *Correct the time* fixes a camera clock that was wrong or set to another zone, by a fixed difference or from one photo whose right time you know. Only photos without a zone are questioned; a zone a photo already has is never changed unless you correct its time.
 
-<!-- Screenshot: the Time tab with the zone of a folder and its subfolders. -->
 ![Time](docs/screenshots/time.png)
 
 **Position.** Drag photos onto the map, right-click a place, or look for a city or coordinates; cities are known in many languages without a network. Favorite places put photos where you often take them with Alt+1 to Alt+9. Shotcase can also take positions from phone photos taken at the same time. The map of photos shows where the photos of a folder and its subfolders were taken.
 
-<!-- Screenshot: the Position tab with photos on the map. -->
 ![Position](docs/screenshots/position.png)
+
+![The map of a folder in the dark theme](docs/screenshots/map-dark.png)
+
+**Describe.** A title, a description and your copyright for the selected photos, written as Lightroom and Bridge read them (`dc:title`, `dc:description`, `dc:rights`, with the IPTC twins where a file has them). The copyright text is kept in the settings and given to photos with one click, never by itself.
+
+**Overview.** The Overview tab lists the subfolders of a folder, such as years and months, with how many of their photos lack a position or a time zone, and shows which keywords are used where.
+
+![Overview](docs/screenshots/overview.png)
+
+**Edit elsewhere.** Choose your editor in the settings, such as Lightroom or Photoshop; the pencil, Ctrl+E or a double-click (if you want it so) opens the selected photos in it. Shotcase itself never changes the pixels.
 
 **Tidy up.** Drag photos to another folder, create, rename and delete folders, and move photos to the trash. Their sidecars (`.xmp`, `.acr`) go with them.
 

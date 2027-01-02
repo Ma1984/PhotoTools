@@ -81,6 +81,21 @@ jobs:
         with:
           name: screenshots
           path: e2e/screenshots
+      - name: Take the screenshots of the README
+        # Made-up photos; the map needs the network, which CI has.
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          python -m pip install --quiet pillow
+          node e2e/shots.mjs dist/Shotcase.exe
+        env:
+          E2E_EXIFTOOL: dist/exiftool/exiftool.exe
+        timeout-minutes: 6
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: readme-screenshots
+          path: docs/screenshots
 
   linux-app:
     # An older system, so that the program also runs on others.
